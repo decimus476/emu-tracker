@@ -1,0 +1,39 @@
+# -*- mode: python -*-
+# PyInstaller spec shared by the AppImage, Windows and macOS builds.
+#   pyinstaller packaging/pyinstaller/emu-tracker.spec
+# Output: dist/emu-tracker/ (a folder with the program and Qt), plus "Emu Tracker.app" on macOS.
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(SPECPATH).resolve().parent.parent
+VERSION = re.search(r'^__version__ = "([^"]+)"', (ROOT / "emu_gui.py").read_text(), re.M).group(1)
+icon_name = {"win32": "emu-tracker.ico", "darwin": "emu-tracker.icns"}.get(sys.platform)
+icon = str(ROOT / "assets" / icon_name) if icon_name and (ROOT / "assets" / icon_name).exists() else None
+
+a = Analysis(
+    [str(ROOT / "emu_gui.py")],
+    pathex=[str(ROOT)],
+    datas=[(str(ROOT / "assets"), "assets")],
+    hiddenimports=["emu_tracker", "certifi", "py7zr"],
+    # Qt modules the app doesn't use (smaller download)
+    excludes=["tkinter", "PySide6.QtNetwork", "PySide6.QtQml", "PySide6.QtQuick",
+              "PySide6.QtQuickWidgets", "PySide6.QtSql", "PySide6.QtTest", "PySide6.QtPdf",
+              "PySide6.QtOpenGL", "PySide6.QtOpenGLWidgets", "PySide6.QtConcurrent",
+              "PySide6.QtXml", "PySide6.QtDesigner", "PySide6.QtHelp", "PySide6.QtUiTools"],
+)
+if sys.platform.startswith("linux"):
+    # Use the system's fontconfig / freetype: a bundled (older) fontconfig can't read the
+    # newer font settings of current distros and prints errors. Every desktop has them.
+    SYSTEM_LIBS = ("libfontconfig.so", "libfreetype.so")
+    a.binaries = [b for b in a.binaries if not Path(b[0]).name.startswith(SYSTEM_LIBS)]
+
+pyz = PYZ(a.pure)
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="emu-tracker",
+          console=False, icon=icon, upx=False)
+coll = COLLECT(exe, a.binaries, a.datas, name="emu-tracker", upx=False)
+
+if sys.platform == "darwin":
+    app = BUNDLE(coll, name="Emu Tracker.app", icon=icon, bundle_identifier="io.github.emu-tracker",
+                 version=VERSION,
+                 info_plist={"CFBundleShortVersionString": VERSION, "NSHighResolutionCapable": True})

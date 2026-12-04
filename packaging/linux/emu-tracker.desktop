@@ -1,0 +1,12 @@
+#!/usr/bin/env xdg-open
+[Desktop Entry]
+Type=Application
+Name=Emu Tracker
+GenericName=Emulator Downloader
+Comment=Download emulators from their official release pages and keep them up to date
+Exec=emu-tracker
+Icon=emu-tracker
+Terminal=false
+Categories=Game;Emulator;Utility;
+Keywords=emulator;retro;download;update;launcher;
+StartupWMClass=emu-tracker

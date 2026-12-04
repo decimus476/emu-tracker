@@ -1,0 +1,19 @@
+# Native Arch package: pure Python, uses Arch's own PySide6.
+# Build with packaging/arch/build.sh (makes the source tarball and fills in pkgver / checksum).
+pkgname=emu-tracker
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Download emulators from their official release pages and keep them up to date"
+arch=('any')
+license=('LicenseRef-unknown')   # TODO: set once the project has a licence
+depends=('python' 'pyside6')
+optdepends=('python-py7zr: unpack .7z downloads (AUR)'
+            '7zip: unpack .7z downloads')
+options=('!debug' '!strip')
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+    cd "$pkgname-$pkgver"
+    sh packaging/linux/install.sh "$pkgdir" /usr
+}

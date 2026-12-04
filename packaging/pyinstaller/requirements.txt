@@ -1,0 +1,5 @@
+# Pinned build dependencies for the bundled builds (AppImage, Windows, macOS).
+PySide6-Essentials==6.8.1
+pyinstaller==6.11.1
+certifi==2024.8.30
+py7zr==0.22.0
