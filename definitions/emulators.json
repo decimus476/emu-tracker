@@ -39,6 +39,7 @@
     },
     "sameboy": {
       "name": "SameBoy",
+      "icon": "https://raw.githubusercontent.com/LIJI32/SameBoy/HEAD/FreeDesktop/AppIcon/256x256.png",
       "source": "github",
       "repo": "LIJI32/SameBoy",
       "systems": [
@@ -56,6 +57,7 @@
     },
     "mesen": {
       "name": "Mesen",
+      "icon": "https://raw.githubusercontent.com/SourMesen/Mesen2/HEAD/Linux/appimage/Mesen.48x48.png",
       "source": "github",
       "repo": "SourMesen/Mesen2",
       "systems": [
@@ -113,6 +115,7 @@
     },
     "picodrive": {
       "name": "PicoDrive",
+      "icon": "https://raw.githubusercontent.com/notaz/picodrive/HEAD/platform/pandora/PicoDrive.png",
       "source": "github",
       "repo": "notaz/picodrive",
       "systems": [
@@ -227,6 +230,7 @@
     },
     "ssf": {
       "name": "SSF",
+      "icon": "",
       "source": "github",
       "repo": "shimazzz/SEGASaturnEmulator-SSF",
       "tags": [
@@ -244,6 +248,7 @@
     },
     "virtual_jaguar": {
       "name": "Virtual Jaguar Rx",
+      "icon": "https://raw.githubusercontent.com/djipi/Virtual-Jaguar-Rx/HEAD/res/vj-icon.png",
       "source": "github",
       "repo": "djipi/Virtual-Jaguar-Rx",
       "systems": [
@@ -327,6 +332,7 @@
     },
     "duckstation": {
       "name": "DuckStation",
+      "icon": "https://raw.githubusercontent.com/stenzek/duckstation/HEAD/scripts/appimage/org.duckstation.DuckStation.png",
       "source": "github",
       "repo": "stenzek/duckstation",
       "systems": [
@@ -451,6 +457,7 @@
     },
     "gearsystem": {
       "name": "Gearsystem",
+      "icon": "https://raw.githubusercontent.com/drhelius/Gearsystem/HEAD/platforms/flatpak/icons/256x256.png",
       "source": "github",
       "repo": "drhelius/Gearsystem",
       "extra_re": [
@@ -475,6 +482,7 @@
     },
     "skyemu": {
       "name": "SkyEmu",
+      "icon": "https://raw.githubusercontent.com/skylersaleh/SkyEmu/HEAD/src/resources/icons/icon.png",
       "source": "github",
       "repo": "skylersaleh/SkyEmu",
       "systems": [
@@ -486,6 +494,7 @@
     },
     "noods": {
       "name": "NooDS",
+      "icon": "https://raw.githubusercontent.com/Hydr8gon/NooDS/HEAD/icon/icon-linux.png",
       "source": "github",
       "repo": "Hydr8gon/NooDS",
       "tag": "release",
@@ -496,6 +505,7 @@
     },
     "panda3ds": {
       "name": "Panda3DS",
+      "icon": "https://raw.githubusercontent.com/wheremyfoodat/Panda3DS/HEAD/docs/img/Alber.png",
       "source": "nightly_link",
       "repo": "wheremyfoodat/Panda3DS",
       "workflows": {
@@ -511,6 +521,7 @@
     },
     "cxbx_reloaded": {
       "name": "Cxbx-Reloaded",
+      "icon": "https://raw.githubusercontent.com/Cxbx-Reloaded/Cxbx-Reloaded/HEAD/src/gui/resource/Cxbx-R.ico",
       "source": "github",
       "repo": "Cxbx-Reloaded/Cxbx-Reloaded",
       "default_os": "Windows",
@@ -609,6 +620,7 @@
     },
     "vice": {
       "name": "VICE",
+      "icon": "https://sourceforge.net/p/vice-emu/icon",
       "source": "sourceforge",
       "project": "vice-emu",
       "sf_path": "/releases/",
@@ -672,6 +684,7 @@
     },
     "playnite": {
       "name": "Playnite",
+      "icon": "https://raw.githubusercontent.com/JosefNemec/Playnite/HEAD/source/Playnite.DesktopApp/Themes/Desktop/Default/Images/applogo.png",
       "source": "github",
       "repo": "JosefNemec/Playnite",
       "default_os": "Windows",
@@ -689,6 +702,7 @@
     },
     "daijishou": {
       "name": "Daijishou",
+      "icon": "https://a.fsdn.com/allura/mirror/daijish/icon",
       "source": "github",
       "repo": "TapiocaFox/Daijishou",
       "platforms": "Android",
@@ -696,6 +710,7 @@
     },
     "cocoonfe": {
       "name": "CocoonFE",
+      "icon": "",
       "source": "github",
       "repo": "KansoMirai/CocoonFE",
       "platforms": "Android",

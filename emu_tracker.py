@@ -181,11 +181,11 @@ EMULATORS = {
                     "systems": [GBA, GB, GBC]},
     # SameBoy (Game Boy / Game Boy Color): GitHub ships Windows, macOS and iOS builds.
     # Linux users build from source.
-    "sameboy":     {"name": "SameBoy",     "source": "github", "repo": "LIJI32/SameBoy",
+    "sameboy":     {"name": "SameBoy", "icon": "https://raw.githubusercontent.com/LIJI32/SameBoy/HEAD/FreeDesktop/AppIcon/256x256.png",     "source": "github", "repo": "LIJI32/SameBoy",
                     "systems": [GB, GBC]},
     "nestopia":    {"name": "Nestopia",    "source": "github", "repo": "0ldsk00l/nestopia",
                     "systems": [NES]},
-    "mesen":       {"name": "Mesen",       "source": "github", "repo": "SourMesen/Mesen2",
+    "mesen":       {"name": "Mesen", "icon": "https://raw.githubusercontent.com/SourMesen/Mesen2/HEAD/Linux/appimage/Mesen.48x48.png",       "source": "github", "repo": "SourMesen/Mesen2",
                     "systems": [NES, SNES, GB, GBC, GBA, PCE, PCECD, SG1000, SMS, GG, WS, WSC]},
     "bsnes":       {"name": "bsnes",       "source": "github", "repo": "bsnes-emu/bsnes",
                     "tag": "nightly",              # only publishes a rolling 'nightly' release
@@ -196,7 +196,7 @@ EMULATORS = {
     "rmg":         {"name": "RMG",         "source": "github", "repo": "Rosalie241/RMG",
                     "flathub": "com.github.Rosalie241.RMG",
                     "systems": [N64]},
-    "picodrive":   {"name": "PicoDrive",   "source": "github", "repo": "notaz/picodrive",
+    "picodrive":   {"name": "PicoDrive", "icon": "https://raw.githubusercontent.com/notaz/picodrive/HEAD/platform/pandora/PicoDrive.png",   "source": "github", "repo": "notaz/picodrive",
                     "systems": [MD, SCD, S32X, SMS, GG, SG1000, PICO]},
     "mednafen":    {"name": "Mednafen",    "source": "mednafen",   # mednafen.github.io (Windows only)
                     "systems": [NES, SNES, GB, GBC, GBA, VB, SMS, GG, MD, SAT, PS1,
@@ -217,11 +217,11 @@ EMULATORS = {
         {"url": "https://retrocdn.net/images/d/d2/UoYabause_Win.7z", "os": "Windows"},
         {"url": "https://retrocdn.net/images/d/d3/UoYabause_iOS.7z", "os": "iOS"},
     ], "systems": [SAT]},
-    "ssf":             {"name": "SSF", "source": "github", "repo": "shimazzz/SEGASaturnEmulator-SSF",
+    "ssf":             {"name": "SSF", "icon": "", "source": "github", "repo": "shimazzz/SEGASaturnEmulator-SSF",
                         "tags": ["PreviewVer", "AndroidVer"],
                         "tag_os": {"PreviewVer": "Windows", "AndroidVer": "Android"},
                         "systems": [SAT, STV]},
-    "virtual_jaguar":  {"name": "Virtual Jaguar Rx", "source": "github", "repo": "djipi/Virtual-Jaguar-Rx",
+    "virtual_jaguar":  {"name": "Virtual Jaguar Rx", "icon": "https://raw.githubusercontent.com/djipi/Virtual-Jaguar-Rx/HEAD/res/vj-icon.png", "source": "github", "repo": "djipi/Virtual-Jaguar-Rx",
                         "systems": [JAG]},
     "flycast":     {"name": "Flycast",     "source": "github", "repo": "flyinghead/flycast",
                     "flathub": "org.flycast.Flycast",
@@ -247,7 +247,7 @@ EMULATORS = {
                     "repo": "projects/Ryubing", "flathub": "io.github.ryubing.Ryujinx",
                     "systems": [SWITCH]},
     # --- Sony ---
-    "duckstation": {"name": "DuckStation", "source": "github", "repo": "stenzek/duckstation",
+    "duckstation": {"name": "DuckStation", "icon": "https://raw.githubusercontent.com/stenzek/duckstation/HEAD/scripts/appimage/org.duckstation.DuckStation.png", "source": "github", "repo": "stenzek/duckstation",
                     "systems": [PS1]},
     "pcsx2":       {"name": "PCSX2",       "source": "github", "repo": "PCSX2/pcsx2",
                     "flathub": "net.pcsx2.PCSX2",
@@ -284,25 +284,25 @@ EMULATORS = {
                     "systems": [N64]},
     "shadps4":     {"name": "shadPS4",     "source": "github", "repo": "shadps4-emu/shadPS4",
                     "systems": [PS4]},
-    "gearsystem":  {"name": "Gearsystem",  "source": "github", "repo": "drhelius/Gearsystem",
+    "gearsystem":  {"name": "Gearsystem", "icon": "https://raw.githubusercontent.com/drhelius/Gearsystem/HEAD/platforms/flatpak/icons/256x256.png",  "source": "github", "repo": "drhelius/Gearsystem",
                     # .mcpb = MCP server bundles (for AI assistants), not the emulator
                     "extra_re": [("unsorted", r"\.mcpb$")],
                     "systems": [SG1000, SMS, GG]},
     "ymir":        {"name": "Ymir",        "source": "github", "repo": "ymir-emu/Ymir",
                     "systems": [SAT]},
-    "skyemu":      {"name": "SkyEmu",      "source": "github", "repo": "skylersaleh/SkyEmu",
+    "skyemu":      {"name": "SkyEmu", "icon": "https://raw.githubusercontent.com/skylersaleh/SkyEmu/HEAD/src/resources/icons/icon.png",      "source": "github", "repo": "skylersaleh/SkyEmu",
                     "systems": [GB, GBC, GBA, NDS]},
-    "noods":       {"name": "NooDS",       "source": "github", "repo": "Hydr8gon/NooDS",
+    "noods":       {"name": "NooDS", "icon": "https://raw.githubusercontent.com/Hydr8gon/NooDS/HEAD/icon/icon-linux.png",       "source": "github", "repo": "Hydr8gon/NooDS",
                     "tag": "release",              # rolling build of the latest code
                     "systems": [NDS, GBA]},
     # Panda3DS: GitHub releases stopped at v0.9 (Dec 2024); its download page offers the
     # current development builds through nightly.link, which is what this uses.
-    "panda3ds":    {"name": "Panda3DS",    "source": "nightly_link", "repo": "wheremyfoodat/Panda3DS",
+    "panda3ds":    {"name": "Panda3DS", "icon": "https://raw.githubusercontent.com/wheremyfoodat/Panda3DS/HEAD/docs/img/Alber.png",    "source": "nightly_link", "repo": "wheremyfoodat/Panda3DS",
                     "workflows": {"Qt_Build": "Qt", "Windows_Build": "SDL",
                                   "Linux_AppImage_Build": "SDL-AppImage", "MacOS_Build": "SDL",
                                   "Android_Build": ""},
                     "systems": [N3DS]},
-    "cxbx_reloaded": {"name": "Cxbx-Reloaded", "source": "github",
+    "cxbx_reloaded": {"name": "Cxbx-Reloaded", "icon": "https://raw.githubusercontent.com/Cxbx-Reloaded/Cxbx-Reloaded/HEAD/src/gui/resource/Cxbx-R.ico", "source": "github",
                     "repo": "Cxbx-Reloaded/Cxbx-Reloaded", "default_os": "Windows",
                     "systems": [XBOX], "note": "development builds only"},
     # --- Arcade ---
@@ -324,7 +324,7 @@ EMULATORS = {
     # --- Computers ---
     # VICE keeps files in fixed folders on SourceForge; the version is in each filename.
     # Test builds in "experimental binaries" are left out.
-    "vice":        {"name": "VICE",        "source": "sourceforge", "project": "vice-emu",
+    "vice":        {"name": "VICE", "icon": "https://sourceforge.net/p/vice-emu/icon",        "source": "sourceforge", "project": "vice-emu",
                     "sf_path": "/releases/", "sf_version_re": r"(\d+\.\d+(?:\.\d+)?)",
                     "extra_re": [("source", r"^vice-[\d.]+\.tar\.gz$")],
                     "systems": [C64, C128, VIC20, PET, PLUS4]},
@@ -355,16 +355,16 @@ LAUNCHERS = {
     "retrobat":  {"name": "RetroBat",  "source": "github", "repo": "RetroBat-Official/retrobat",
                   "platforms": "Windows",
                   "about": "EmulationStation frontend bundled with RetroArch and emulators"},
-    "playnite":  {"name": "Playnite",  "source": "github", "repo": "JosefNemec/Playnite",
+    "playnite":  {"name": "Playnite", "icon": "https://raw.githubusercontent.com/JosefNemec/Playnite/HEAD/source/Playnite.DesktopApp/Themes/Desktop/Default/Images/applogo.png",  "source": "github", "repo": "JosefNemec/Playnite",
                   "default_os": "Windows", "platforms": "Windows",
                   "about": "game library manager for PC stores and emulators"},
     "es_de":     {"name": "ES-DE",     "source": "forgejo", "host": "https://git.es-de.org",
                   "repo": "application/es-de-frontend", "default_os": "Windows",
                   "platforms": "Windows, macOS, Linux",
                   "about": "EmulationStation Desktop Edition frontend"},
-    "daijishou": {"name": "Daijishou", "source": "github", "repo": "TapiocaFox/Daijishou",
+    "daijishou": {"name": "Daijishou", "icon": "https://a.fsdn.com/allura/mirror/daijish/icon", "source": "github", "repo": "TapiocaFox/Daijishou",
                   "platforms": "Android", "about": "Android frontend"},
-    "cocoonfe":  {"name": "CocoonFE",  "source": "github", "repo": "KansoMirai/CocoonFE",
+    "cocoonfe":  {"name": "CocoonFE", "icon": "",  "source": "github", "repo": "KansoMirai/CocoonFE",
                   "platforms": "Android", "about": "Android frontend"},
     "argosy":    {"name": "Argosy Launcher", "source": "github", "repo": "rommapp/argosy-launcher",
                   "platforms": "Android", "about": "Android launcher for RomM (self-hosted ROM library)"},
@@ -1427,7 +1427,7 @@ DEFINITION_KEYS = {"name", "source", "systems", "repo", "repos", "nightly_repo",
                    "tag", "tags", "tag_os", "exclude", "default_os", "flathub", "note", "retired",
                    "manual", "host", "project", "sf_path", "sf_version_re", "page", "link_re",
                    "os_rules", "urls", "version", "workflows", "extra_re", "about", "platforms",
-                   "homepage"}
+                   "homepage", "icon"}
 _REGEX_KEYS = ("exclude", "link_re", "sf_version_re")
 _URL_KEYS = ("host", "page", "homepage")
 
@@ -1447,7 +1447,7 @@ def _plain(v, depth=0):
         return False
     if v is None or isinstance(v, (str, bool, int, float)):
         return True
-    if isinstance(v, list):
+    if isinstance(v, (list, tuple)):
         return all(_plain(x, depth + 1) for x in v)
     if isinstance(v, dict):
         return all(isinstance(k, str) and _plain(x, depth + 1) for k, x in v.items())
@@ -1468,6 +1468,8 @@ def validate_definition(cfg):
     if not all(_plain(v) for v in cfg.values()):
         return "values must be plain text / numbers / lists"
     urls = [cfg[k] for k in _URL_KEYS if k in cfg]
+    if cfg.get("icon"):                      # "" = no logo
+        urls.append(cfg["icon"])
     for u in cfg.get("urls") or []:
         urls.append(u.get("url") if isinstance(u, dict) else u)
     if any(not isinstance(u, str) or not u.startswith("https://") for u in urls):

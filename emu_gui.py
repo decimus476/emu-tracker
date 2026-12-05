@@ -22,6 +22,7 @@ import re
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -121,6 +122,7 @@ RELEASE_CACHE = CACHE_DIR / "releases.json"
 DEFS_CACHE = CACHE_DIR / "definitions.json"      # last emulator list downloaded from APP_REPO
 REMOTE_CHECK_EVERY = 24 * 3600                   # app update + emulator list: once a day
 ICON_DIR = CACHE_DIR / "icons"
+USER_ICON_DIR = CONFIG_DIR / "icons"               # your own icons: <kind>_<key>.png, always used
 AUTO_CHECK_AFTER = 6 * 3600        # re-check releases on start-up when older than this
 FRESH_FOR_DOWNLOAD = 3600          # a cached release older than this is re-fetched before downloading
 
@@ -649,27 +651,50 @@ class Worker:
 
     # -- icons --
     def icon(self, entry):
-        """The cached icon's bytes, or None - then it is fetched in the background and
-        arrives later through bridge.icon_ready."""
-        path = ICON_DIR / (re.sub(r"[^\w.-]", "_", entry.id) + ".png")
-        miss = path.with_suffix(".none")
-        if path.exists():
+        """The icon's bytes, or None - then it is fetched in the background and arrives
+        later through bridge.icon_ready. Order: your own file in the settings folder's
+        icons/ (always wins), the cache, then a download (the entry's "icon" link first,
+        else Flathub / the project's GitHub or Forgejo avatar / the site's favicon).
+        An "icon" of "" means the project has no logo: the letter tile is shown."""
+        fname = re.sub(r"[^\w.-]", "_", entry.id) + ".png"
+        own = USER_ICON_DIR / fname
+        if own.exists():
             try:
-                return path.read_bytes()
+                return own.read_bytes()
             except OSError:
                 pass
-        if miss.exists() and time.time() - miss.stat().st_mtime < 7 * 86400:
+        want = entry.cfg.get("icon")
+        if want == "":
             return None
-        self.icon_pool.submit(self._icon, entry, path, miss)
+        path = ICON_DIR / fname
+        miss, src = path.with_suffix(".none"), path.with_suffix(".src")
+        tag = want or "auto"                     # what the cached file was made from
+        try:
+            cached_tag = src.read_text(encoding="utf-8").strip() if src.exists() else "auto"
+        except OSError:
+            cached_tag = "auto"
+        if cached_tag == tag:
+            if path.exists():
+                try:
+                    return path.read_bytes()
+                except OSError:
+                    pass
+            # (a "no icon" marker without a .src file is from an older version, which also
+            # wrote one after network errors - try those again)
+            if miss.exists() and src.exists() and time.time() - miss.stat().st_mtime < 7 * 86400:
+                return None
+        self.icon_pool.submit(self._icon, entry, path, miss, src, tag)
         return None
 
-    def _icon(self, entry, path, miss):
-        data = b""
+    def _icon(self, entry, path, miss, src, tag):
+        data, transient = b"", False
         for url in self._icon_urls(entry.cfg):
             try:
-                data = _get(url() if callable(url) else url, 2_000_000)
+                data = _get(url() if callable(url) else url, 4_000_000, plain_ua=True)
+            except urllib.error.HTTPError:
+                data = b""                       # e.g. 404: there really is nothing there
             except Exception:
-                data = b""
+                data, transient = b"", True      # offline / timeout: try again next start
             if data and not QImage.fromData(data).isNull():
                 break
             data = b""
@@ -677,14 +702,20 @@ class Worker:
             ICON_DIR.mkdir(parents=True, exist_ok=True)
             if data:
                 path.write_bytes(data)
+                miss.unlink(missing_ok=True)
+                src.write_text(tag, encoding="utf-8")
                 self.bridge.icon_ready.emit(entry.id, data)
-            else:
+            elif not transient:
+                path.unlink(missing_ok=True)
                 miss.touch()
+                src.write_text(tag, encoding="utf-8")
         except OSError:
             pass
 
     @staticmethod
     def _icon_urls(cfg):
+        if cfg.get("icon"):
+            return [cfg["icon"]]
         urls = []
         if cfg.get("flathub"):
             def flathub(app=cfg["flathub"]):
@@ -714,10 +745,12 @@ def contextlib_quiet():
     return contextlib.redirect_stdout(io.StringIO())
 
 
-def _get(url, limit):
+def _get(url, limit, plain_ua=False):
+    """Download up to `limit` bytes (https only). plain_ua: identify as a script rather
+    than a browser - some forges answer browser user agents with a bot-check page."""
     if not url.startswith("https://"):
         raise ValueError("https only")
-    req = urllib.request.Request(url, headers={"User-Agent": T.UA})
+    req = urllib.request.Request(url, headers={"User-Agent": T.PLAIN_UA if plain_ua else T.UA})
     with urllib.request.urlopen(req, timeout=15) as r:
         return r.read(limit)
 
@@ -1967,6 +2000,9 @@ class MainWindow(QMainWindow):
         self._health = {}
 
         sys.stdout = GuiStream(self.bridge, sys.__stdout__)
+        # connected before the lists are built: icon downloads they start can finish before
+        # this constructor does (the signal is queued and handled once the window runs)
+        self.bridge.icon_ready.connect(self.on_icon)
         self.load_cached_definitions()
         self.bootstrap_root()
         self.apply_backend()
@@ -2011,7 +2047,6 @@ class MainWindow(QMainWindow):
         b = self.bridge
         b.log.connect(self.bottom.log.appendPlainText)
         b.release_ready.connect(self.on_release)
-        b.icon_ready.connect(self.on_icon)
         b.job_state.connect(self.bottom.job_state)
         b.file_start.connect(lambda j, *a: self._job_call(j, "file_start", *a))
         b.file_update.connect(lambda j, *a: self._job_call(j, "file_update", *a))
