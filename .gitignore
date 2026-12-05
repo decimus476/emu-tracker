@@ -7,3 +7,6 @@ dist/
 *.pkg.tar.*
 result
 result-*
+
+# downloads / settings from running emu_tracker.py inside the project (may hold a GitHub token)
+Emulators/
