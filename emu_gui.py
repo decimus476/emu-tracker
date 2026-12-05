@@ -118,7 +118,8 @@ AUTO_CHECK_AFTER = 6 * 3600        # re-check releases on start-up when older th
 FRESH_FOR_DOWNLOAD = 3600          # a cached release older than this is re-fetched before downloading
 
 DEFAULTS = {"root": "", "token": "", "keep_archived": 3, "old_versions": "archive",
-            "show_oses": list(T.ALL_OSES), "show_extras": False, "jobs": 3, "channels": {}}
+            "show_oses": list(T.ALL_OSES), "show_extras": False, "jobs": 3, "channels": {},
+            "unpack": None}             # None = as in the download folder's selection.json (else off)
 
 
 class Config(dict):
@@ -419,13 +420,16 @@ class Worker:
         return rel, err
 
     # -- downloads --
-    def enqueue(self, entry, nightly, names, label):
+    def enqueue(self, entry, nightly, names, label, exact=False):
+        """Queue a download. names: asset filenames, or None = "update what I have".
+        exact: only these files from the cached listing, never re-matched to newer ones
+        (used to unpack files already on disk)."""
         job_id = next(self.job_ids)
         self.bridge.job_state.emit(job_id, "queued", f"{entry.name}|{label}")
-        self.job_pool.submit(self._job, job_id, entry, nightly, names)
+        self.job_pool.submit(self._job, job_id, entry, nightly, names, exact)
         return job_id
 
-    def _job(self, job_id, entry, nightly, names):
+    def _job(self, job_id, entry, nightly, names, exact=False):
         with self.locks_lock:
             lock = self.locks.setdefault(entry.id, threading.Lock())
         with lock:
@@ -436,23 +440,28 @@ class Worker:
                     raise RuntimeError("no download location set")
                 cached = self.store.get(entry.id, nightly)
                 rel = cached and cached["rel"]
-                if not rel or time.time() - cached["fetched"] > FRESH_FOR_DOWNLOAD or names is None:
+                stale = not rel or time.time() - cached["fetched"] > FRESH_FOR_DOWNLOAD
+                if not rel or (stale and not exact) or names is None:
                     rel, err = self.fetch_now(entry, nightly)
                     self.bridge.release_ready.emit(entry.id, nightly)
                     if rel is None:
                         raise RuntimeError(err)
                 if names is None:                      # "update": whatever replaces old files
                     names = outdated_names(entry, rel, channel_records(entry, root, nightly), nightly)
+                elif exact:
+                    names = {n for n in names if any(a.name == n for a in rel.assets)}
                 else:                                  # files picked from a possibly older listing
                     names = {n for n in names if any(a.name == n for a in rel.assets)} or \
                         self._remap(entry, rel, names, nightly)
                 if not names:
                     status = "up to date"
                 else:
-                    print(f"\n== {entry.name}: downloading {len(names)} file(s) ==")
+                    print(f"\n== {entry.name}: {'unpacking' if exact else 'downloading'} {len(names)} file(s) ==")
                     status = T.process(entry.cfg, entry.base(root), T.ALL_OSES, T.LINUX_FORMATS,
                                        nightly, False, False, rel=rel, only=set(names),
                                        progress_cls=make_progress_cls(self.bridge, job_id))
+                    if exact and status == "up to date":
+                        status = "unpacked"
             except Exception as e:
                 err = str(e)
                 print(f"  !! {entry.name} failed: {err}")
@@ -1307,6 +1316,12 @@ class SettingsPage(QWidget):
         self.jobs.valueChanged.connect(lambda n: self.app.set_option("jobs", n))
         form.addRow("Files downloaded at the same time (per emulator):", self.jobs)
         v.addLayout(form)
+        self.unpack = QCheckBox("Unpack downloads (.zip, .7z, .tar) into a ready-to-run folder next to each file")
+        self.unpack.setToolTip("The downloaded archive is kept. When a new version arrives, the old\n"
+                               "unpacked folder is archived (or deleted) along with the old file.")
+        self.unpack.setChecked(bool(T.SETTINGS["unpack"]))
+        self.unpack.toggled.connect(self.app.set_unpack)
+        v.addWidget(self.unpack)
         sel_note = QLabel("")
         sel_note.setObjectName("muted")
         sel_note.setWordWrap(True)
@@ -1368,7 +1383,7 @@ class SettingsPage(QWidget):
 # --------------------------------------------------------------------------
 class JobRow(QFrame):
     STATES = {"queued": ("QUEUED", C["edge"]), "running": ("DOWNLOADING", C["blue"]),
-              "updated": ("DONE", C["green"]), "up to date": ("UP TO DATE", C["green"]),
+              "updated": ("DONE", C["green"]), "up to date": ("UP TO DATE", C["green"]), "unpacked": ("UNPACKED", C["green"]),
               "skipped": ("NOTHING TO DO", C["edge"]), "failed": ("FAILED", C["red"]),
               "no disk space": ("NO DISK SPACE", C["red"])}
 
@@ -1763,6 +1778,8 @@ class MainWindow(QMainWindow):
                     self._log_root = root
                 except OSError as e:
                     print(f"!! can't use {root}: {e}")
+        if cfg.get("unpack") is not None:
+            T.SETTINGS["unpack"] = bool(cfg["unpack"])
         T.SETTINGS["keep_archived"] = max(0, int(cfg["keep_archived"]))
         T.SETTINGS["jobs"] = max(1, int(cfg["jobs"]))
         T.POLICY["mode"] = "delete" if cfg["old_versions"] == "delete" else "archive"
@@ -1779,6 +1796,36 @@ class MainWindow(QMainWindow):
         if key in ("show_oses", "show_extras"):
             for c in self.all_cards():
                 c.refresh()
+
+    def set_unpack(self, on):
+        self.set_option("unpack", bool(on))
+        self.mirror_selection(unpack=bool(on))
+        if not on or not self.cfg.root:
+            return
+        # offer to unpack what's already downloaded (current versions only, nothing downloaded)
+        todo = []
+        for c in self.all_cards():
+            nightly = c.nightly
+            cached = self.store.get(c.entry.id, nightly)
+            rel = cached and cached["rel"]
+            records = channel_records(c.entry, self.cfg.root, nightly)
+            if not rel or not records:
+                continue
+            names = {a.name for a in rel.assets
+                     if not a.extra and T.archive_stem(a.name)
+                     and asset_state(c.entry, rel, a, records, self.cfg.root, nightly)[0] == "have"
+                     and not records[T.asset_rel_path(c.entry.cfg, a, nightly)].get("unpacked")}
+            if names:
+                todo.append((c.entry, nightly, names))
+        if not todo:
+            return
+        n = sum(len(names) for _, _, names in todo)
+        if QMessageBox.question(self, APP_NAME, f"Unpack the {n} archive(s) you've already downloaded "
+                                f"({len(todo)} emulator(s)) now?\n\nNothing is downloaded.") \
+                != QMessageBox.Yes:
+            return
+        for entry, nightly, names in todo:
+            self.worker.enqueue(entry, nightly, names, "unpack downloaded files", exact=True)
 
     def mirror_selection(self, **values):
         """Keep emu_tracker.py's selection.json in step (only if it exists already)."""
@@ -1828,6 +1875,9 @@ class MainWindow(QMainWindow):
             self.set_token(tok)
         self.settings_page.root_edit.setText(path)
         self.settings_page.token_edit.setText(self.cfg["token"])
+        self.settings_page.unpack.blockSignals(True)       # may differ per download folder
+        self.settings_page.unpack.setChecked(bool(T.SETTINGS["unpack"]))
+        self.settings_page.unpack.blockSignals(False)
         self.settings_page.update_sel_note()
         self.reload_custom()
         for c in self.all_cards():
