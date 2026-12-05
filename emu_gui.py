@@ -129,8 +129,35 @@ FRESH_FOR_DOWNLOAD = 3600          # a cached release older than this is re-fetc
 DEFAULTS = {"root": "", "token": "", "keep_archived": 3, "old_versions": "archive",
             "show_oses": list(T.ALL_OSES), "show_extras": False, "jobs": 3, "channels": {},
             "unpack": None,             # None = as in the download folder's selection.json (else off)
-            "favorites": [], "hidden": [], "linux_format": "appimage", "last_remote_check": 0}
-LINUX_FORMAT_ORDER = ["appimage", "flatpak", "archive", "deb", "rpm"]
+            "favorites": [], "hidden": [], "last_remote_check": 0}
+DEB_DISTROS = {"debian", "ubuntu", "linuxmint", "pop", "elementary", "zorin", "raspbian", "kali", "neon",
+               "deepin", "mx", "devuan", "pureos"}
+RPM_DISTROS = {"fedora", "rhel", "centos", "rocky", "almalinux", "nobara", "ultramarine", "suse", "opensuse",
+               "opensuse-leap", "opensuse-tumbleweed", "sles", "mageia", "openmandriva", "amzn"}
+
+
+def linux_distro():
+    """(name, native package type or None) from /etc/os-release, e.g. ("Ubuntu", "deb").
+    Distros with no .deb / .rpm packages on release pages (Arch, NixOS...) give None."""
+    info = {}
+    for path in ("/etc/os-release", "/usr/lib/os-release"):
+        try:
+            for line in Path(path).read_text(encoding="utf-8").splitlines():
+                k, _, v = line.partition("=")
+                info[k.strip()] = v.strip().strip('"')
+            break
+        except OSError:
+            continue
+    ids = {info.get("ID", "").lower()} | set(info.get("ID_LIKE", "").lower().split())
+    native = "deb" if ids & DEB_DISTROS else "rpm" if ids & RPM_DISTROS else None
+    return info.get("NAME") or "Linux", native
+
+
+def linux_order():
+    """Linux package types to recommend, best first: your distro's own packages, then
+    AppImage, Flatpak, archive - never another distro's packages (they won't install)."""
+    native = linux_distro()[1]
+    return ([native] if native else []) + ["appimage", "flatpak", "archive"]
 
 
 def app_repo():
@@ -159,44 +186,52 @@ def host_platform():
 HOST_OS, HOST_CPU = host_platform()
 
 
-def best_for_this_pc(rel, linux_format="appimage"):
+def best_for_this_pc(rel):
     """The file of a release that fits this computer best, or None.
-    CPU type first (exact > universal > unknown > runs-under-emulation), then the preferred
-    Linux package type / portable Windows builds, avoiding debug / legacy variants."""
-    order = [linux_format] + [f for f in LINUX_FORMAT_ORDER if f != linux_format]
 
-    def score(a):
-        cpu, n = T.detect_cpu(a.name), a.name.lower()
+    Only builds that run here are considered. Among those, on Linux your distro's own
+    package type comes first (see linux_order), then how well the CPU fits; on Windows
+    portable builds beat installers. Debug / legacy / device-specific variants (Steam Deck...) lose ties."""
+    order = linux_order()
+
+    def cpu_fit(a):
+        """2 = built for this CPU, 1 = probably (no CPU in the name), 0 = runs under
+        emulation, None = won't run here."""
+        cpu = T.detect_cpu(a.name)
         if HOST_OS == "Linux" and T.linux_format(a.name) == "flatpak":
-            cpu = HOST_CPU                               # Flatpak installs the right CPU build itself
-        if cpu == HOST_CPU:
-            s = 100
-        elif cpu == "universal" and HOST_OS == "macOS":
-            s = 95
-        elif cpu is None:
-            s = 60
-        elif HOST_OS == "macOS" and HOST_CPU == "arm64" and cpu == "x64":
-            s = 20                                       # runs under Rosetta
-        elif HOST_OS == "Windows" and HOST_CPU in ("x64", "arm64") and cpu == "x86":
-            s = 10
-        else:
-            return -1000
+            return 2                                     # Flatpak installs the right CPU build itself
+        if cpu == HOST_CPU or (cpu == "universal" and HOST_OS == "macOS"):
+            return 2
+        if cpu is None:
+            return 1                                     # usually the main (x64) build
+        if HOST_OS == "macOS" and HOST_CPU == "arm64" and cpu == "x64":
+            return 0                                     # Rosetta
+        if HOST_OS == "Windows" and HOST_CPU in ("x64", "arm64") and cpu == "x86":
+            return 0
+        return None
+
+    def key(a):
+        fit, n = cpu_fit(a), a.name.lower()
         if HOST_OS == "Linux":
             fmt = T.linux_format(a.name)
-            s += (len(order) - order.index(fmt)) * 6 if fmt in order else 0
+            kind = len(order) - order.index(fmt) if fmt in order else None
         elif HOST_OS == "Windows":
-            if T.archive_stem(a.name):
-                s += 8                                   # portable: unpack and run
-            elif n.endswith(".exe") and not re.search(r"setup|install", n):
-                s += 5
-        if re.search(r"debug|symbols|legacy|nogui|headless|(?<![a-z])cli(?![a-z])|sse2|qt5|-dev", n):
-            s -= 15
-        return s - len(n) * 0.01
-    cands = [a for a in rel.assets if a.os == HOST_OS and not a.extra]
-    if not cands:
-        return None
-    best = max(cands, key=score)
-    return best if score(best) > -500 else None
+            kind = 2 if T.archive_stem(a.name) else 1 if n.endswith(".exe") and not re.search(r"setup|install", n) else 0
+        else:
+            kind = 0
+        odd = bool(re.search(r"debug|symbols|legacy|nogui|headless|(?<![a-z])cli(?![a-z])|sse2|qt5|-dev"
+                             r"|steam-?deck|rog-?ally|handheld|(?<![a-z])deck(?![a-z])", n))
+        # On a usual x64 PC a file without a CPU in its name is the x64 build, so your
+        # package preference decides; elsewhere a confirmed CPU match comes first.
+        first, second = (kind, fit) if HOST_CPU == "x64" else (fit, kind)
+        return (first, second, not odd, -len(n))
+
+    def usable(a):
+        if a.os != HOST_OS or a.extra or cpu_fit(a) is None:
+            return False
+        return HOST_OS != "Linux" or T.linux_format(a.name) in order   # e.g. no .rpm on Ubuntu
+    cands = [a for a in rel.assets if usable(a)]
+    return max(cands, key=key) if cands else None
 
 
 
@@ -1253,11 +1288,18 @@ class Card(QFrame):
         self.body_lay.addSpacing(6)
 
         # one click: the build that fits this computer
-        best = best_for_this_pc(rel, self.app.cfg["linux_format"])
+        best = best_for_this_pc(rel)
         pc = QHBoxLayout()
-        where = f"{HOST_OS} {HOST_CPU}"
+        where = f"{linux_distro()[0] if HOST_OS == 'Linux' else HOST_OS} {HOST_CPU}"
         if best is None:
-            lab = QLabel(f"No build for this computer ({where}) in this release.")
+            other = sorted({T.linux_format(a.name) for a in rel.assets if a.os == HOST_OS and not a.extra}
+                           if HOST_OS == "Linux" else set())
+            if other:
+                lab = QLabel(f"No package for {where} in this release - only "
+                             + ", ".join(f".{t}" if t in ("deb", "rpm") else t for t in other)
+                             + " (listed below if you want one anyway).")
+            else:
+                lab = QLabel(f"No build for this computer ({where}) in this release.")
             lab.setObjectName("muted")
             pc.addWidget(lab, 1)
         else:
@@ -1589,20 +1631,6 @@ class SettingsPage(QWidget):
             cb.toggled.connect(self.save_oses)
             self.os_boxes[o] = cb
             row.addWidget(cb)
-        row.addStretch()
-        v.addLayout(row)
-        row = QHBoxLayout()
-        row.addWidget(QLabel("Preferred Linux package for 'Get for this PC':"))
-        self.linux_fmt = QComboBox()
-        names = {"appimage": "AppImage", "flatpak": "Flatpak", "archive": "Archive (tar / zip)",
-                 "deb": ".deb", "rpm": ".rpm"}
-        for f in LINUX_FORMAT_ORDER:
-            self.linux_fmt.addItem(names[f], f)
-        self.linux_fmt.setCurrentIndex(max(0, self.linux_fmt.findData(cfg["linux_format"])))
-        self.linux_fmt.setFixedWidth(220)
-        self.linux_fmt.currentIndexChanged.connect(
-            lambda i: self.app.set_option("linux_format", self.linux_fmt.itemData(i)))
-        row.addWidget(self.linux_fmt)
         row.addStretch()
         v.addLayout(row)
         self.extras = QCheckBox("Also list extra files (source code, debug symbols, checksums, servers...)")
@@ -2313,7 +2341,7 @@ class MainWindow(QMainWindow):
     # -- export / import --
     EXPORT_KEYS = {"keep_archived": int, "old_versions": str, "show_oses": list, "show_extras": bool,
                    "jobs": int, "channels": dict, "unpack": (bool, type(None)), "favorites": list,
-                   "hidden": list, "linux_format": str}
+                   "hidden": list}
 
     def export_settings(self):
         path, _ = QFileDialog.getSaveFileName(self, "Export settings", str(Path.home() / "emu-tracker-settings.json"),
