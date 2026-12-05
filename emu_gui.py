@@ -32,7 +32,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontDatabase, QIcon, QImage,
-                           QPainter, QPen, QPixmap)
+                           QImageReader, QPainter, QPen, QPixmap)
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog,
                                QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QGridLayout,
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow,
@@ -931,8 +931,25 @@ def letter_icon(name, size=44):
     return pm
 
 
+def largest_frame(data):
+    """The image in `data`; for .ico files with several sizes, the largest one."""
+    from PySide6.QtCore import QBuffer, QByteArray
+    buf = QBuffer()
+    buf.setData(QByteArray(data))
+    buf.open(QBuffer.ReadOnly)
+    reader = QImageReader(buf)
+    best = QImage()
+    for i in range(max(1, reader.imageCount())):
+        if i:
+            reader.jumpToImage(i)
+        img = reader.read()
+        if not img.isNull() and img.width() * img.height() > best.width() * best.height():
+            best = img
+    return best if not best.isNull() else QImage.fromData(data)
+
+
 def scaled_icon(data, size=44):
-    img = QImage.fromData(data)
+    img = largest_frame(data)
     if img.isNull():
         return None
     pm = QPixmap.fromImage(img).scaled(size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation)

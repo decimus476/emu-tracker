@@ -183,14 +183,14 @@ EMULATORS = {
     # Linux users build from source.
     "sameboy":     {"name": "SameBoy", "icon": "https://raw.githubusercontent.com/LIJI32/SameBoy/HEAD/FreeDesktop/AppIcon/256x256.png",     "source": "github", "repo": "LIJI32/SameBoy",
                     "systems": [GB, GBC]},
-    "nestopia":    {"name": "Nestopia",    "source": "github", "repo": "0ldsk00l/nestopia",
+    "nestopia":    {"name": "Nestopia", "icon": "https://raw.githubusercontent.com/0ldsk00l/nestopia/HEAD/source/win32/resource/application.ico",    "source": "github", "repo": "0ldsk00l/nestopia",
                     "systems": [NES]},
     "mesen":       {"name": "Mesen", "icon": "https://raw.githubusercontent.com/SourMesen/Mesen2/HEAD/Linux/appimage/Mesen.48x48.png",       "source": "github", "repo": "SourMesen/Mesen2",
                     "systems": [NES, SNES, GB, GBC, GBA, PCE, PCECD, SG1000, SMS, GG, WS, WSC]},
     "bsnes":       {"name": "bsnes",       "source": "github", "repo": "bsnes-emu/bsnes",
                     "tag": "nightly",              # only publishes a rolling 'nightly' release
                     "systems": [SNES]},
-    "mesence":     {"name": "MesenCE",     "source": "github", "repo": "nesdev-org/MesenCE",
+    "mesence":     {"name": "MesenCE", "icon": "https://raw.githubusercontent.com/nesdev-org/MesenCE/HEAD/Linux/appimage/Mesen.48x48.png",     "source": "github", "repo": "nesdev-org/MesenCE",
                     "systems": [NES, SNES, GB, GBC, GBA, PCE, PCECD, SG1000, SMS, GG, WS, WSC],
                     "note": "community fork of Mesen"},
     "rmg":         {"name": "RMG",         "source": "github", "repo": "Rosalie241/RMG",
@@ -297,7 +297,7 @@ EMULATORS = {
                     "systems": [NDS, GBA]},
     # Panda3DS: GitHub releases stopped at v0.9 (Dec 2024); its download page offers the
     # current development builds through nightly.link, which is what this uses.
-    "panda3ds":    {"name": "Panda3DS", "icon": "https://raw.githubusercontent.com/wheremyfoodat/Panda3DS/HEAD/docs/img/Alber.png",    "source": "nightly_link", "repo": "wheremyfoodat/Panda3DS",
+    "panda3ds":    {"name": "Panda3DS", "icon": "",    "source": "nightly_link", "repo": "wheremyfoodat/Panda3DS",
                     "workflows": {"Qt_Build": "Qt", "Windows_Build": "SDL",
                                   "Linux_AppImage_Build": "SDL-AppImage", "MacOS_Build": "SDL",
                                   "Android_Build": ""},

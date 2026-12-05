@@ -49,6 +49,7 @@
     },
     "nestopia": {
       "name": "Nestopia",
+      "icon": "https://raw.githubusercontent.com/0ldsk00l/nestopia/HEAD/source/win32/resource/application.ico",
       "source": "github",
       "repo": "0ldsk00l/nestopia",
       "systems": [
@@ -86,6 +87,7 @@
     },
     "mesence": {
       "name": "MesenCE",
+      "icon": "https://raw.githubusercontent.com/nesdev-org/MesenCE/HEAD/Linux/appimage/Mesen.48x48.png",
       "source": "github",
       "repo": "nesdev-org/MesenCE",
       "systems": [
@@ -505,7 +507,7 @@
     },
     "panda3ds": {
       "name": "Panda3DS",
-      "icon": "https://raw.githubusercontent.com/wheremyfoodat/Panda3DS/HEAD/docs/img/Alber.png",
+      "icon": "",
       "source": "nightly_link",
       "repo": "wheremyfoodat/Panda3DS",
       "workflows": {
