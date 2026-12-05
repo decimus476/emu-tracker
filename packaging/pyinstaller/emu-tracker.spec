@@ -15,6 +15,7 @@ a = Analysis(
     [str(ROOT / "emu_gui.py")],
     pathex=[str(ROOT)],
     datas=[(str(ROOT / "assets" / "emu-tracker.png"), "assets"),     # not the source artwork
+           (str(ROOT / "assets" / "trivia.txt"), "assets"),
            (str(ROOT / "assets" / "fonts"), "assets/fonts")],
     hiddenimports=["emu_tracker", "certifi", "py7zr"],
     # Qt modules the app doesn't use (smaller download)

@@ -34,7 +34,7 @@ from dataclasses import asdict
 from itertools import count
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer, QUrl, QVariantAnimation, Signal
 from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontDatabase, QIcon, QImage,
                            QImageReader, QPainter, QPen, QPixmap)
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog,
@@ -134,7 +134,8 @@ DEFAULTS = {"root": "", "token": "", "keep_archived": 3, "old_versions": "archiv
             "show_oses": list(T.ALL_OSES), "show_extras": False, "jobs": 3, "channels": {},
             "unpack": None,             # None = as in the download folder's selection.json (else off)
             "favorites": [], "hidden": [], "last_remote_check": 0,
-            "collection": "normal"}     # normal / hoard_lite / hoard - what Download all / Update all cover
+            "collection": "normal",
+            "show_trivia": True}         # retro trivia in the banner     # normal / hoard_lite / hoard - what Download all / Update all cover
 COLLECTIONS = {
     "normal": ("Normal", "Download all",
                "Download all / Update all cover the stable builds of the emulators on the current tab, "
@@ -1066,16 +1067,96 @@ def load_title_font(fallback):
     return f
 
 
-class Banner(QWidget):
-    """Top strip: the logo and the title."""
+TRIVIA_EVERY = 10_000                               # ms between trivia facts in the banner
 
-    def __init__(self, head_font):
+
+def load_trivia():
+    """Facts from assets/trivia.txt (one per line; # lines are comments), shuffled."""
+    import random
+    path = resource("trivia.txt")
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines() if path else []
+    except OSError:
+        lines = []
+    facts = [l.strip() for l in lines if l.strip() and not l.lstrip().startswith("#")]
+    random.shuffle(facts)
+    return facts
+
+
+class Banner(QWidget):
+    """Top strip: the logo, the title and (optionally) retro trivia that changes every
+    10 seconds. Click the trivia for the next fact; hovering pauses it."""
+
+    def __init__(self, head_font, show_trivia=True):
         super().__init__()
         self.head_font = head_font
         self.title_font = load_title_font(head_font)
         self.setFixedHeight(78)
         path = resource("emu-tracker.png")
         self.logo = QPixmap(str(path)) if path else QPixmap()
+        self.facts, self.index, self.alpha = load_trivia(), 0, 1.0
+        self.trivia_rect = QRectF()
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.next_fact)
+        self.fade = QVariantAnimation(self)
+        self.fade.setDuration(350)
+        self.fade.valueChanged.connect(self._fade_step)
+        self.fade.finished.connect(self._fade_done)
+        self._fading_out = False
+        self.setMouseTracking(True)
+        self.set_trivia(show_trivia)
+
+    # -- trivia --
+    def set_trivia(self, on):
+        self.show_trivia = bool(on) and bool(self.facts)
+        if self.show_trivia:
+            self.timer.start(TRIVIA_EVERY)
+        else:
+            self.timer.stop()
+        self.update()
+
+    def next_fact(self):
+        if not self.show_trivia or self.fade.state() == QVariantAnimation.Running:
+            return
+        self._fading_out = True
+        self.fade.setStartValue(1.0)
+        self.fade.setEndValue(0.0)
+        self.fade.start()
+
+    def _fade_step(self, value):
+        self.alpha = float(value)
+        self.update()
+
+    def _fade_done(self):
+        if self._fading_out:                     # swap the text, then fade back in
+            self._fading_out = False
+            self.index = (self.index + 1) % len(self.facts)
+            if self.index == 0:                  # all shown: a new order, no repeats until then
+                import random
+                random.shuffle(self.facts)
+            self.fade.setStartValue(0.0)
+            self.fade.setEndValue(1.0)
+            self.fade.start()
+
+    def mousePressEvent(self, ev):
+        if self.show_trivia and self.trivia_rect.contains(ev.position()):
+            self.timer.start(TRIVIA_EVERY)       # a full 10 s for the fact you skipped to
+            self.next_fact()
+
+    def mouseMoveEvent(self, ev):
+        over = self.show_trivia and self.trivia_rect.contains(ev.position())
+        self.setCursor(Qt.PointingHandCursor if over else Qt.ArrowCursor)
+        self.setToolTip("Click for another fact" if over else "")
+
+    def enterEvent(self, ev):
+        if self.show_trivia:
+            self.timer.stop()                    # pause while you read
+        super().enterEvent(ev)
+
+    def leaveEvent(self, ev):
+        if self.show_trivia:
+            self.timer.start(TRIVIA_EVERY)
+        super().leaveEvent(ev)
 
     def paintEvent(self, _):
         p = QPainter(self)
@@ -1095,11 +1176,36 @@ class Banner(QWidget):
         p.setFont(f)
         p.setPen(QColor(C["ink"]))
         p.drawText(QRectF(x, 0, w, h - 18), Qt.AlignVCenter | Qt.AlignLeft, "EMU TRACKER")
+        title_end = x + p.fontMetrics().horizontalAdvance("EMU TRACKER")
         f = QFont(self.head_font)
         f.setPixelSize(11)
         p.setFont(f)
         p.setPen(QColor("#5d5d6a"))
         p.drawText(QRectF(x + 2, 46, w, 22), Qt.AlignLeft, "SUPER EMULATOR DOWNLOAD SYSTEM")
+        sub_end = x + 2 + p.fontMetrics().horizontalAdvance("SUPER EMULATOR DOWNLOAD SYSTEM")
+
+        # trivia, right of the title
+        left, right = max(title_end, sub_end) + 34, w - 22
+        self.trivia_rect = QRectF()
+        if self.show_trivia and right - left >= 260:
+            self.trivia_rect = QRectF(left - 14, 6, right - left + 14, h - 16)
+            p.setPen(QPen(QColor(C["edge"]), 2))
+            p.drawLine(int(left - 14), 14, int(left - 14), h - 18)
+            head = QColor(C["purple"])
+            head.setAlphaF(self.alpha)
+            f = QFont(self.title_font)
+            f.setPixelSize(11)
+            p.setFont(f)
+            p.setPen(head)
+            p.drawText(QRectF(left, 9, right - left, 16), Qt.AlignLeft | Qt.AlignVCenter, "DID YOU KNOW?")
+            ink = QColor(C["ink"])
+            ink.setAlphaF(self.alpha)
+            f = QFont(self.head_font)
+            f.setPixelSize(12)
+            p.setFont(f)
+            p.setPen(ink)
+            p.drawText(QRectF(left, 27, right - left, h - 35), Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap,
+                       self.facts[self.index])
         p.end()
 
 
@@ -1861,6 +1967,10 @@ class SettingsPage(QWidget):
         about.setWordWrap(True)
         about.setTextInteractionFlags(Qt.TextSelectableByMouse)
         v.addWidget(about)
+        trivia = QCheckBox("Show retro gaming trivia in the title bar (changes every 10 seconds; click it for the next one)")
+        trivia.setChecked(bool(cfg.get("show_trivia", True)))
+        trivia.toggled.connect(lambda on: self.app.set_option("show_trivia", on))
+        v.addWidget(trivia)
         row = QHBoxLayout()
         self.update_check = flat(QPushButton("Check for app updates"))
         self.update_check.clicked.connect(lambda: self.app.check_remote(manual=True))
@@ -2242,7 +2352,8 @@ class MainWindow(QMainWindow):
         v = QVBoxLayout(central)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
-        v.addWidget(Banner(head_font))
+        self.banner = Banner(head_font, self.cfg.get("show_trivia", True))
+        v.addWidget(self.banner)
         split = QSplitter(Qt.Vertical)
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(False)
@@ -2371,6 +2482,8 @@ class MainWindow(QMainWindow):
         self.cfg[key] = value
         self.cfg.save()
         self.apply_backend()
+        if key == "show_trivia":
+            self.banner.set_trivia(value)
         if key == "collection":
             for page in (self.emu_page, self.launch_page):
                 page.update_collection()

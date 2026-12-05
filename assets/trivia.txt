@@ -1,0 +1,54 @@
+# Retro gaming trivia shown in Emu Tracker's title bar, one fact per line.
+# Lines starting with # are ignored. Keep each fact short (about 160 characters at most).
+Nintendo was founded in 1889 - as a maker of hanafuda playing cards.
+The NES launched in Japan in July 1983 as the Family Computer, or "Famicom".
+The Famicom Disk System (1986) loaded games from Nintendo's own floppy disks.
+The Legend of Zelda (1986) was one of the first cartridges with a battery to save your progress.
+The Konami Code - up, up, down, down, left, right, left, right, B, A - first appeared in Gradius on the NES.
+"JUSTIN BAILEY" is a famous Metroid password that starts Samus without her suit.
+The Super Famicom launched in Japan on 21 November 1990.
+The SNES controller was the first Nintendo pad with L and R shoulder buttons.
+The SNES's main CPU, the Ricoh 5A22, runs at up to 3.58 MHz.
+The SNES sound chip, the SPC700, was designed at Sony by Ken Kutaragi - later the father of the PlayStation.
+Mode 7 let the SNES rotate and scale a background layer - the trick behind F-Zero and Super Mario Kart.
+Star Fox (1993) drew its 3D polygons with the Super FX chip, a coprocessor inside the cartridge.
+Donkey Kong Country (1994) used graphics pre-rendered on Silicon Graphics workstations.
+Chrono Trigger (1995) was made by a "Dream Team" including Hironobu Sakaguchi, Yuji Horii and Akira Toriyama.
+The Super Famicom and the North American SNES use differently shaped cartridges.
+The PlayStation began life as a CD-ROM add-on that Sony was developing with Nintendo for the SNES.
+The original PlayStation launched in Japan on 3 December 1994.
+The Nintendo 64 launched in Japan on 23 June 1996, with Super Mario 64.
+UltraHLE (1999) ran commercial Nintendo 64 games on PCs less than three years after the console came out.
+The GameCube used 8 cm optical discs instead of full-size DVDs.
+The Dreamcast shipped with a built-in modem for online play.
+The Dreamcast's VMU memory card had its own small screen and could play mini-games.
+The Sega Saturn has two Hitachi SH-2 processors.
+The Mega Drive was sold as the Genesis in North America because of a trademark dispute.
+The Mega Drive's main CPU is a Motorola 68000, with a Zilog Z80 handling sound.
+"Blast processing" was a Sega of America marketing term for the Genesis.
+Sonic the Hedgehog made his debut in 1991.
+The Game Boy launched in 1989; in North America and Europe it came with Tetris.
+The original Game Boy screen shows just four shades of grey-green.
+Gunpei Yokoi created the Game & Watch and led the team behind the Game Boy.
+Pokemon Red and Green launched in Japan on the Game Boy in 1996.
+The Game Boy Advance runs on an ARM7TDMI processor at 16.78 MHz.
+The Game Boy Advance plays original Game Boy games using a second, Game Boy-style processor built in.
+The Nintendo DS (2004) has two screens - the lower one is a touch screen.
+The Virtual Boy (1995) showed its games in red and black.
+The WonderSwan (1999) was designed by Koto, the company Gunpei Yokoi founded after leaving Nintendo.
+The Atari Lynx (1989) was the first handheld game console with a colour screen.
+The Game Gear had a TV tuner accessory that turned it into a pocket television.
+The Atari 2600 launched in 1977 as the Atari Video Computer System.
+Atari buried unsold cartridges, E.T. among them, in a New Mexico landfill in 1983 - they were dug up in 2014.
+The Atari Jaguar was marketed as the first 64-bit games console.
+The PC Engine was the first console to get a CD-ROM add-on, in 1988.
+The Neo Geo AES home console used the same hardware as the MVS arcade machines.
+The ZX Spectrum loaded its games from cassette tape.
+The Commodore 64 is often listed as the best-selling single computer model of all time.
+Space Invaders (1978) was created by Tomohiro Nishikado.
+Pac-Man (1980) was designed by Toru Iwatani.
+MAME, the Multiple Arcade Machine Emulator, was first released in February 1997.
+NESticle (1997) was one of the first widely used NES emulators.
+Bleem! sold a PlayStation emulator for PCs; Sony sued, Bleem won in court - but went out of business anyway.
+In Sony v. Connectix (2000), a US court found that reverse engineering a console for an emulator can be fair use.
+Dolphin started out in 2003 as a GameCube emulator, and later added the Wii.
