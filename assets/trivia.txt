@@ -52,3 +52,146 @@ NESticle (1997) was one of the first widely used NES emulators.
 Bleem! sold a PlayStation emulator for PCs; Sony sued, Bleem won in court - but went out of business anyway.
 In Sony v. Connectix (2000), a US court found that reverse engineering a console for an emulator can be fair use.
 Dolphin started out in 2003 as a GameCube emulator, and later added the Wii.
+# --- early consoles and arcades ---
+The Magnavox Odyssey (1972) was the first home video game console.
+Pong (1972) was Atari's first big hit.
+Warren Robinett hid his name in a secret room in Adventure (1980) for the Atari 2600 - one of the first video game Easter eggs.
+The ColecoVision (1982) came with Donkey Kong in the box.
+The Vectrex (1982) had its own built-in screen that drew sharp vector graphics.
+The Intellivision (1979) was made by the toy company Mattel.
+In Donkey Kong (1981), Mario was called Jumpman.
+Donkey Kong (1981) was the first game designed by Shigeru Miyamoto.
+# --- NES ---
+The NES's processor, the Ricoh 2A03, is based on the MOS Technology 6502.
+The NES had a lockout chip, the 10NES, to block unlicensed cartridges.
+R.O.B. the robot was sold with the NES in North America to help market it as a toy rather than a video game.
+The NES Zapper finds what you hit by briefly flashing white boxes on a black screen.
+The western Super Mario Bros. 2 is a reworked version of a Japanese game called Doki Doki Panic.
+Japan's original Super Mario Bros. 2 reached the West years later as Super Mario Bros.: The Lost Levels.
+The Legend of Zelda came on a gold-coloured cartridge in North America.
+Blowing into cartridges never really helped - Nintendo warned that the moisture could corrode the contacts.
+Many old cartridges keep their saves alive with a small coin-cell battery, often a CR2032.
+# --- SNES and Game Boy add-ons ---
+Super Mario World (1990) introduced Yoshi.
+The Super Game Boy let you play Game Boy games on the SNES, in colour.
+The Satellaview was a Super Famicom add-on that received games by satellite in Japan.
+The Game Boy Color (1998) could show many original Game Boy games in colour.
+In 1998 Guinness listed the Game Boy Camera as the world's smallest digital camera.
+The Game Boy Printer printed photos and pictures onto rolls of thermal paper.
+# --- Nintendo 64 ---
+The Nintendo 64DD was a disk drive add-on for the N64 that was only released in Japan.
+GoldenEye 007 (1997) was developed by Rare.
+The Rumble Pak brought force feedback to the Nintendo 64, starting with Star Fox 64 in 1997.
+The N64 Expansion Pak added 4 MB of memory - Donkey Kong 64 shipped with one, and Majora's Mask needed it.
+# --- Sega ---
+Tectoy has kept selling Master System consoles in Brazil for decades.
+The Master Gear Converter lets a Game Gear play Master System cartridges.
+The Sega CD added a CD-ROM drive to the Genesis; the 32X added extra processors on top.
+The Sega Saturn launched in Japan in November 1994, less than two weeks before the PlayStation.
+Sega surprised everyone by launching the Saturn in the US in May 1995, months before its announced date.
+Virtua Fighter (1993) was one of the first fully 3D fighting games.
+Phantasy Star Online (2000) brought online role-playing to the Dreamcast.
+# --- Sony ---
+The first PlayStation controllers had no analog sticks - the DualShock arrived in 1997.
+Crash Bandicoot was created by Naughty Dog.
+Metal Gear (1987) first appeared on the MSX2 home computer; Metal Gear Solid followed on the PlayStation in 1998.
+The PlayStation 2's main processor is called the Emotion Engine.
+The PlayStation 2 could play most original PlayStation games.
+The PSP played its games from small optical discs called UMDs.
+The PS3's Cell processor has eight SPE cores, one of them disabled to improve chip yields.
+# --- Microsoft and later Nintendo ---
+The original Xbox (2001) was one of the first consoles with a built-in hard drive.
+The original Xbox's graphics chip was made by Nvidia.
+Halo: Combat Evolved was an Xbox launch title in 2001.
+The Xbox 360's "Red Ring of Death" led Microsoft to extend its warranty to three years.
+The Wii Remote has an infrared camera that watches the lights on the sensor bar.
+The Nintendo 3DS shows 3D images without needing glasses.
+# --- computers, CD consoles and famous games ---
+The MSX (1983) was a home computer standard backed by Microsoft and ASCII.
+The 3DO was created by Trip Hawkins, who had earlier founded Electronic Arts.
+Three licensed Zelda games were made for the Philips CD-i.
+Doom (1993) spread as shareware - its first episode was free to share.
+Street Fighter II's combos famously began as a happy accident.
+The controversy over Mortal Kombat's violence helped lead to the ESRB rating system in 1994.
+# --- emulation ---
+Snes9x and ZSNES were both first released in 1997.
+Project64, one of the best-known Nintendo 64 emulators, was first released in 2001.
+PCSX2, the PlayStation 2 emulator, was first released in 2002.
+RetroArch is the reference front end for libretro - emulators packaged as "cores".
+The Citra 3DS emulator shut down in 2024; Azahar carries on its work.
+# --- more Nintendo ---
+Tetris was created in 1984 by Alexey Pajitnov in Moscow.
+The original Famicom's controllers are wired into the console, and the second one has a built-in microphone.
+The Power Glove (1989) was an NES controller made by Mattel.
+Super Mario Bros. 3 was first shown off in the 1989 film The Wizard.
+Kirby made his debut in Kirby's Dream Land (1992) on the Game Boy.
+Link's Awakening (1993) was the first Zelda game for a handheld.
+In Pokemon Yellow, Pikachu follows you around outside its Poke Ball.
+The original Game Boy Advance screen had no light of its own - the GBA SP (2003) added one.
+The original Nintendo DS and DS Lite have a second slot that plays Game Boy Advance cartridges.
+Mario Paint (1992) came with the SNES Mouse.
+"Metroidvania" comes from Metroid and Castlevania, two series that shaped the genre.
+EarthBound is known in Japan as Mother 2.
+Secret of Mana (1993) can be played by three people at once using the SNES Multitap.
+Super Mario 64 was the first 3D Mario game.
+Ocarina of Time (1998) introduced Z-targeting to lock on to enemies.
+The N64 controller has a slot on the back for memory cards and the Rumble Pak.
+Super Smash Bros. made its debut on the Nintendo 64 in 1999.
+The GameCube has a carrying handle on the back.
+# --- more Sega ---
+The Master System was called the Mark III in Japan.
+Alex Kidd was Sega's mascot before Sonic arrived.
+The Sonic & Knuckles cartridge has a slot on top for "locking on" other Sonic games.
+The Sega Nomad (1995) was a handheld Genesis that played the same cartridges.
+Dreamcast games came on GD-ROM discs, which hold about 1 GB.
+The Dreamcast was Sega's last home console.
+# --- more Sony and Microsoft ---
+An original PlayStation memory card holds just 128 KB.
+Final Fantasy VII came on three CDs for the PlayStation.
+Gran Turismo (1997) was developed by Polyphony Digital.
+The PlayStation 2 had a DVD drive, which made it a popular DVD player too.
+The PlayStation 2's graphics chip is called the Graphics Synthesizer.
+The PSP Go (2009) dropped the UMD drive and played downloaded games only.
+The name Xbox came from "DirectX Box".
+# --- arcades and computers ---
+Atari was founded in 1972 by Nolan Bushnell and Ted Dabney.
+Steve Wozniak helped design the arcade game Breakout (1976).
+Ms. Pac-Man began as an unauthorised add-on kit for Pac-Man arcade machines.
+Pac-Man's level 256 is unplayable because of a counting bug - the famous "kill screen".
+Donkey Kong's arcade kill screen comes on level 22.
+The TurboGrafx-16's main processor is actually 8-bit, a variant of the 65C02.
+PC Engine games came on HuCards, about the size of a credit card.
+The Atari ST had built-in MIDI ports, which made it popular with musicians.
+The Amiga's custom chips were nicknamed Agnus, Denise and Paula.
+# --- how emulation works ---
+Many emulators need a copy of the console's BIOS, which you're expected to dump from your own console.
+High-level emulation (HLE) imitates what a system's software does instead of every detail of its hardware.
+Cycle-accurate emulation reproduces a console's timing exactly - at a big cost in speed.
+Save states freeze the whole emulated machine so you can resume later - something the original hardware couldn't do.
+RetroArch's run-ahead feature cuts input lag by running frames ahead and rolling them back.
+In 2017 Dolphin added "Ubershaders" to get rid of the stutter while shaders compiled.
+Fan translations have brought Japan-only games such as Mother 3 to English.
+Mesen started as an NES emulator; Mesen 2 added the SNES, Game Boy and more.
+Cemu, the Wii U emulator, became open source in 2022.
+RPCS3, the PlayStation 3 emulator, started in 2011.
+Ryujinx shut down in 2024; Ryubing is a community continuation.
+Xenia emulates the Xbox 360, while xemu and Cxbx-Reloaded emulate the original Xbox.
+# --- Metal Gear ---
+Snake's Revenge (1990) was a Metal Gear sequel for the NES made without Hideo Kojima.
+Kojima's own sequel, Metal Gear 2: Solid Snake (1990), came out on the MSX2.
+In Metal Gear Solid, Psycho Mantis reads your memory card and comments on other Konami games you've saved.
+To beat Psycho Mantis, you can plug your controller into the second port so he can't "read your mind".
+In Metal Gear Solid, Meryl's Codec frequency, 140.15, is printed on the back of the game case.
+David Hayter voiced Solid Snake in English from Metal Gear Solid to Metal Gear Solid 4.
+The "!" alert and its sound effect became a trademark of the Metal Gear series.
+Metal Gear Solid 2 (2001) famously kept quiet that players would spend most of the game as Raiden.
+Metal Gear Solid 3: Snake Eater (2004) is set in 1964, during the Cold War, and stars Naked Snake.
+In Metal Gear Solid 3, The End can die of old age if you save during his fight and wait a week.
+Metal Gear Solid: The Twin Snakes (2004) remade the original for the GameCube.
+Metal Gear Solid 4: Guns of the Patriots (2008) was a PlayStation 3 exclusive.
+Metal Gear Solid: Peace Walker (2010) was made for the PSP.
+Metal Gear Rising: Revengeance (2013) was developed by PlatinumGames.
+Kiefer Sutherland voiced Snake in Metal Gear Solid V.
+Metal Gear Solid V: Ground Zeroes (2014) was a prologue to The Phantom Pain (2015).
+After leaving Konami in 2015, Hideo Kojima founded an independent Kojima Productions and made Death Stranding (2019).
+Metal Gear Solid Delta: Snake Eater (2025) is a remake of Metal Gear Solid 3.
