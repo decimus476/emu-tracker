@@ -2501,8 +2501,10 @@ def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=No
     if rel is None:
         return "skipped"
     stable = channel_state(manifest, "stable")
-    if nightly and cfg.get("kind") == "launcher" and stable.get("key") == rel.key and stable["files"]:
+    if nightly and (cfg.get("kind") == "launcher" or SETTINGS.get("hoard")) \
+            and stable.get("key") == rel.key and stable["files"]:
         # the newest release is the stable one you already have: don't save it twice
+        # (launchers; and every emulator in data hoard mode, where both channels are kept)
         print(f"  Newest release is the stable one ({rel.version}) - nothing extra to download")
         return "up to date"
 
@@ -3721,7 +3723,11 @@ def run_once(args, root, keys, oses, formats, launchers):
     if not args.check:
         LOG.info(f"run started: {len(keys)} emulator(s), {len(launchers)} launcher(s), {', '.join(oses)}"
                  + (" (nightly)" if args.nightly else ""))
-    jobs = [(EMULATORS[k], root, args.nightly) for k in keys]
+    if getattr(args, "both_channels", False):     # data hoard: stable + nightly where there is one
+        jobs = [(EMULATORS[k], root, n) for k in keys
+                for n in ([False, True] if EMULATORS[k].get("source") in NIGHTLY_SOURCES else [False])]
+    else:
+        jobs = [(EMULATORS[k], root, args.nightly) for k in keys]
     if launchers:
         jobs.append(None)          # header between emulators and launchers
     for k, versions in launchers.items():
@@ -3798,6 +3804,13 @@ def main():
     ap.add_argument("--verify", action="store_true",
                     help="check every downloaded and archived file against its recorded checksum, then exit")
     ap.add_argument("--watch", type=float, metavar="HOURS", help="keep running, re-check every N hours")
+    hoard = ap.add_mutually_exclusive_group()
+    hoard.add_argument("--hoard-lite", action="store_true",
+                       help="data hoard: every emulator and launcher, stable AND nightly builds, every CPU "
+                            "type and Linux package type (for your selected OSes, or --os); no extras")
+    hoard.add_argument("--hoard", action="store_true",
+                       help="like --hoard-lite, plus all extra files (source code, debug symbols, "
+                            "checksums, libretro cores, servers...)")
     args = ap.parse_args()
 
     POLICY["mode"] = "delete" if args.prune else args.old_versions
@@ -3863,6 +3876,23 @@ def main():
         SETTINGS["extras"] = sel["extras"] if sel else []
     SETTINGS["retroarch_cores"] = args.retroarch_cores if args.retroarch_cores is not None else \
         bool(sel and sel["retroarch_cores"])
+
+    # Data hoard: everything (but only your OSes), both channels
+    if args.hoard or args.hoard_lite:
+        if not args.only:
+            keys = [k for k, c in EMULATORS.items() if not c.get("retired") and not c.get("manual")]
+            launchers = {k: "both" for k, c in LAUNCHERS.items() if not c.get("manual")}
+        else:
+            launchers = {k: "both" for k in launchers}
+        formats = list(LINUX_FORMATS)
+        SETTINGS["cpu"] = list(CPU_TYPES)
+        SETTINGS["extras"] = list(EXTRA_TYPES) if args.hoard else []
+        SETTINGS["retroarch_cores"] = bool(args.hoard)
+        SETTINGS["hoard"] = True
+        args.both_channels = True
+        print(f"DATA HOARD{'' if args.hoard else ' LITE'}: {len(keys)} emulator(s) and {len(launchers)} "
+              f"launcher(s), stable + nightly, {', '.join(oses)}"
+              + (", with extras" if args.hoard else ", no extras"))
 
     while True:
         print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] Checking {len(keys)} emulator(s)"

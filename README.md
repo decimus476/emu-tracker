@@ -51,14 +51,18 @@ last few versions in case an update breaks something.
   have with their newer versions.
 - **Keeps old versions.** Replaced files move to an `_archive` folder, limited to the
   last *N* versions if you like (3 by default), or are deleted if you prefer.
+- **Downloads everything if you want.** **Download all**, on the toolbar or on any emulator,
+  gets every build of the latest release.
 - **Downloads safely.** Interrupted downloads resume. Every file is checked against
   the size and checksum the host publishes, and archives are tested before they are kept.
   **Verify files** re-checks everything on disk later.
 - **Unpacks if you want.** `.zip`, `.7z` and `.tar` downloads can be unpacked into a
   ready-to-run folder next to the archive.
-- **Stable or nightly**, per emulator, where the project publishes development builds.
+- **Stable, nightly or both**, per emulator, where the project publishes development builds.
 - **Favourites, hiding and search**, by emulator name or by system (e.g. "SNES", "PlayStation 2").
 - **Download queue** with pause, resume and cancel.
+- **Data hoard modes** for people who want everything: every emulator and launcher, stable *and*
+  nightly builds, optionally with all extra files.
 - **Backup**: export and import your settings, favourites and custom emulators to set up another
   computer the same way.
 
@@ -262,7 +266,10 @@ Click an entry to expand it:
 - **Get for this PC** downloads the build that fits this computer (shown next to the button).
 - Below it is every file of the latest release, by operating system, with **Download**
   (green), **Update** (red, it replaces an older file you have) or **✓ HAVE**.
-- **Stable / Nightly** switches between releases and development builds.
+- **Stable / Nightly / Both** chooses releases, development builds, or both. With **Both**, the
+  card lists each in its own section, and downloads, badges and **Update all** cover both. If
+  a project has no separate development builds, its nightly section says so instead of
+  repeating the stable files.
 - **Folder** opens its download folder, and **Notes** opens its release page.
 - **☆** makes it a favourite (sorted to the top), and **Hide** removes it from the list.
 
@@ -278,7 +285,20 @@ deleted). The **Activity log** tab shows what's happening in detail.
 - **Old versions:** how many to keep in each `_archive` folder, or delete them instead.
 - **Show downloads for:** which operating systems' files are listed, and whether to list
   extra files such as source code, debug symbols and checksums.
-- **Downloads:** how many files download at the same time, and **Unpack downloads**.
+- **Downloads:** how many files download at the same time, **Unpack downloads**, and
+  **Collection**, which sets what **Download all** and **Update all** cover:
+
+  | Collection | Download all / Update all cover |
+  |---|---|
+  | **Normal** | the stable builds of the emulators on the current tab, without extra files |
+  | **Data hoard lite** | every emulator **and** launcher, stable **and** nightly builds, without extra files |
+  | **Data hoard** | the same, **plus** extra files (source code, debug symbols, checksums, libretro cores, servers…) |
+
+  All three only include the operating systems ticked under **Show downloads for**. In the hoard
+  modes the toolbar button reads **Hoard lite** / **Hoard everything**, and **Update all** keeps the
+  whole collection complete. Hoarding can take hundreds of gigabytes, and nightly builds change
+  often, so set **Versions to keep in the archive**. When a project has no separate development
+  builds, its "nightly" is the same release as stable and is not downloaded twice.
 - **Backup:** export and import your settings.
 
 **Your own icons.** If an emulator has no icon, or you'd like a different one, save a PNG as
@@ -321,6 +341,8 @@ Your choices are saved in `selection.json` in the download folder. The most usef
 | `--jobs N` | files downloaded at the same time (default 3) |
 | `--force` | download again even if up to date |
 | `--watch HOURS` | keep running and check again every N hours |
+| `--hoard-lite` | data hoard: every emulator and launcher, stable **and** nightly, every CPU and Linux package type, for your selected OSes (or `--os`); no extras |
+| `--hoard` | like `--hoard-lite`, plus all extra files |
 
 The download folder also gets a `README.txt` and an `emulators.txt` describing what you have.
 

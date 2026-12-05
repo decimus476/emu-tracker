@@ -133,7 +133,19 @@ FRESH_FOR_DOWNLOAD = 3600          # a cached release older than this is re-fetc
 DEFAULTS = {"root": "", "token": "", "keep_archived": 3, "old_versions": "archive",
             "show_oses": list(T.ALL_OSES), "show_extras": False, "jobs": 3, "channels": {},
             "unpack": None,             # None = as in the download folder's selection.json (else off)
-            "favorites": [], "hidden": [], "last_remote_check": 0}
+            "favorites": [], "hidden": [], "last_remote_check": 0,
+            "collection": "normal"}     # normal / hoard_lite / hoard - what Download all / Update all cover
+COLLECTIONS = {
+    "normal": ("Normal", "Download all",
+               "Download all / Update all cover the stable builds of the emulators on the current tab, "
+               "without extra files."),
+    "hoard_lite": ("Data hoard lite", "Hoard lite",
+                   "Download all / Update all cover every emulator AND launcher, stable AND nightly "
+                   "builds, without extra files."),
+    "hoard": ("Data hoard", "Hoard everything",
+              "Download all / Update all cover every emulator and launcher, stable and nightly builds, "
+              "PLUS extra files (source code, debug symbols, checksums, libretro cores, servers...)."),
+}
 DEB_DISTROS = {"debian", "ubuntu", "linuxmint", "pop", "elementary", "zorin", "raspbian", "kali", "neon",
                "deepin", "mx", "devuan", "pureos"}
 RPM_DISTROS = {"fedora", "rhel", "centos", "rocky", "almalinux", "nobara", "ultramarine", "suse", "opensuse",
@@ -341,8 +353,9 @@ class ReleaseStore:
         except OSError:
             pass
 
-    def oldest(self, entries, nightly_of):
-        ages = [(self.get(e.id, nightly_of(e)) or {}).get("fetched", 0) for e in entries]
+    def oldest(self, pairs):
+        """The oldest check time among (entry, nightly) pairs (0 = never checked)."""
+        ages = [(self.get(e.id, n) or {}).get("fetched", 0) for e, n in pairs]
         return min(ages, default=0)
 
 
@@ -373,6 +386,17 @@ def asset_state(entry, rel, a, records, root, nightly):
                 and T.detect_cpu(p.rsplit("/", 1)[-1]) == cpu:
             return "old", r.get("version", "")
     return "", ""
+
+
+ALL_FILES = "*all*"          # queue "names" meaning: every build of the latest release
+ALL_WITH_EXTRAS = "*all+extras*"   # ... plus the extra files (data hoard mode)
+
+
+def all_file_names(rel, oses, extras=False):
+    """Every build of a release for these operating systems. extras: also the extra files
+    (source code, debug symbols, checksums...), including ones not tied to an OS."""
+    return {a.name for a in rel.assets
+            if (a.os in oses and (extras or not a.extra)) or (extras and a.extra and a.os == "Other")}
 
 
 def outdated_names(entry, rel, records, nightly):
@@ -559,7 +583,8 @@ class Worker:
 
     # -- downloads --
     def enqueue(self, entry, nightly, names, label, exact=False):
-        """Queue a download. names: asset filenames, or None = "update what I have".
+        """Queue a download. names: asset filenames, None = "update what I have", or
+        ALL_FILES = every build of the latest release (for the OSes shown in Settings).
         exact: only these files from the cached listing, never re-matched to newer ones
         (used to unpack files already on disk)."""
         job_id = next(self.job_ids)
@@ -606,7 +631,20 @@ class Worker:
                     self.bridge.release_ready.emit(entry.id, nightly)
                     if rel is None:
                         raise RuntimeError(err)
-                if names is None:                      # "update": whatever replaces old files
+                if names in (ALL_FILES, ALL_WITH_EXTRAS) and nightly:
+                    # Many projects have no separate development builds: the "nightly" channel is
+                    # then just the newest release - the stable one. Don't keep it twice.
+                    st = self.store.get(entry.id, False)
+                    stable_rel = (st or {}).get("rel")
+                    if stable_rel is None or time.time() - st["fetched"] > FRESH_FOR_DOWNLOAD:
+                        stable_rel, _ = self.fetch_now(entry, False)
+                    if stable_rel is not None and stable_rel.key == rel.key:
+                        print(f"  {entry.name}: the newest {entry.nightly_label} release is the stable one "
+                              f"({rel.version}) - nothing extra to download")
+                        names = set()
+                if names in (ALL_FILES, ALL_WITH_EXTRAS):   # every build (worked out after the check)
+                    names = all_file_names(rel, set(self.cfg["show_oses"]), extras=names == ALL_WITH_EXTRAS)
+                elif names is None:                    # "update": whatever replaces old files
                     names = outdated_names(entry, rel, channel_records(entry, root, nightly), nightly)
                 elif exact:
                     names = {n for n in names if any(a.name == n for a in rel.assets)}
@@ -617,6 +655,7 @@ class Worker:
                     status = "up to date"
                 else:
                     print(f"\n== {entry.name}: {'unpacking' if exact else 'downloading'} {len(names)} file(s) ==")
+                    # (files you already have that are current are skipped by process())
                     status = T.process(entry.cfg, entry.base(root), T.ALL_OSES, T.LINUX_FORMATS,
                                        nightly, False, False, rel=rel, only=set(names),
                                        progress_cls=make_progress_cls(self.bridge, job_id, self))
@@ -1079,6 +1118,9 @@ def clear_layout(lay):
 # --------------------------------------------------------------------------
 # One emulator card on the landing page
 # --------------------------------------------------------------------------
+CHANNEL_MODES = ["stable", "nightly", "both"]      # the card's Stable / Nightly / Both choices
+
+
 class Card(QFrame):
     def __init__(self, app, entry):
         super().__init__()
@@ -1123,10 +1165,12 @@ class Card(QFrame):
         self.badges.setAlignment(Qt.AlignVCenter)
 
         self.channel = QComboBox()
-        self.channel.addItems(["Stable", entry.nightly_label.capitalize()])
-        self.channel.setToolTip("Stable releases or development / pre-release builds")
+        self.channel.addItems(["Stable", entry.nightly_label.capitalize(), "Both"])
+        self.channel.setToolTip("Stable releases, development / pre-release builds, or both\n"
+                                "(both: each is listed, downloaded and updated separately)")
         self.channel.setVisible(entry.nightly_ok)
-        self.channel.setCurrentIndex(1 if self.nightly else 0)
+        self.channel.setCurrentIndex(CHANNEL_MODES.index(self.app.cfg["channels"].get(entry.id, "stable"))
+                                     if self.app.cfg["channels"].get(entry.id) in CHANNEL_MODES else 0)
         self.channel.currentIndexChanged.connect(self.channel_changed)
 
         self.update_btn = face(QPushButton("UPDATE"), "a")
@@ -1170,8 +1214,18 @@ class Card(QFrame):
         outer.addWidget(self.body)
 
     @property
+    def channels(self):
+        """The channels this card follows: [False] stable, [True] nightly / pre-release, or
+        [False, True] both."""
+        if not self.entry.nightly_ok:
+            return [False]
+        mode = self.app.cfg["channels"].get(self.entry.id)
+        return {"nightly": [True], "both": [False, True]}.get(mode, [False])
+
+    @property
     def nightly(self):
-        return self.entry.nightly_ok and self.app.cfg["channels"].get(self.entry.id) == "nightly"
+        """The channel shown first (stable unless you follow only the nightly one)."""
+        return self.channels == [True]
 
     @property
     def favorite(self):
@@ -1186,6 +1240,11 @@ class Card(QFrame):
         if pm:
             self.icon.setPixmap(pm)
 
+    def fetch_missing(self):
+        for ch in self.channels:
+            if self.app.store.get(self.entry.id, ch) is None:
+                self.app.worker.fetch(self.entry, ch)
+
     def toggle(self):
         self.open = not self.open
         self.arrow.setText("▼" if self.open else "▶")
@@ -1193,20 +1252,18 @@ class Card(QFrame):
         repolish(self)
         self.body.setVisible(self.open)
         if self.open:
-            cached = self.app.store.get(self.entry.id, self.nightly)
-            if cached is None:
-                self.app.worker.fetch(self.entry, self.nightly)
+            self.fetch_missing()
             self.refresh()
 
     def channel_changed(self, idx):
         chans = self.app.cfg["channels"]
-        if idx == 1:
-            chans[self.entry.id] = "nightly"
-        else:
+        mode = CHANNEL_MODES[idx]
+        if mode == "stable":
             chans.pop(self.entry.id, None)
+        else:
+            chans[self.entry.id] = mode
         self.app.cfg.save()
-        if self.app.store.get(self.entry.id, self.nightly) is None:
-            self.app.worker.fetch(self.entry, self.nightly)
+        self.fetch_missing()
         self.refresh()
 
     def open_folder(self):
@@ -1216,14 +1273,33 @@ class Card(QFrame):
         target = self.entry.folder(root)
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(target if target.exists() else self.entry.base(root))))
 
+    def channel_name(self, nightly):
+        return self.entry.nightly_label.capitalize() if nightly else "Stable"
+
+    def same_as_stable(self, nightly):
+        """True if the nightly channel's newest release is just the stable one (many projects
+        have no separate development builds)."""
+        if not nightly:
+            return False
+        st, ni = (self.state.get(False) or {}).get("rel"), (self.state.get(True) or {}).get("rel")
+        if st is None:
+            cached = self.app.store.get(self.entry.id, False)
+            st = cached and cached["rel"]
+        return bool(st and ni and st.key == ni.key)
+
     # -- state --
     def refresh(self):
-        root, nightly = self.app.cfg.root, self.nightly
-        cached = self.app.store.get(self.entry.id, nightly)
-        rel = cached and cached["rel"]
-        records = channel_records(self.entry, root, nightly)
-        self.installed = bool(records)
-        self.outdated = outdated_names(self.entry, rel, records, nightly) if rel and records else set()
+        root = self.app.cfg.root
+        self.state = {}
+        for ch in self.channels:
+            cached = self.app.store.get(self.entry.id, ch)
+            rel = cached and cached["rel"]
+            records = channel_records(self.entry, root, ch)
+            outdated = outdated_names(self.entry, rel, records, ch) if rel and records else set()
+            self.state[ch] = {"cached": cached, "rel": rel, "records": records, "outdated": outdated}
+        self.installed = any(s["records"] for s in self.state.values())
+        self.outdated = set().union(*(s["outdated"] for s in self.state.values()))
+        both = len(self.channels) > 1
 
         fav = self.favorite
         self.star.setText("★" if fav else "☆")
@@ -1240,32 +1316,63 @@ class Card(QFrame):
             self.badges.addWidget(chip("HIDDEN", C["edge"]))
         if self.entry.cfg.get("custom"):
             self.badges.addWidget(chip("CUSTOM", C["purple"]))
-        if nightly:
+        if both:
+            self.badges.addWidget(chip(f"STABLE + {self.entry.nightly_label.upper()}", C["blue"]))
+        elif self.nightly:
             self.badges.addWidget(chip(self.entry.nightly_label.upper(), C["blue"]))
-        health = self.app.health(self.entry, nightly)
+        health = "\n\n".join(h for h in (self.app.health(self.entry, ch) for ch in self.channels) if h)
         if health:
             b = chip("⚠ FAILING", C["yellow"], C["ink"])
             b.setToolTip(health)
             self.badges.addWidget(b)
-        if records:
-            vers = sorted({r.get("version") or "?" for r in records.values()})
-            b = chip("HAVE " + _short(", ".join(vers), 22), C["green"])
-            b.setToolTip("On disk: " + ", ".join(vers))
-            self.badges.addWidget(b)
-        if self.outdated:
-            b = chip(f"NEW {_short(rel.version, 18)}", C["red"])
-            b.setToolTip(f"Newer version available: {rel.version}\n" + "\n".join(sorted(self.outdated)))
-            self.badges.addWidget(b)
-        elif rel and not records:
-            self.badges.addWidget(chip(_short(rel.version, 22), C["edge"]))
+        for ch, s in self.state.items():
+            if s["records"]:
+                vers = sorted({r.get("version") or "?" for r in s["records"].values()})
+                prefix = f"HAVE {self.entry.nightly_label.upper()} " if both and ch else "HAVE "
+                b = chip(prefix + _short(", ".join(vers), 22), C["green"])
+                b.setToolTip(f"On disk ({self.channel_name(ch).lower()}): " + ", ".join(vers))
+                self.badges.addWidget(b)
+        for ch, s in self.state.items():
+            if s["outdated"]:
+                label = f"NEW {self.entry.nightly_label.upper()} " if both and ch else "NEW "
+                b = chip(label + _short(s["rel"].version, 18), C["red"])
+                b.setToolTip(f"Newer {self.channel_name(ch).lower()} version available: {s['rel'].version}\n"
+                             + "\n".join(sorted(s["outdated"])))
+                self.badges.addWidget(b)
+        if not self.installed:
+            rel = next((s["rel"] for s in self.state.values() if s["rel"]), None)
+            if rel:
+                self.badges.addWidget(chip(_short(rel.version, 22), C["edge"]))
         self.update_btn.setVisible(bool(self.outdated))
         self.folder_btn.setEnabled(bool(root))
         if self.open:
-            self.fill_body(cached, rel, records)
+            self.fill_body()
 
-    def fill_body(self, cached, rel, records):
+    def fill_body(self):
         clear_layout(self.body_lay)
-        nightly, root = self.nightly, self.app.cfg.root
+        both = len(self.channels) > 1
+        for i, ch in enumerate(self.channels):
+            if both:
+                if i:
+                    self.body_lay.addSpacing(12)
+                head = QLabel(self.channel_name(ch).upper())
+                head.setObjectName("h2")
+                self.body_lay.addWidget(head)
+                self.body_lay.addSpacing(4)
+                if self.same_as_stable(ch):
+                    note = QLabel(f"The newest {self.entry.nightly_label} release is the stable one "
+                                  f"({_esc(self.state[ch]['rel'].version)}) - this project has no separate "
+                                  f"development builds right now, so there's nothing extra to get.")
+                    note.setObjectName("muted")
+                    note.setWordWrap(True)
+                    self.body_lay.addWidget(note)
+                    continue
+            self.fill_channel(ch)
+
+    def fill_channel(self, nightly):
+        s = self.state[nightly]
+        cached, rel, records, outdated = s["cached"], s["rel"], s["records"], s["outdated"]
+        root = self.app.cfg.root
         if (self.entry.id, nightly) in self.app.worker.fetching or cached is None:
             self.body_lay.addWidget(QLabel("Checking the latest release..."))
             return
@@ -1285,7 +1392,27 @@ class Card(QFrame):
         when = time.strftime("%Y-%m-%d %H:%M", time.localtime(cached["fetched"]))
         info = QLabel(f"Latest: <b>{_esc(rel.version)}</b>   <span style='color:#5d5d6a'>checked {when}</span>")
         top.addWidget(info, 1)
-        refresh = flat(QPushButton("Re-check"))
+        files, size, _ = self.app.download_estimate(self.entry, nightly, rel, records)
+        get_all = small(face(QPushButton("Download all"), "y"))
+        mode = self.app.cfg.get("collection", "normal")
+        what = {"normal": "Every build for the operating systems shown in Settings - no extra files.",
+                "hoard_lite": "Data hoard lite: every stable and nightly build for the operating systems "
+                              "shown in Settings - no extra files.",
+                "hoard": "Data hoard: every stable and nightly build for the operating systems shown in "
+                         "Settings, plus extra files."}[mode]
+        with_nightly = mode != "normal" and self.entry.nightly_ok and not nightly
+        if files or with_nightly:                # (nightly builds may be missing even if this is complete)
+            this = (f"{files} file(s) to download in this release" + (f", about {T.human(size)}" if size else "")
+                    if files else "This release is complete")
+            get_all.setToolTip(f"{what}\n{this}" + ("; the nightly builds are checked too." if with_nightly else "."))
+            get_all.clicked.connect(lambda: self.app.download_all([self.entry], confirm=False,
+                                                                  channels=None if mode != "normal" else [nightly]))
+        else:
+            get_all.setEnabled(False)
+            get_all.setToolTip("You have every build for the operating systems shown in Settings.")
+        top.addWidget(get_all)
+        top.addSpacing(6)
+        refresh = small(flat(QPushButton("Re-check")))
         refresh.clicked.connect(lambda: (self.app.worker.fetch(self.entry, nightly), self.refresh()))
         top.addWidget(refresh)
         self.body_lay.addLayout(top)
@@ -1360,7 +1487,7 @@ class Card(QFrame):
             size = QLabel(T.human(a.size) if a.size else "")
             size.setObjectName("muted")
             state, ver = asset_state(self.entry, rel, a, records, root, nightly) if root else ("", "")
-            if state == "old" and a.name not in self.outdated:
+            if state == "old" and a.name not in outdated:
                 state = ""                    # only the file that replaces yours says "OLD"
             if state == "have":
                 st = chip("✓ HAVE", C["green"])
@@ -1440,6 +1567,11 @@ class ListPage(QWidget):
         bar.addWidget(self.show_hidden)
         bar.addWidget(check)
         bar.addWidget(upd)
+        self.get_all = face(QPushButton("Download all"), "y")
+        self.get_all.clicked.connect(lambda: self.app.download_all(
+            [c.entry for c in self.cards.values() if not c.hidden]))
+        bar.addWidget(self.get_all)
+        self.update_collection()
         if kind == "emulator":
             add = face(QPushButton("+ Custom"), "b")
             add.setToolTip("Add your own emulator from a GitHub repository or a download link")
@@ -1472,6 +1604,14 @@ class ListPage(QWidget):
     def entries(self):
         return [c.entry for c in self.cards.values()]
 
+    def update_collection(self):
+        """Label / explain the Download all button for the Collection setting."""
+        mode = self.app.cfg.get("collection", "normal")
+        _, label, help_text = COLLECTIONS.get(mode, COLLECTIONS["normal"])
+        self.get_all.setText(label)
+        self.get_all.setToolTip(help_text + "\nOnly the operating systems ticked in Settings; hidden entries "
+                                "are skipped. Asks first (Settings > Downloads > Collection).")
+
     def add_entry(self, entry):
         card = Card(self.app, entry)
         self.cards[entry.id] = card
@@ -1500,7 +1640,8 @@ class ListPage(QWidget):
 
     def check_all(self):
         for c in self.cards.values():
-            self.app.worker.fetch(c.entry, c.nightly)
+            for ch in c.channels:
+                self.app.worker.fetch(c.entry, ch)
         self.app.statusBar().showMessage(f"Checking {len(self.cards)} source(s)...", 5000)
 
     def refresh_all(self):
@@ -1658,6 +1799,33 @@ class SettingsPage(QWidget):
         self.unpack.setChecked(bool(T.SETTINGS["unpack"]))
         self.unpack.toggled.connect(self.app.set_unpack)
         v.addWidget(self.unpack)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Collection:"))
+        self.collection = QComboBox()
+        for key, (name, _, _) in COLLECTIONS.items():
+            self.collection.addItem(name, key)
+        self.collection.setCurrentIndex(max(0, self.collection.findData(cfg.get("collection", "normal"))))
+        self.collection.setFixedWidth(220)
+        row.addWidget(self.collection)
+        row.addStretch()
+        v.addLayout(row)
+        self.collection_help = QLabel()
+        self.collection_help.setObjectName("muted")
+        self.collection_help.setWordWrap(True)
+        v.addWidget(self.collection_help)
+
+        def collection_changed(i):
+            key = self.collection.itemData(i)
+            hoard = key != "normal"
+            self.collection_help.setText(
+                COLLECTIONS[key][2]
+                + (" Only the operating systems ticked above are included. This can mean hundreds of "
+                   "gigabytes, and nightly builds change often - set 'Versions to keep in the archive' "
+                   "so old ones don't pile up." if hoard else ""))
+            if key != cfg.get("collection", "normal"):
+                self.app.set_option("collection", key)
+        self.collection.currentIndexChanged.connect(collection_changed)
+        collection_changed(self.collection.currentIndex())
         sel_note = QLabel("")
         sel_note.setObjectName("muted")
         sel_note.setWordWrap(True)
@@ -2144,6 +2312,11 @@ class MainWindow(QMainWindow):
     def card(self, eid):
         return self.emu_page.cards.get(eid) or self.launch_page.cards.get(eid)
 
+    def channels_of(self, entry):
+        """The channels you follow for an entry: [False], [True] or [False, True]."""
+        c = self.card(entry.id)
+        return c.channels if c else [False]
+
     def nightly_of(self, entry):
         c = self.card(entry.id)
         return c.nightly if c else False
@@ -2186,6 +2359,7 @@ class MainWindow(QMainWindow):
                     print(f"!! can't use {root}: {e}")
         if cfg.get("unpack") is not None:
             T.SETTINGS["unpack"] = bool(cfg["unpack"])
+        T.SETTINGS["hoard"] = cfg.get("collection", "normal") != "normal"
         T.SETTINGS["keep_archived"] = max(0, int(cfg["keep_archived"]))
         T.SETTINGS["jobs"] = max(1, int(cfg["jobs"]))
         T.POLICY["mode"] = "delete" if cfg["old_versions"] == "delete" else "archive"
@@ -2197,6 +2371,10 @@ class MainWindow(QMainWindow):
         self.cfg[key] = value
         self.cfg.save()
         self.apply_backend()
+        if key == "collection":
+            for page in (self.emu_page, self.launch_page):
+                page.update_collection()
+                page.refresh_all()
         if key == "keep_archived":
             self.mirror_selection(keep_archived=int(value))
         if key in ("show_oses", "show_extras"):
@@ -2211,18 +2389,18 @@ class MainWindow(QMainWindow):
         # offer to unpack what's already downloaded (current versions only, nothing downloaded)
         todo = []
         for c in self.all_cards():
-            nightly = c.nightly
-            cached = self.store.get(c.entry.id, nightly)
-            rel = cached and cached["rel"]
-            records = channel_records(c.entry, self.cfg.root, nightly)
-            if not rel or not records:
-                continue
-            names = {a.name for a in rel.assets
-                     if not a.extra and T.archive_stem(a.name)
-                     and asset_state(c.entry, rel, a, records, self.cfg.root, nightly)[0] == "have"
-                     and not records[T.asset_rel_path(c.entry.cfg, a, nightly)].get("unpacked")}
-            if names:
-                todo.append((c.entry, nightly, names))
+            for nightly in c.channels:
+                cached = self.store.get(c.entry.id, nightly)
+                rel = cached and cached["rel"]
+                records = channel_records(c.entry, self.cfg.root, nightly)
+                if not rel or not records:
+                    continue
+                names = {a.name for a in rel.assets
+                         if not a.extra and T.archive_stem(a.name)
+                         and asset_state(c.entry, rel, a, records, self.cfg.root, nightly)[0] == "have"
+                         and not records[T.asset_rel_path(c.entry.cfg, a, nightly)].get("unpacked")}
+                if names:
+                    todo.append((c.entry, nightly, names))
         if not todo:
             return
         n = sum(len(names) for _, _, names in todo)
@@ -2415,7 +2593,8 @@ class MainWindow(QMainWindow):
         for page in (self.emu_page, self.launch_page):
             for c in page.cards.values():
                 c.channel.blockSignals(True)
-                c.channel.setCurrentIndex(1 if c.nightly else 0)
+                mode = self.cfg["channels"].get(c.entry.id, "stable")
+                c.channel.setCurrentIndex(CHANNEL_MODES.index(mode) if mode in CHANNEL_MODES else 0)
                 c.channel.blockSignals(False)
                 c.refresh()
             page.resort()
@@ -2493,7 +2672,8 @@ class MainWindow(QMainWindow):
                     page.remove_entry(entry.id)          # rebuilt with the new definition
                     page.add_entry(entry)
                     if key in changed:
-                        self.worker.fetch(entry, self.nightly_of(entry))
+                        for ch in self.channels_of(entry):
+                            self.worker.fetch(entry, ch)
         return added, changed
 
     # -- custom emulators --
@@ -2546,17 +2726,92 @@ class MainWindow(QMainWindow):
         for a in assets:
             self.worker.enqueue(entry, nightly, {a.name}, f"{a.os}: {a.name}")
 
+    @property
+    def hoarding(self):
+        return self.cfg.get("collection", "normal") != "normal"
+
+    def all_marker(self):
+        return ALL_WITH_EXTRAS if self.cfg.get("collection") == "hoard" else ALL_FILES
+
+    def channels_for(self, entry):
+        """Which channels Download all covers: the one you follow, or (data hoard) stable +
+        nightly / pre-release where the source has one."""
+        if self.hoarding:
+            return [False] + ([True] if entry.nightly_ok else [])
+        return self.channels_of(entry)
+
+    def download_estimate(self, entry, nightly, rel=None, records=None):
+        """(files still to download, their size in bytes, known?) for "Download all" of one
+        entry and channel, from the cached release. known is False if it hasn't been checked."""
+        if rel is None:
+            cached = self.store.get(entry.id, nightly)
+            rel = cached and cached["rel"]
+        if not rel:
+            return 0, 0, False
+        root = self.cfg.root
+        if records is None:
+            records = channel_records(entry, root, nightly)
+        names = all_file_names(rel, set(self.cfg["show_oses"]), extras=self.cfg.get("collection") == "hoard")
+        todo = [a for a in rel.assets if a.name in names
+                and not (root and asset_state(entry, rel, a, records, root, nightly)[0] == "have")]
+        self._unsized = getattr(self, "_unsized", 0) + sum(1 for a in todo if not a.size)
+        return len(todo), sum(a.size or 0 for a in todo), True
+
+    def download_all(self, entries, confirm=True, channels=None):
+        """Queue every build of the latest release of each entry. Data hoard modes: every
+        emulator and launcher, stable and nightly, (hoard) with extras."""
+        if not self.ensure_root():
+            return
+        mode = self.cfg.get("collection", "normal")
+        if self.hoarding and confirm:            # everything, from both tabs
+            hidden = set(self.cfg["hidden"])
+            entries = [c.entry for c in self.all_cards() if c.entry.id not in hidden]
+        if not entries:
+            return
+        jobs = [(e, n) for e in entries for n in (channels if channels is not None else self.channels_for(e))]
+        if confirm:
+            files = size = unknown = 0
+            self._unsized = 0
+            for e, n in jobs:
+                k, b, known = self.download_estimate(e, n)
+                files, size, unknown = files + k, size + b, unknown + (not known)
+            oses = ", ".join(o for o in T.ALL_OSES if o in self.cfg["show_oses"]) or "no operating systems"
+            what = {"normal": "Download every build of",
+                    "hoard_lite": "DATA HOARD LITE: download every stable and nightly build of",
+                    "hoard": "DATA HOARD: download every stable and nightly build, plus extras, of"}[mode]
+            extras_note = ("Extra files (source code, debug symbols, checksums...) are included."
+                           if mode == "hoard" else
+                           "Extra files (source code, debug symbols, checksums...) are skipped.")
+            msg = (f"{what} {len(entries)} entr{'y' if len(entries) == 1 else 'ies'} for {oses}?\n\n"
+                   f"{extras_note} Files you already have are skipped.\n\n"
+                   f"{files} file(s)" + (f", about {T.human(size)}" if size else ""))
+            if self._unsized:
+                msg += f" + {self._unsized} file(s) whose size the site doesn't publish"
+            if unknown:
+                msg += (f" - plus {unknown} release{'' if unknown == 1 else 's'} not checked yet "
+                        f"(sizes unknown{', nightly builds mostly' if self.hoarding else ''})")
+            msg += ".\n\nChange which operating systems are included under Settings > Show downloads for."
+            if QMessageBox.question(self, APP_NAME, msg) != QMessageBox.Yes:
+                return
+        marker = self.all_marker()
+        for e, n in jobs:
+            label = "all builds" + (f" ({e.nightly_label})" if n else "") + (" + extras" if marker == ALL_WITH_EXTRAS else "")
+            self.worker.enqueue(e, n, marker, label)
+
     def queue_update(self, entries):
+        if self.hoarding:                        # a hoard is kept complete: new builds, nightlies, extras
+            self.download_all(entries)
+            return
         if not self.ensure_root():
             return
         root = self.cfg.root
-        todo = [e for e in entries if channel_records(e, root, self.nightly_of(e))]
+        todo = [(e, n) for e in entries for n in self.channels_of(e) if channel_records(e, root, n)]
         if not todo:
             QMessageBox.information(self, APP_NAME, "Nothing downloaded here yet - expand an emulator "
                                                     "and download a file first.")
             return
-        for e in todo:
-            self.worker.enqueue(e, self.nightly_of(e), None, "update to latest")
+        for e, n in todo:
+            self.worker.enqueue(e, n, None, "update to latest" + (f" ({e.nightly_label})" if n else ""))
 
     def verify(self):
         if not self.cfg.root or not self.cfg.root.exists():
@@ -2580,7 +2835,7 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("Tip: add a GitHub token under Settings, then press "
                                          "'Check for updates'.", 15000)
             return
-        if time.time() - self.store.oldest(entries, self.nightly_of) > AUTO_CHECK_AFTER:
+        if time.time() - self.store.oldest([(e, n) for e in entries for n in self.channels_of(e)]) > AUTO_CHECK_AFTER:
             self.emu_page.check_all()
             self.launch_page.check_all()
 
@@ -2588,7 +2843,7 @@ class MainWindow(QMainWindow):
     def on_release(self, eid, nightly):
         self.reload_health()
         c = self.card(eid)
-        if c and c.nightly == nightly:
+        if c and nightly in c.channels:
             c.refresh()
             (self.emu_page if eid.startswith("emulator:") else self.launch_page).apply_filter()
 
