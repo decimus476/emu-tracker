@@ -35,6 +35,7 @@ cp /src/assets/emu-tracker.png "$appdir/emu-tracker.png"
 cp /src/assets/emu-tracker.png "$appdir/.DirIcon"
 # licences of the bundled Qt / PySide6 (LGPL-3.0)
 mkdir -p "$appdir/usr/share/licenses/emu-tracker"
+cp /src/LICENSE "$appdir/usr/share/licenses/emu-tracker/LICENSE"
 cp -r /opt/venv/lib/python3*/site-packages/pyside6_essentials-*.dist-info/LICENSES* \
       /opt/venv/lib/python3*/site-packages/shiboken6-*.dist-info/LICENSES* \
       "$appdir/usr/share/licenses/emu-tracker/" 2>/dev/null || true

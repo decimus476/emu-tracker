@@ -1,0 +1,414 @@
+# Emu Tracker
+
+Emu Tracker downloads emulators and emulator front ends from their **official release pages**,
+keeps them up to date, and keeps an archive of older versions. It comes as a retro,
+Super Nintendo–styled desktop app and as a command-line tool, and both work on the same
+download folder.
+
+It was made for people who keep a collection of emulators, often for several computers and
+operating systems at once. For example, you might have a Windows PC, a Linux handheld and an Android
+phone, and want one tidy place that always has the current build of each emulator, plus the
+last few versions in case an update breaks something.
+
+> Emu Tracker only downloads the emulators themselves, from the places their developers
+> publish them. It never downloads games, BIOS files, firmware or keys. Every emulator and
+> launcher is third-party software under its own licence; this project is not affiliated
+> with any of them.
+
+---
+
+## Contents
+
+- [What it does](#what-it-does)
+- [How it works](#how-it-works)
+- [Installing](#installing)
+  - [NixOS / Nix](#nixos--nix)
+  - [Debian and Ubuntu (.deb)](#debian-and-ubuntu-deb)
+  - [Arch Linux](#arch-linux)
+  - [Any Linux distribution (AppImage)](#any-linux-distribution-appimage)
+  - [Windows and macOS](#windows-and-macos)
+  - [From source (any operating system)](#from-source-any-operating-system)
+- [Using the app](#using-the-app)
+- [Using the command line](#using-the-command-line)
+- [Where files are kept](#where-files-are-kept)
+- [GitHub token](#github-token)
+- [Supported emulators and launchers](#supported-emulators-and-launchers)
+- [Building the packages yourself](#building-the-packages-yourself)
+
+---
+
+## What it does
+
+- **Tracks 53 emulators and 7 launchers / front ends**, from Atari to PlayStation 5 (the full list
+  is [below](#supported-emulators-and-launchers)). You can add your own from any GitHub
+  repository or direct download link.
+- **Lists every build of the latest release by operating system**, including Windows, Linux (AppImage,
+  Flatpak, .deb, .rpm, archives), macOS, Android and iOS. Download exactly the files you want.
+- **"Get for this PC"** picks the build that fits the computer you're on in one click. That's
+  the right operating system and CPU, and on Linux your distribution's own package when one exists,
+  else an AppImage.
+- **Shows when updates are available.** One click (or **Update all**) replaces the files you
+  have with their newer versions.
+- **Keeps old versions.** Replaced files move to an `_archive` folder, limited to the
+  last *N* versions if you like (3 by default), or are deleted if you prefer.
+- **Downloads safely.** Interrupted downloads resume. Every file is checked against
+  the size and checksum the host publishes, and archives are tested before they are kept.
+  **Verify files** re-checks everything on disk later.
+- **Unpacks if you want.** `.zip`, `.7z` and `.tar` downloads can be unpacked into a
+  ready-to-run folder next to the archive.
+- **Stable or nightly**, per emulator, where the project publishes development builds.
+- **Favourites, hiding and search**, by emulator name or by system (e.g. "SNES", "PlayStation 2").
+- **Download queue** with pause, resume and cancel.
+- **Backup**: export and import your settings, favourites and custom emulators to set up another
+  computer the same way.
+
+---
+
+## How it works
+
+**Sources.** Each emulator has a definition that says where its releases are published: a
+GitHub, GitLab or Forgejo repository, a SourceForge project, or the project's own download
+page. Emu Tracker asks that source for its **latest release** and sorts its files by operating
+system, Linux package type and CPU, based on the file names. Nothing is downloaded from
+unofficial mirrors.
+
+**Your download folder.** You choose one folder. Inside it, every emulator gets a folder of its
+own, with one sub-folder per operating system:
+
+```
+Emulators/
+  Dolphin/
+    manifest.json          what Emu Tracker saved here: version, checksum and OS of each file
+    Windows/
+      dolphin-2512-x64.7z
+      _archive/            older versions + checksums.sha256
+    Linux/
+      dolphin-2512-x64.AppImage
+  PCSX2/ ...
+  _Launchers/              launchers / front ends, laid out the same way
+    ES-DE/ ...
+  custom_emulators.json    emulators you added yourself
+  selection.json           the command-line tool's saved choices
+  source_status.json       which sources keep failing (shown as ⚠ FAILING)
+  emu_tracker.log          what each run downloaded, archived or deleted
+```
+
+**Manifests.** Each emulator's `manifest.json` records every file Emu Tracker saved: which
+release it came from and its SHA-256 checksum. That's how it knows what you have, what's out of
+date, which old file a new one replaces, and whether a file has been damaged.
+
+**Updates.** When a newer release replaces a file you have, the new file is downloaded and
+checked first. Only then is the old one moved to `_archive/` (or deleted). If a download fails,
+your old version stays, because a half-updated emulator is worse than an old one.
+
+**The app and the command line share everything.** The desktop app is a front end for
+`emu_tracker.py`. It uses the same folder layout, manifests and archive, so you can use either
+one, or both, on the same folder.
+
+**Online emulator list.** Download pages move. The list of emulators is also published as
+`definitions/emulators.json` in this repository, and the app can fetch it once a day, so a fixed
+or newly added emulator reaches you without installing a new version. The file is plain data,
+checked entry by entry; it is never run as code. This is switched on once the project's
+repository address is set in `emu_gui.py` (`APP_REPO`).
+
+---
+
+## Installing
+
+| Operating system | Package | Status |
+|---|---|---|
+| NixOS / Nix | flake | ✅ tested |
+| Debian 13+, Ubuntu 24.10+ | `.deb` | ✅ tested on Debian 13 |
+| Arch Linux and derivatives | `PKGBUILD` / `.pkg.tar.zst` | ✅ tested on Arch |
+| Most Linux distributions | AppImage | ✅ tested on Debian 12 and Arch |
+| Windows 10 / 11 | – | run from source; packaged build not available yet |
+| macOS | – | run from source; packaged build not available yet |
+
+After installing, start **Emu Tracker** from your applications menu, or run `emu-tracker` in a
+terminal.
+
+### NixOS / Nix
+
+The repository is a Nix flake.
+
+**Try it without installing:**
+
+```sh
+nix run git+<repository-url>
+```
+
+**Install it on NixOS** by adding the flake as an input and the package to your system:
+
+```nix
+# flake.nix
+inputs.emu-tracker = {
+  url = "git+<repository-url>";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+
+# a NixOS module
+{ inputs, pkgs, ... }: {
+  environment.systemPackages = [
+    inputs.emu-tracker.packages.${pkgs.stdenv.hostPlatform.system}.default
+  ];
+}
+```
+
+Then `sudo nixos-rebuild switch`. To update later: `nix flake update emu-tracker`, then rebuild.
+
+### Debian and Ubuntu (.deb)
+
+Needs **Debian 13 (trixie) or newer, or Ubuntu 24.10 or newer**, which are the first releases with PySide6
+in their repositories. On older versions, use the [AppImage](#any-linux-distribution-appimage).
+
+```sh
+sudo apt install ./emu-tracker_1.0.0_all.deb
+```
+
+`apt` installs the dependencies (Python and PySide6) for you. The package is tiny (about
+115 KB) because it uses your system's Qt. To remove it: `sudo apt remove emu-tracker`.
+
+### Arch Linux
+
+**Install a built package:**
+
+```sh
+sudo pacman -U emu-tracker-1.0.0-1-any.pkg.tar.zst
+```
+
+**Or build it yourself** from a copy of this repository:
+
+```sh
+sudo pacman -S --needed base-devel git
+git clone <repository-url> emu-tracker
+cd emu-tracker
+packaging/arch/build.sh
+sudo pacman -U dist/emu-tracker-*-any.pkg.tar.zst
+```
+
+Optional, to unpack `.7z` downloads: `sudo pacman -S 7zip`.
+
+### Any Linux distribution (AppImage)
+
+A single file that includes everything it needs (about 50 MB). It runs on most distributions from about 2022 on
+(glibc 2.35 or newer).
+
+```sh
+chmod +x Emu_Tracker-1.0.0-x86_64.AppImage
+./Emu_Tracker-1.0.0-x86_64.AppImage
+```
+
+If it complains about FUSE, install FUSE 2: `sudo apt install libfuse2t64` (Ubuntu 24.04+),
+`sudo apt install libfuse2` (older Ubuntu / Debian), `sudo dnf install fuse-libs` (Fedora)
+or `sudo pacman -S fuse2` (Arch). On NixOS, use `appimage-run`, or the Nix package above.
+
+The AppImage has no menu entry of its own. Tools such as Gear Lever or AppImageLauncher can add
+one.
+
+### Windows and macOS
+
+Packaged builds (a Windows `.zip` with `emu-tracker.exe`, a macOS `.dmg`) are prepared in
+`packaging/windows` and `packaging/macos` but haven't been built and tested yet. Until then, run
+Emu Tracker [from source](#from-source-any-operating-system). The app is written to work on
+both, using the usual settings folders on each, but this hasn't been tested on a real Windows
+or Mac machine yet.
+
+### From source (any operating system)
+
+Needs **Python 3.10 or newer** (from [python.org](https://www.python.org/downloads/) on Windows
+and macOS; already present on most Linux systems) and **git**.
+
+```sh
+git clone <repository-url> emu-tracker
+cd emu-tracker
+python3 -m venv .venv
+. .venv/bin/activate              # Windows: .venv\Scripts\activate
+pip install PySide6 certifi py7zr
+python emu_gui.py                 # the app
+python emu_tracker.py --help      # the command-line tool
+```
+
+`certifi` supplies HTTPS certificates where the system's aren't found (macOS in particular).
+`py7zr` unpacks `.7z` files; it's optional if you don't use unpacking, or if 7-Zip is installed.
+The command-line tool alone needs nothing but Python.
+
+On NixOS, `nix develop` in the repository gives you a shell with everything installed.
+
+---
+
+## Using the app
+
+**First start.** Open **Settings** and:
+
+1. Choose a **download location**. If you don't, you're asked on your first download.
+2. Paste a **GitHub token** (optional, but recommended; see [below](#github-token)), then
+   press **Test**.
+
+Then press **Check for updates** on the **Emulators** tab.
+
+**Emulators and Launchers tabs.** Each entry shows its icon, the systems it emulates, and
+badges:
+
+| Badge | Meaning |
+|---|---|
+| `HAVE 1.63` | the version you have downloaded |
+| `NEW 2.0` | a newer version is available (**UPDATE** downloads it) |
+| `NIGHTLY` | you follow development builds for this entry |
+| `⚠ FAILING` | its download source has failed several checks in a row (hover for the error) |
+| `CUSTOM` / `HIDDEN` | an emulator you added / an entry you've hidden |
+
+Click an entry to expand it:
+
+- **Get for this PC** downloads the build that fits this computer (shown next to the button).
+- Below it is every file of the latest release, by operating system, with **Download**
+  (green), **Update** (red, it replaces an older file you have) or **✓ HAVE**.
+- **Stable / Nightly** switches between releases and development builds.
+- **Folder** opens its download folder, and **Notes** opens its release page.
+- **☆** makes it a favourite (sorted to the top), and **Hide** removes it from the list.
+
+The toolbar has search, filters (**★ Favourites**, **Installed**, **Updates**,
+**Show hidden**), **Check for updates**, **Update all**, **+ Custom** (add your own emulator
+from a GitHub repository or download links) and **Verify files**.
+
+**Downloads panel.** At the bottom, every download shows its progress, with **Pause** (the
+partial file is kept and **Resume** carries on from there) and **Cancel** (the partial file is
+deleted). The **Activity log** tab shows what's happening in detail.
+
+**Settings** also has:
+- **Old versions:** how many to keep in each `_archive` folder, or delete them instead.
+- **Show downloads for:** which operating systems' files are listed, and whether to list
+  extra files such as source code, debug symbols and checksums.
+- **Downloads:** how many files download at the same time, and **Unpack downloads**.
+- **Backup:** export and import your settings.
+
+**Your own icons.** If an emulator has no icon, or you'd like a different one, save a PNG as
+`<settings folder>/icons/emulator_<name>.png` (e.g. `emulator_kega_fusion.png`;
+`launcher_<name>.png` for launchers). It's used instead of the downloaded one.
+
+---
+
+## Using the command line
+
+The command-line tool tracks the emulators you select and downloads everything new for the operating systems,
+Linux package types and CPU types you choose. It's ideal for scheduled runs. Run it as
+`python emu_tracker.py` from source, or as `emu-tracker cli` when installed:
+
+```sh
+emu-tracker cli --dir ~/Emulators            # first run: choose emulators, OSes etc., then download
+emu-tracker cli --dir ~/Emulators            # later runs: download anything new
+emu-tracker cli --dir ~/Emulators --select   # change your choices
+emu-tracker cli --dir ~/Emulators --check    # dry run: show what's new, download nothing
+emu-tracker cli --dir ~/Emulators --list     # show what you have
+emu-tracker cli --dir ~/Emulators --verify   # check every file against its checksum
+```
+
+Your choices are saved in `selection.json` in the download folder. The most useful options
+(`--help` lists them all):
+
+| Option | Effect (this run only, unless noted) |
+|---|---|
+| `--dir DIR` | the download folder (default `./Emulators`) |
+| `--select` | change your saved choices (saved) |
+| `--only dolphin pcsx2 …` | limit to these emulators / launchers |
+| `--os windows linux …` | limit to these operating systems |
+| `--linux-formats appimage flatpak …` | Linux package types to download |
+| `--cpu x64 arm64 …` | CPU types to download |
+| `--nightly` | use development builds where available |
+| `--keep N` | keep the last N versions in each `_archive` folder (0 = all) |
+| `--old-versions archive\|delete\|ask` | what to do with replaced versions (default: ask) |
+| `--unpack` / `--no-unpack` | unpack `.zip` / `.7z` / `.tar` downloads |
+| `--extras source debug …` | also download extra files (source code, debug symbols…) |
+| `--jobs N` | files downloaded at the same time (default 3) |
+| `--force` | download again even if up to date |
+| `--watch HOURS` | keep running and check again every N hours |
+
+The download folder also gets a `README.txt` and an `emulators.txt` describing what you have.
+
+---
+
+## Where files are kept
+
+| | Linux | Windows | macOS |
+|---|---|---|---|
+| App settings (incl. GitHub token) | `~/.config/emu-tracker/` | `%APPDATA%\Emu Tracker\` | `~/Library/Application Support/Emu Tracker/` |
+| Cache (release data, icons) | `~/.cache/emu-tracker/` | `%LOCALAPPDATA%\Emu Tracker\cache\` | `~/Library/Caches/Emu Tracker/` |
+| Downloads | the folder you choose | the folder you choose | the folder you choose |
+
+The settings file is readable only by you, because it can hold your GitHub token. Settings → About
+shows the exact folders.
+
+---
+
+## GitHub token
+
+Most emulators publish their releases on GitHub. Without a token, GitHub allows **60 checks an
+hour**, which is not enough to check every emulator more than once. With a token, it allows **5,000**.
+
+To make one: github.com → **Settings → Developer settings → Personal access tokens →
+Fine-grained tokens → Generate new token**. Set **Repository access** to **"Public repositories
+(read-only)"**. No permissions are needed. Give it an expiry date. Paste it into
+**Settings → GitHub API token** in the app, or into `github_token.txt` in the download folder
+for the command-line tool. The app writes it there for you too.
+
+---
+
+## Supported emulators and launchers
+
+**Emulators (53):** Altirra, ares, Azahar, AzaharPlus, BizHawk, bsnes, Cemu, Cxbx-Reloaded,
+DOSBox Staging, Dolphin, DuckStation, Eden, FinalBurn Neo, Flycast, Gearsystem, Genesis Plus GX,
+gopher64, Kega Fusion, KytyPS5, MAME, Mednafen, melonDS, Mesen, MesenCE, mGBA, Nestopia, NooDS,
+openMSX, Panda3DS, PCSX2, PicoDrive, PPSSPP, Project64, Redream, RetroArch, RMG, RPCS3, Ryubing,
+SameBoy, shadPS4, SkyEmu, Snes9x, SSF, Stella, uoYabause, VICE, Virtual Jaguar Rx, Vita3K, xbased,
+xemu, Xenia Manager, Yabause, Ymir.
+
+**Launchers / front ends (7):** Argosy Launcher, CocoonFE, Daijishou, ES-DE, iiSU, Playnite,
+RetroBat.
+
+Missing one? Use **+ Custom** in the app to add any emulator published on GitHub or at a direct
+download link. To add it for everyone, add it to `EMULATORS` in `emu_tracker.py` and run
+`python3 packaging/export_definitions.py`.
+
+---
+
+## Building the packages yourself
+
+Everything needed to build the packages is in `packaging/`. Build output goes to `dist/`.
+
+| Package | Command |
+|---|---|
+| Nix | `nix build` |
+| `.deb` | `packaging/deb/build.sh` (needs `dpkg-deb`) |
+| Arch | `packaging/arch/build.sh` (on Arch) |
+| AppImage | `packaging/appimage/build.sh` (needs podman or docker; builds inside Ubuntu 22.04) |
+| Windows | `packaging\windows\build.ps1` (on Windows) |
+| macOS | `packaging/macos/build.sh` (on a Mac) |
+
+[`packaging/README.md`](packaging/README.md) has the details, including how to publish releases
+so the app's update check and online emulator list work.
+
+The version number is `__version__` in `emu_gui.py`. Raise it for every release, so package
+managers treat a new build as an upgrade.
+
+---
+
+## Licence
+
+Emu Tracker is free software: you can redistribute it and/or modify it under the terms of the
+**GNU General Public License, version 3 or (at your option) any later version**, as published
+by the Free Software Foundation. It comes with **no warranty**. See [`LICENSE`](LICENSE).
+
+In short: you may use, study, change and share it. If you distribute a changed version, you must
+publish its source code under the same licence.
+
+This covers Emu Tracker's own code and the emulator list (`definitions/emulators.json`). The
+emulators and launchers it downloads are separate projects under their own licences.
+
+---
+
+## Credits
+
+- Built with Python and [Qt for Python (PySide6)](https://doc.qt.io/qtforpython/), LGPL-3.0.
+- Title font: [Russo One](https://fonts.google.com/specimen/Russo+One) by Jovanny Lemonad,
+  SIL Open Font License (`assets/fonts/OFL.txt`).
+- Emulator icons are downloaded at runtime from each project's own repository or website and
+  belong to their respective projects.

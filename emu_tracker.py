@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Emu Tracker authors
+# Emu Tracker is free software under the GNU General Public License, version 3 or later;
+# it comes with NO WARRANTY. See the LICENSE file for details.
 """
 emu_tracker.py - download emulators (and launchers / frontends) from their official
 release pages, keep them up to date, and build an archive of every version.

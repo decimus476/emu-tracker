@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Emu Tracker authors
+# Emu Tracker is free software under the GNU General Public License, version 3 or later;
+# it comes with NO WARRANTY. See the LICENSE file for details.
 """
 emu_gui.py - a retro (SNES-styled) desktop front end for emu_tracker.py.
 
@@ -1682,6 +1686,8 @@ class SettingsPage(QWidget):
             f"official release pages and keeps them up to date.<br>"
             f"Emulators and launchers are third-party software under their own licences; this "
             f"tool is not affiliated with any of them.<br>"
+            f"Free software under the GNU General Public License, version 3 or later - "
+            f"it comes with no warranty.<br>"
             f"Built with Qt / PySide6 (LGPL-3.0). Title font: Russo One (SIL Open Font License).<br><br>"
             f"Settings: {_esc(str(CONFIG_DIR))}<br>Cache: {_esc(str(CACHE_DIR))}")
         about.setWordWrap(True)

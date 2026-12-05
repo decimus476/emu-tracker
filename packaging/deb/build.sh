@@ -30,9 +30,21 @@ Description: download emulators and keep them up to date
  Retro, SNES-styled desktop app with a command-line mode (emu-tracker cli).
 CONTROL
 cat > "$work/root/usr/share/doc/emu-tracker/copyright" <<COPYRIGHT
-Emu Tracker $version
-Emulators and launchers downloaded by this tool are third-party software under
-their own licences; this tool is not affiliated with any of them.
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: emu-tracker
+Comment: Emulators and launchers downloaded by this tool are third-party software
+ under their own licences; this tool is not affiliated with any of them.
+
+Files: *
+Copyright: 2026 The Emu Tracker authors
+License: GPL-3.0+
+ On Debian systems, the full text of the GNU General Public License version 3
+ can be found in /usr/share/common-licenses/GPL-3.
+
+Files: assets/fonts/*
+Copyright: 2011-2012 Jovanny Lemonad, with Reserved Font Name "Russo"
+License: OFL-1.1
+ See /usr/share/emu-tracker/assets/fonts/OFL.txt.
 COPYRIGHT
 
 mkdir -p "$src/dist"

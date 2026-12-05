@@ -20,6 +20,7 @@ done
 iconutil -c icns "$iconset" -o assets/emu-tracker.icns
 
 pyinstaller --noconfirm --distpath build/dist --workpath build/work packaging/pyinstaller/emu-tracker.spec
+cp LICENSE "build/dist/Emu Tracker.app/Contents/Resources/LICENSE"
 mkdir -p dist
 hdiutil create -volname "Emu Tracker" -srcfolder "build/dist/Emu Tracker.app" -ov -format UDZO \
     "dist/Emu_Tracker-$version-macos-$arch.dmg"

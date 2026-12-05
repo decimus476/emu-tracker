@@ -61,6 +61,7 @@ stdenv.mkDerivation {
   meta = {
     description = "Download emulators from their official release pages and keep them up to date";
     mainProgram = "emu-tracker";
+    license = lib.licenses.gpl3Plus;
     platforms = lib.platforms.linux;
   };
 }

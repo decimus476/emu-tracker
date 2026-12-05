@@ -5,7 +5,7 @@ pkgver=1.0.0
 pkgrel=1
 pkgdesc="Download emulators from their official release pages and keep them up to date"
 arch=('any')
-license=('LicenseRef-unknown')   # TODO: set once the project has a licence
+license=('GPL-3.0-or-later')
 depends=('python' 'pyside6')
 optdepends=('python-py7zr: unpack .7z downloads (AUR)'
             '7zip: unpack .7z downloads')
