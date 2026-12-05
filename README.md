@@ -190,7 +190,7 @@ packaging/arch/build.sh
 sudo pacman -U dist/emu-tracker-*-any.pkg.tar.zst
 ```
 
-Optional, to unpack `.7z` downloads: `sudo pacman -S 7zip`.
+Recommended, to check and unpack every kind of `.7z` download: `sudo pacman -S 7zip`.
 
 ### Any Linux distribution (AppImage)
 
@@ -233,7 +233,11 @@ python emu_tracker.py --help      # the command-line tool
 ```
 
 `certifi` supplies HTTPS certificates where the system's aren't found (macOS in particular).
-`py7zr` unpacks `.7z` files; it's optional if you don't use unpacking, or if 7-Zip is installed.
+`py7zr` checks and unpacks `.7z` files when 7-Zip isn't installed. Installing **7-Zip 23 or
+newer** (`7zz`; the `7zip` package on Debian 13+, Arch and Homebrew, or 7-zip.org on Windows) is
+better: it's faster, and some builds (for example Windows-on-ARM ones) use a compression method
+only 7-Zip 23+ can read. Without it, such files are still downloaded and checked against their
+size and published checksum, just not opened.
 The command-line tool alone needs nothing but Python.
 
 On NixOS, `nix develop` in the repository gives you a shell with everything installed.

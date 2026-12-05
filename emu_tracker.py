@@ -2142,22 +2142,7 @@ def test_archive(path, name):
             if bad:
                 raise RuntimeError(f"damaged file inside the archive: {bad}")
         elif n.endswith(".7z"):
-            try:
-                import py7zr
-            except ImportError:
-                py7zr = None
-            exe = None if py7zr else _find_7z()
-            if py7zr:
-                with py7zr.SevenZipFile(path) as z:
-                    if z.testzip() is not None:
-                        raise RuntimeError("damaged file inside the archive")
-            elif exe:
-                # 7-Zip picks the format from the content, so the .part name is fine
-                r = subprocess.run([exe, "t", "-t7z", str(path)], capture_output=True, text=True)
-                if r.returncode:
-                    raise RuntimeError((r.stderr.strip() or r.stdout.strip())[-300:])
-            else:
-                print(f"    (can't test {name}: 7-Zip / py7zr not installed)")
+            _test_7z(path, name)
         elif archive_stem(name):          # .tar and compressed tarballs
             if n.endswith(".tar.zst") and sys.version_info < (3, 14):
                 print(f"    (can't test {name}: .tar.zst needs Python 3.14+)")
@@ -2172,6 +2157,45 @@ def test_archive(path, name):
         raise RuntimeError(f"archive test failed: {e}")
     except Exception as e:          # BadZipFile, tarfile.ReadError, EOFError, zlib/lzma errors...
         raise RuntimeError(f"archive test failed: {type(e).__name__}: {e}")
+
+
+def _unsupported_method(err):
+    """True if a .7z error only means the tool can't read this compression method (e.g. the
+    ARM64 filter that 7-Zip 23+ uses for ARM builds) - not that the file is damaged."""
+    text = f"{type(err).__name__} {err}" if isinstance(err, BaseException) else str(err)
+    return bool(re.search(r"Unsupported\s*(Compression)?\s*Method|unsupported compression", text, re.I))
+
+
+def _test_7z(path, name):
+    """Test a .7z file: with 7-Zip if installed (fast, knows every method in 7-Zip 23+),
+    else with py7zr. A compression method neither can read is noted, not failed - the
+    download itself was complete and matched the size (and checksum) the host gave."""
+    exe = _find_7z()
+    if exe:
+        # 7-Zip picks the format from the content, so the .part name is fine
+        r = subprocess.run([exe, "t", "-t7z", str(path)], capture_output=True, text=True)
+        if r.returncode == 0:
+            return
+        out = (r.stderr.strip() or r.stdout.strip())
+        if not _unsupported_method(out):
+            raise RuntimeError(out[-300:])
+    try:
+        import py7zr
+    except ImportError:
+        print(f"    (can't test {name}: " + ("it needs 7-Zip 23 or newer)" if exe else "7-Zip / py7zr not installed)"))
+        return
+    try:
+        with py7zr.SevenZipFile(path) as z:
+            if z.testzip() is not None:
+                raise RuntimeError("damaged file inside the archive")
+    except RuntimeError:
+        raise
+    except Exception as e:
+        if _unsupported_method(e):
+            print(f"    (can't test {name}: it uses a compression method this tool can't read - "
+                  f"install 7-Zip 23 or newer (7zz) to check and unpack such files)")
+            return
+        raise
 
 
 # --------------------------------------------------------------------------
@@ -2229,13 +2253,28 @@ def extract_archive(file, dest):
             import py7zr
         except ImportError:
             py7zr = None
-        exe = None if py7zr else _find_7z()
+        exe = _find_7z()
+        done = False
         if py7zr:
-            with py7zr.SevenZipFile(file) as z:
-                for name in z.getnames():
-                    if not _inside(dest, dest / name):
-                        raise RuntimeError(f"unsafe path in archive: {name}")
-                z.extractall(dest)
+            try:
+                with py7zr.SevenZipFile(file) as z:
+                    for name in z.getnames():
+                        if not _inside(dest, dest / name):
+                            raise RuntimeError(f"unsafe path in archive: {name}")
+                    z.extractall(dest)
+                done = True
+            except RuntimeError:
+                raise
+            except Exception as e:
+                if not (exe and _unsupported_method(e)):      # 7-Zip can take over
+                    if _unsupported_method(e):
+                        raise RuntimeError("this .7z uses a compression method py7zr can't read - "
+                                           "install 7-Zip 23 or newer (7zz) to unpack it") from None
+                    raise
+                for p in dest.iterdir():                     # clear anything py7zr left
+                    _remove(p)
+        if done:
+            pass
         elif exe:
             r = subprocess.run([exe, "x", "-y", f"-o{dest}", str(file)], capture_output=True, text=True)
             if r.returncode:

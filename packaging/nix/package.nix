@@ -4,6 +4,7 @@
   python3,
   qt6,
   makeWrapper,
+  _7zz,
 }:
 
 let
@@ -55,6 +56,7 @@ stdenv.mkDerivation {
   preFixup = ''
     makeWrapper ${pythonEnv}/bin/python3 $out/bin/emu-tracker \
       --add-flags $out/share/emu-tracker/emu_gui.py \
+      --prefix PATH : ${lib.makeBinPath [ _7zz ]} \
       "''${qtWrapperArgs[@]}"
   '';
 

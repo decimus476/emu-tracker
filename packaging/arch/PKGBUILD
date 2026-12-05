@@ -7,8 +7,8 @@ pkgdesc="Download emulators from their official release pages and keep them up t
 arch=('any')
 license=('GPL-3.0-or-later')
 depends=('python' 'pyside6')
-optdepends=('python-py7zr: unpack .7z downloads (AUR)'
-            '7zip: unpack .7z downloads')
+optdepends=('7zip: check and unpack .7z downloads (recommended)'
+            'python-py7zr: check and unpack .7z downloads without 7-Zip (AUR)')
 options=('!debug' '!strip')
 source=("$pkgname-$pkgver.tar.gz")
 sha256sums=('SKIP')

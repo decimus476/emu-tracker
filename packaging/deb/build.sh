@@ -21,7 +21,7 @@ Architecture: all
 Maintainer: Emu Tracker maintainers <noreply@localhost>
 Installed-Size: $size
 Depends: python3 (>= 3.10), python3-pyside6.qtcore, python3-pyside6.qtgui, python3-pyside6.qtwidgets, ca-certificates
-Recommends: python3-py7zr | 7zip
+Recommends: 7zip, python3-py7zr
 Section: games
 Priority: optional
 Description: download emulators and keep them up to date
