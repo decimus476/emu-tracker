@@ -1,55 +1,83 @@
-"""Draw the app icon (the X/A/B/Y button cluster on an SNES-grey tile) into assets/.
+"""Make the app icons from the logo artwork (assets/logo-source.jpeg).
 
-    python3 packaging/make_icons.py          -> assets/emu-tracker.png (512 px), emu-tracker.ico
-The macOS .icns is made from the PNG on a Mac (packaging/macos/build.sh)."""
+    python3 packaging/make_icons.py      -> assets/emu-tracker.png (512 px), assets/emu-tracker.ico
+
+The artwork is a JPEG of a rounded tile on a checkerboard (JPEG has no transparency), so
+the tile is found by its colour (everything darker than the checkerboard), cropped, and
+given real transparent rounded corners. The macOS .icns is made from the PNG on a Mac
+(packaging/macos/build.sh)."""
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QPen
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPainterPath
 
-OUT = Path(__file__).resolve().parent.parent / "assets"
-BUTTONS = [("X", "#2f5fb5", 0, -1), ("A", "#cf3030", 1, 0), ("B", "#efb425", 0, 1), ("Y", "#2e9a4c", -1, 0)]
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
+SOURCE = ASSETS / "logo-source.jpeg"
+CHECKER_MIN = 210          # the checkerboard's squares are never darker than this
+RADIUS = 0.145             # corner radius, as a share of the tile's width
 
 
-def draw(size):
-    img = QImage(size, size, QImage.Format_ARGB32)
-    img.fill(Qt.transparent)
-    p = QPainter(img)
+def tile_bounds(img):
+    """(left, top, right, bottom) of the pixels darker than the checkerboard."""
+    w, h = img.width(), img.height()
+    small = img.scaled(w // 4, h // 4, Qt.IgnoreAspectRatio, Qt.FastTransformation)
+    xs, ys = [], []
+    for y in range(small.height()):
+        for x in range(small.width()):
+            c = QColor(small.pixel(x, y))
+            if (c.red() + c.green() + c.blue()) / 3 < CHECKER_MIN:
+                xs.append(x)
+                ys.append(y)
+    # refine each edge at full resolution around the coarse estimate
+    l, t, r, b = min(xs) * 4, min(ys) * 4, max(xs) * 4 + 3, max(ys) * 4 + 3
+
+    def dark(x, y):
+        c = QColor(img.pixel(x, y))
+        return (c.red() + c.green() + c.blue()) / 3 < CHECKER_MIN
+    cx, cy = (l + r) // 2, (t + b) // 2
+    while l > 0 and dark(l - 1, cy):
+        l -= 1
+    while l < cx and not dark(l, cy):
+        l += 1
+    while r < w - 1 and dark(r + 1, cy):
+        r += 1
+    while r > cx and not dark(r, cy):
+        r -= 1
+    while t > 0 and dark(cx, t - 1):
+        t -= 1
+    while t < cy and not dark(cx, t):
+        t += 1
+    while b < h - 1 and dark(cx, b + 1):
+        b += 1
+    while b > cy and not dark(cx, b):
+        b -= 1
+    return l, t, r, b
+
+
+def make(size):
+    src = QImage(str(SOURCE))
+    l, t, r, b = tile_bounds(src)
+    side = max(r - l, b - t) + 1
+    tile = src.copy(l, t, side, side).scaled(size, size, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+    out = QImage(size, size, QImage.Format_ARGB32)
+    out.fill(Qt.transparent)
+    p = QPainter(out)
     p.setRenderHint(QPainter.Antialiasing)
-    s = size / 512
-    # tile: light grey body with a darker rim, like the console shell
-    p.setPen(QPen(QColor("#8a8a96"), 14 * s))
-    p.setBrush(QColor("#d4d4db"))
-    p.drawRoundedRect(QRectF(16 * s, 16 * s, 480 * s, 480 * s), 96 * s, 96 * s)
-    # recessed dish behind the buttons
-    p.setPen(Qt.NoPen)
-    p.setBrush(QColor("#b8b8c2"))
-    p.drawEllipse(QPointF(256 * s, 256 * s), 196 * s, 196 * s)
-    gap, r = 114 * s, 64 * s
-    f = QFont("DejaVu Sans")
-    f.setBold(True)
-    f.setPixelSize(int(74 * s))
-    p.setFont(f)
-    for label, col, dx, dy in BUTTONS:
-        c = QColor(col)
-        centre = QPointF(256 * s + dx * gap, 256 * s + dy * gap)
-        p.setPen(Qt.NoPen)
-        p.setBrush(c.darker(160))                       # shadow
-        p.drawEllipse(centre + QPointF(0, 8 * s), r, r)
-        p.setBrush(c)
-        p.setPen(QPen(c.darker(140), 6 * s))
-        p.drawEllipse(centre, r, r)
-        if size >= 64:
-            p.setPen(QColor("#2c2c35") if label == "B" else QColor("white"))
-            p.drawText(QRectF(centre.x() - r, centre.y() - r, 2 * r, 2 * r), Qt.AlignCenter, label)
+    p.setRenderHint(QPainter.SmoothPixmapTransform)
+    path = QPainterPath()
+    inset = size * 0.012           # trim the JPEG's soft edge so no checkerboard shows
+    rect = QRectF(inset, inset, size - 2 * inset, size - 2 * inset)
+    path.addRoundedRect(rect, size * RADIUS, size * RADIUS)
+    p.setClipPath(path)
+    p.drawImage(0, 0, tile)
     p.end()
-    return img
+    return out, (l, t, r, b)
 
 
 if __name__ == "__main__":
     app = QGuiApplication(sys.argv)
-    OUT.mkdir(exist_ok=True)
-    draw(512).save(str(OUT / "emu-tracker.png"))
-    draw(256).save(str(OUT / "emu-tracker.ico"))
-    print("wrote", OUT / "emu-tracker.png", OUT / "emu-tracker.ico")
+    png, bounds = make(512)
+    png.save(str(ASSETS / "emu-tracker.png"))
+    make(256)[0].save(str(ASSETS / "emu-tracker.ico"))
+    print("tile found at", bounds, "->", ASSETS / "emu-tracker.png", ASSETS / "emu-tracker.ico")

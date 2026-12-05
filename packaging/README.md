@@ -21,3 +21,15 @@ Notes
 - `packaging/make_icons.py` redraws `assets/emu-tracker.png` / `.ico`.
 - Bundled builds include Qt / PySide6 (LGPL-3.0); their licence files are copied into the
   AppImage (`usr/share/licenses/emu-tracker`).
+
+## Publishing on GitHub (switches on app updates and the online emulator list)
+
+1. Set `APP_REPO = "owner/repo"` near the top of `emu_gui.py`.
+2. App update check: publish releases with tags like `v1.1.0`. The app compares the latest
+   release's tag with `__version__` once a day (or via Settings > About) and shows a
+   "new version available" button linking to the release page.
+3. Emulator list: `definitions/emulators.json` on the `main` branch is downloaded once a day.
+   Regenerate it after changing `EMULATORS` / `LAUNCHERS` in `emu_tracker.py`:
+   `python3 packaging/export_definitions.py`. It is plain JSON, checked entry by entry
+   (known keys and sources only, https links only); it can add or change entries, not
+   remove them. Set `min_app_version` in it if a change needs a newer app.

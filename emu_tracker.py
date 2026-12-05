@@ -1417,6 +1417,105 @@ def release_page(cfg):
 
 
 # --------------------------------------------------------------------------
+# Emulator definitions as data (definitions/emulators.json in the project repo).
+# The GUI can download an updated list, so a moved download page can be fixed for
+# everyone without a new release. It is plain JSON - checked here key by key, never
+# run as code - and it can only add or change entries, not remove them.
+# --------------------------------------------------------------------------
+DEFINITIONS_SCHEMA = 1
+DEFINITION_KEYS = {"name", "source", "systems", "repo", "repos", "nightly_repo", "fallback_repo",
+                   "tag", "tags", "tag_os", "exclude", "default_os", "flathub", "note", "retired",
+                   "manual", "host", "project", "sf_path", "sf_version_re", "page", "link_re",
+                   "os_rules", "urls", "version", "workflows", "extra_re", "about", "platforms",
+                   "homepage"}
+_REGEX_KEYS = ("exclude", "link_re", "sf_version_re")
+_URL_KEYS = ("host", "page", "homepage")
+
+
+def definitions_snapshot():
+    """The built-in emulator and launcher definitions as JSON-ready data."""
+    def strip(c):
+        return {k: v for k, v in c.items() if k in DEFINITION_KEYS}
+    return {"schema": DEFINITIONS_SCHEMA,
+            "emulators": {k: strip(c) for k, c in EMULATORS.items() if not c.get("custom")},
+            "launchers": {k: strip(c) for k, c in LAUNCHERS.items()}}
+
+
+def _plain(v, depth=0):
+    """True for JSON-plain values (strings, numbers, booleans, lists / objects of them)."""
+    if depth > 4:
+        return False
+    if v is None or isinstance(v, (str, bool, int, float)):
+        return True
+    if isinstance(v, list):
+        return all(_plain(x, depth + 1) for x in v)
+    if isinstance(v, dict):
+        return all(isinstance(k, str) and _plain(x, depth + 1) for k, x in v.items())
+    return False
+
+
+def validate_definition(cfg):
+    """None if `cfg` is a usable emulator / launcher definition, else what's wrong with it."""
+    if not isinstance(cfg, dict):
+        return "not an object"
+    unknown = set(cfg) - DEFINITION_KEYS
+    if unknown:
+        return "unknown keys: " + ", ".join(sorted(unknown))
+    if not isinstance(cfg.get("name"), str) or not cfg["name"].strip():
+        return "no name"
+    if cfg.get("source") not in FETCHERS:
+        return f"unknown source {cfg.get('source')!r}"
+    if not all(_plain(v) for v in cfg.values()):
+        return "values must be plain text / numbers / lists"
+    urls = [cfg[k] for k in _URL_KEYS if k in cfg]
+    for u in cfg.get("urls") or []:
+        urls.append(u.get("url") if isinstance(u, dict) else u)
+    if any(not isinstance(u, str) or not u.startswith("https://") for u in urls):
+        return "every link must start with https://"
+    try:
+        for k in _REGEX_KEYS:
+            if k in cfg:
+                re.compile(cfg[k])
+        for rule in cfg.get("os_rules") or []:
+            if isinstance(rule, list) and rule and isinstance(rule[0], str):
+                re.compile(rule[0])
+        for cat, rx in cfg.get("extra_re") or []:
+            re.compile(rx)
+    except (re.error, TypeError, ValueError) as e:
+        return f"bad pattern: {e}"
+    return None
+
+
+def apply_definitions(data):
+    """Merge downloaded definitions into EMULATORS / LAUNCHERS (custom emulators are never
+    touched). Existing entries are updated in place. Returns (added, changed, problems)."""
+    if not isinstance(data, dict) or data.get("schema") != DEFINITIONS_SCHEMA:
+        raise ValueError("not an emulator list this version understands")
+    added, changed, problems = [], [], []
+    for section, table in (("emulators", EMULATORS), ("launchers", LAUNCHERS)):
+        for key, cfg in (data.get(section) or {}).items():
+            if not isinstance(key, str) or not re.fullmatch(r"[a-z0-9_]{1,40}", key) or key.startswith("custom_"):
+                problems.append(f"{section}/{key}: bad key")
+                continue
+            err = validate_definition(cfg)
+            if err:
+                problems.append(f"{section}/{key}: {err}")
+                continue
+            cfg = dict(cfg)
+            if table is LAUNCHERS:
+                cfg.update(kind="launcher", nightly_dir="pre-release", nightly_label="pre-release")
+            cur = table.get(key)
+            if cur is None:
+                table[key] = cfg
+                added.append(key)
+            elif not cur.get("custom") and json.dumps(cur, sort_keys=True) != json.dumps(cfg, sort_keys=True):
+                cur.clear()
+                cur.update(cfg)          # in place: anything holding this dict sees the change
+                changed.append(key)
+    return added, changed, problems
+
+
+# --------------------------------------------------------------------------
 # Custom emulators (<root>/custom_emulators.json) - added from the GUI, also used by the CLI
 #   {"<key>": {"name": "...", "source": "github", "repo": "owner/repo", "systems": [...]},
 #    "<key>": {"name": "...", "source": "static", "urls": [{"url": "...", "os": "Windows"}],

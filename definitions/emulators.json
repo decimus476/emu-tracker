@@ -1,0 +1,720 @@
+{
+  "schema": 1,
+  "emulators": {
+    "dolphin": {
+      "name": "Dolphin",
+      "source": "dolphin",
+      "flathub": "org.DolphinEmu.dolphin-emu",
+      "systems": [
+        "Nintendo GameCube",
+        "Nintendo Wii"
+      ]
+    },
+    "snes9x": {
+      "name": "Snes9x",
+      "source": "github",
+      "repo": "snes9xgit/snes9x",
+      "flathub": "com.snes9x.Snes9x",
+      "systems": [
+        "Nintendo SNES / Super Famicom"
+      ]
+    },
+    "project64": {
+      "name": "Project64",
+      "source": "pj64",
+      "systems": [
+        "Nintendo 64"
+      ]
+    },
+    "mgba": {
+      "name": "mGBA",
+      "source": "github",
+      "repo": "mgba-emu/mgba",
+      "flathub": "io.mgba.mGBA",
+      "systems": [
+        "Nintendo Game Boy Advance",
+        "Nintendo Game Boy",
+        "Nintendo Game Boy Color"
+      ]
+    },
+    "sameboy": {
+      "name": "SameBoy",
+      "source": "github",
+      "repo": "LIJI32/SameBoy",
+      "systems": [
+        "Nintendo Game Boy",
+        "Nintendo Game Boy Color"
+      ]
+    },
+    "nestopia": {
+      "name": "Nestopia",
+      "source": "github",
+      "repo": "0ldsk00l/nestopia",
+      "systems": [
+        "Nintendo NES / Famicom"
+      ]
+    },
+    "mesen": {
+      "name": "Mesen",
+      "source": "github",
+      "repo": "SourMesen/Mesen2",
+      "systems": [
+        "Nintendo NES / Famicom",
+        "Nintendo SNES / Super Famicom",
+        "Nintendo Game Boy",
+        "Nintendo Game Boy Color",
+        "Nintendo Game Boy Advance",
+        "NEC PC Engine / TurboGrafx-16",
+        "NEC PC Engine CD / TurboGrafx-CD",
+        "Sega SG-1000",
+        "Sega Master System",
+        "Sega Game Gear",
+        "Bandai WonderSwan",
+        "Bandai WonderSwan Color"
+      ]
+    },
+    "bsnes": {
+      "name": "bsnes",
+      "source": "github",
+      "repo": "bsnes-emu/bsnes",
+      "tag": "nightly",
+      "systems": [
+        "Nintendo SNES / Super Famicom"
+      ]
+    },
+    "mesence": {
+      "name": "MesenCE",
+      "source": "github",
+      "repo": "nesdev-org/MesenCE",
+      "systems": [
+        "Nintendo NES / Famicom",
+        "Nintendo SNES / Super Famicom",
+        "Nintendo Game Boy",
+        "Nintendo Game Boy Color",
+        "Nintendo Game Boy Advance",
+        "NEC PC Engine / TurboGrafx-16",
+        "NEC PC Engine CD / TurboGrafx-CD",
+        "Sega SG-1000",
+        "Sega Master System",
+        "Sega Game Gear",
+        "Bandai WonderSwan",
+        "Bandai WonderSwan Color"
+      ],
+      "note": "community fork of Mesen"
+    },
+    "rmg": {
+      "name": "RMG",
+      "source": "github",
+      "repo": "Rosalie241/RMG",
+      "flathub": "com.github.Rosalie241.RMG",
+      "systems": [
+        "Nintendo 64"
+      ]
+    },
+    "picodrive": {
+      "name": "PicoDrive",
+      "source": "github",
+      "repo": "notaz/picodrive",
+      "systems": [
+        "Sega Mega Drive / Genesis",
+        "Sega CD / Mega-CD",
+        "Sega 32X",
+        "Sega Master System",
+        "Sega Game Gear",
+        "Sega SG-1000",
+        "Sega Pico"
+      ]
+    },
+    "mednafen": {
+      "name": "Mednafen",
+      "source": "mednafen",
+      "systems": [
+        "Nintendo NES / Famicom",
+        "Nintendo SNES / Super Famicom",
+        "Nintendo Game Boy",
+        "Nintendo Game Boy Color",
+        "Nintendo Game Boy Advance",
+        "Nintendo Virtual Boy",
+        "Sega Master System",
+        "Sega Game Gear",
+        "Sega Mega Drive / Genesis",
+        "Sega Saturn",
+        "Sony PlayStation",
+        "NEC PC Engine / TurboGrafx-16",
+        "NEC PC Engine CD / TurboGrafx-CD",
+        "NEC PC-FX",
+        "Bandai WonderSwan",
+        "Bandai WonderSwan Color",
+        "SNK Neo Geo Pocket",
+        "SNK Neo Geo Pocket Color",
+        "Atari Lynx",
+        "Apple II"
+      ]
+    },
+    "yabause": {
+      "name": "Yabause",
+      "source": "yabause",
+      "systems": [
+        "Sega Saturn"
+      ]
+    },
+    "kega_fusion": {
+      "name": "Kega Fusion",
+      "source": "static",
+      "version": "3.64",
+      "urls": [
+        {
+          "url": "https://retrocdn.net/images/6/6c/Fusion364.7z",
+          "os": "Windows"
+        },
+        {
+          "url": "https://retrocdn.net/images/8/8a/Fusion363i.7z",
+          "os": "macOS"
+        },
+        {
+          "url": "https://retrocdn.net/images/2/21/Fusion363x.tar.gz",
+          "os": "Linux"
+        },
+        {
+          "url": "https://retrocdn.net/images/c/ca/Kega-fusion_3.63-2_i386.deb",
+          "os": "Linux"
+        }
+      ],
+      "systems": [
+        "Sega SG-1000",
+        "Sega Master System",
+        "Sega Game Gear",
+        "Sega Mega Drive / Genesis",
+        "Sega CD / Mega-CD",
+        "Sega 32X"
+      ]
+    },
+    "genesis_plus_gx": {
+      "name": "Genesis Plus GX",
+      "source": "static",
+      "version": "1.7.5RC1",
+      "urls": [
+        {
+          "url": "https://retrocdn.net/images/c/cc/GenesisPlusGX_v1.7.5RC1.7z",
+          "os": "Windows"
+        }
+      ],
+      "systems": [
+        "Sega SG-1000",
+        "Sega Master System",
+        "Sega Game Gear",
+        "Sega Mega Drive / Genesis",
+        "Sega CD / Mega-CD",
+        "Sega Pico"
+      ]
+    },
+    "uoyabause": {
+      "name": "uoYabause",
+      "source": "static",
+      "urls": [
+        {
+          "url": "https://retrocdn.net/images/d/d2/UoYabause_Win.7z",
+          "os": "Windows"
+        },
+        {
+          "url": "https://retrocdn.net/images/d/d3/UoYabause_iOS.7z",
+          "os": "iOS"
+        }
+      ],
+      "systems": [
+        "Sega Saturn"
+      ]
+    },
+    "ssf": {
+      "name": "SSF",
+      "source": "github",
+      "repo": "shimazzz/SEGASaturnEmulator-SSF",
+      "tags": [
+        "PreviewVer",
+        "AndroidVer"
+      ],
+      "tag_os": {
+        "PreviewVer": "Windows",
+        "AndroidVer": "Android"
+      },
+      "systems": [
+        "Sega Saturn",
+        "Sega ST-V (arcade)"
+      ]
+    },
+    "virtual_jaguar": {
+      "name": "Virtual Jaguar Rx",
+      "source": "github",
+      "repo": "djipi/Virtual-Jaguar-Rx",
+      "systems": [
+        "Atari Jaguar"
+      ]
+    },
+    "flycast": {
+      "name": "Flycast",
+      "source": "github",
+      "repo": "flyinghead/flycast",
+      "flathub": "org.flycast.Flycast",
+      "systems": [
+        "Sega Dreamcast",
+        "Sega NAOMI (arcade)",
+        "Sega NAOMI 2 (arcade)",
+        "Sammy Atomiswave (arcade)"
+      ]
+    },
+    "redream": {
+      "name": "Redream",
+      "source": "redream",
+      "systems": [
+        "Sega Dreamcast"
+      ]
+    },
+    "azaharplus": {
+      "name": "AzaharPlus",
+      "source": "github",
+      "repo": "AzaharPlus/AzaharPlus",
+      "systems": [
+        "Nintendo 3DS"
+      ]
+    },
+    "melonds": {
+      "name": "melonDS",
+      "source": "github",
+      "repo": "melonDS-emu/melonDS",
+      "flathub": "net.kuribo64.melonDS",
+      "systems": [
+        "Nintendo DS"
+      ]
+    },
+    "azahar": {
+      "name": "Azahar",
+      "source": "github",
+      "repo": "azahar-emu/azahar",
+      "flathub": "org.azahar_emu.Azahar",
+      "systems": [
+        "Nintendo 3DS"
+      ]
+    },
+    "cemu": {
+      "name": "Cemu",
+      "source": "github",
+      "repo": "cemu-project/Cemu",
+      "flathub": "info.cemu.Cemu",
+      "systems": [
+        "Nintendo Wii U"
+      ]
+    },
+    "eden": {
+      "name": "Eden",
+      "source": "forgejo",
+      "host": "https://git.eden-emu.dev",
+      "repo": "eden-emu/eden",
+      "nightly_repo": "eden-ci/nightly",
+      "flathub": "dev.eden_emu.eden",
+      "systems": [
+        "Nintendo Switch"
+      ]
+    },
+    "ryubing": {
+      "name": "Ryubing",
+      "source": "forgejo",
+      "host": "https://git.ryujinx.app",
+      "repo": "projects/Ryubing",
+      "flathub": "io.github.ryubing.Ryujinx",
+      "systems": [
+        "Nintendo Switch"
+      ]
+    },
+    "duckstation": {
+      "name": "DuckStation",
+      "source": "github",
+      "repo": "stenzek/duckstation",
+      "systems": [
+        "Sony PlayStation"
+      ]
+    },
+    "pcsx2": {
+      "name": "PCSX2",
+      "source": "github",
+      "repo": "PCSX2/pcsx2",
+      "flathub": "net.pcsx2.PCSX2",
+      "systems": [
+        "Sony PlayStation 2"
+      ]
+    },
+    "rpcs3": {
+      "name": "RPCS3",
+      "source": "github",
+      "repos": [
+        "RPCS3/rpcs3-binaries-win",
+        "RPCS3/rpcs3-binaries-linux",
+        "RPCS3/rpcs3-binaries-linux-arm64",
+        "RPCS3/rpcs3-binaries-mac"
+      ],
+      "flathub": "net.rpcs3.RPCS3",
+      "systems": [
+        "Sony PlayStation 3"
+      ]
+    },
+    "ppsspp": {
+      "name": "PPSSPP",
+      "source": "sourceforge",
+      "project": "ppsspp.mirror",
+      "flathub": "org.ppsspp.PPSSPP",
+      "systems": [
+        "Sony PSP"
+      ]
+    },
+    "vita3k": {
+      "name": "Vita3K",
+      "source": "github",
+      "repo": "Vita3K/Vita3K",
+      "tag": "continuous",
+      "systems": [
+        "Sony PlayStation Vita"
+      ]
+    },
+    "xemu": {
+      "name": "xemu",
+      "source": "github",
+      "repo": "xemu-project/xemu",
+      "systems": [
+        "Microsoft Xbox"
+      ]
+    },
+    "xenia_manager": {
+      "name": "Xenia Manager",
+      "source": "github",
+      "repo": "xenia-manager/xenia-manager",
+      "default_os": "Windows",
+      "systems": [
+        "Microsoft Xbox 360"
+      ],
+      "note": "installs and manages the Xenia emulator"
+    },
+    "ares": {
+      "name": "ares",
+      "source": "github",
+      "repo": "ares-emulator/ares",
+      "systems": [
+        "Nintendo NES / Famicom",
+        "Nintendo SNES / Super Famicom",
+        "Nintendo 64",
+        "Nintendo Game Boy",
+        "Nintendo Game Boy Color",
+        "Nintendo Game Boy Advance",
+        "Sega SG-1000",
+        "Sega Master System",
+        "Sega Game Gear",
+        "Sega Mega Drive / Genesis",
+        "Sega CD / Mega-CD",
+        "Sega 32X",
+        "NEC PC Engine / TurboGrafx-16",
+        "NEC PC Engine CD / TurboGrafx-CD",
+        "NEC SuperGrafx",
+        "SNK Neo Geo Pocket",
+        "SNK Neo Geo Pocket Color",
+        "SNK Neo Geo (AES / MVS)",
+        "Bandai WonderSwan",
+        "Bandai WonderSwan Color",
+        "Sony PlayStation",
+        "Atari 2600",
+        "ColecoVision",
+        "MSX / MSX2",
+        "Sinclair ZX Spectrum"
+      ]
+    },
+    "retroarch": {
+      "name": "RetroArch",
+      "source": "retroarch",
+      "flathub": "org.libretro.RetroArch",
+      "systems": [
+        "Many systems (through libretro cores)"
+      ],
+      "note": "frontend for libretro cores"
+    },
+    "gopher64": {
+      "name": "gopher64",
+      "source": "github",
+      "repo": "gopher64/gopher64",
+      "systems": [
+        "Nintendo 64"
+      ]
+    },
+    "shadps4": {
+      "name": "shadPS4",
+      "source": "github",
+      "repo": "shadps4-emu/shadPS4",
+      "systems": [
+        "Sony PlayStation 4"
+      ]
+    },
+    "gearsystem": {
+      "name": "Gearsystem",
+      "source": "github",
+      "repo": "drhelius/Gearsystem",
+      "extra_re": [
+        [
+          "unsorted",
+          "\\.mcpb$"
+        ]
+      ],
+      "systems": [
+        "Sega SG-1000",
+        "Sega Master System",
+        "Sega Game Gear"
+      ]
+    },
+    "ymir": {
+      "name": "Ymir",
+      "source": "github",
+      "repo": "ymir-emu/Ymir",
+      "systems": [
+        "Sega Saturn"
+      ]
+    },
+    "skyemu": {
+      "name": "SkyEmu",
+      "source": "github",
+      "repo": "skylersaleh/SkyEmu",
+      "systems": [
+        "Nintendo Game Boy",
+        "Nintendo Game Boy Color",
+        "Nintendo Game Boy Advance",
+        "Nintendo DS"
+      ]
+    },
+    "noods": {
+      "name": "NooDS",
+      "source": "github",
+      "repo": "Hydr8gon/NooDS",
+      "tag": "release",
+      "systems": [
+        "Nintendo DS",
+        "Nintendo Game Boy Advance"
+      ]
+    },
+    "panda3ds": {
+      "name": "Panda3DS",
+      "source": "nightly_link",
+      "repo": "wheremyfoodat/Panda3DS",
+      "workflows": {
+        "Qt_Build": "Qt",
+        "Windows_Build": "SDL",
+        "Linux_AppImage_Build": "SDL-AppImage",
+        "MacOS_Build": "SDL",
+        "Android_Build": ""
+      },
+      "systems": [
+        "Nintendo 3DS"
+      ]
+    },
+    "cxbx_reloaded": {
+      "name": "Cxbx-Reloaded",
+      "source": "github",
+      "repo": "Cxbx-Reloaded/Cxbx-Reloaded",
+      "default_os": "Windows",
+      "systems": [
+        "Microsoft Xbox"
+      ],
+      "note": "development builds only"
+    },
+    "mame": {
+      "name": "MAME",
+      "source": "github",
+      "repo": "mamedev/mame",
+      "extra_re": [
+        [
+          "source",
+          "^mame\\d+s\\.exe$"
+        ],
+        [
+          "unsorted",
+          "^mame\\d+lx\\.zip$"
+        ]
+      ],
+      "systems": [
+        "Arcade (many boards)"
+      ],
+      "note": "Windows builds only; also many computers and consoles"
+    },
+    "fbneo": {
+      "name": "FinalBurn Neo",
+      "source": "github",
+      "repo": "finalburnneo/FBNeo",
+      "default_os": "Windows",
+      "systems": [
+        "Arcade (many boards)",
+        "Capcom CPS-1 / CPS-2 / CPS-3 (arcade)",
+        "SNK Neo Geo (AES / MVS)",
+        "Sega Mega Drive / Genesis",
+        "NEC PC Engine / TurboGrafx-16",
+        "NEC SuperGrafx",
+        "Sega Master System",
+        "Sega Game Gear",
+        "Sega SG-1000",
+        "Nintendo NES / Famicom",
+        "ColecoVision",
+        "MSX / MSX2",
+        "Sinclair ZX Spectrum"
+      ]
+    },
+    "bizhawk": {
+      "name": "BizHawk",
+      "source": "github",
+      "repo": "TASEmulators/BizHawk",
+      "systems": [
+        "Nintendo NES / Famicom",
+        "Nintendo SNES / Super Famicom",
+        "Nintendo 64",
+        "Nintendo Game Boy",
+        "Nintendo Game Boy Color",
+        "Nintendo Game Boy Advance",
+        "Nintendo DS",
+        "Nintendo Virtual Boy",
+        "Sony PlayStation",
+        "Sega Saturn",
+        "Sega Mega Drive / Genesis",
+        "Sega CD / Mega-CD",
+        "Sega 32X",
+        "Sega Master System",
+        "Sega Game Gear",
+        "Sega SG-1000",
+        "NEC PC Engine / TurboGrafx-16",
+        "NEC PC Engine CD / TurboGrafx-CD",
+        "Atari 2600",
+        "Atari 7800",
+        "Atari Lynx",
+        "Atari Jaguar",
+        "ColecoVision",
+        "Mattel Intellivision",
+        "SNK Neo Geo Pocket",
+        "SNK Neo Geo Pocket Color",
+        "Bandai WonderSwan",
+        "Bandai WonderSwan Color",
+        "Commodore 64",
+        "Sinclair ZX Spectrum",
+        "MSX / MSX2",
+        "Apple II"
+      ],
+      "note": "made for tool-assisted speedruns"
+    },
+    "stella": {
+      "name": "Stella",
+      "source": "github",
+      "repo": "stella-emu/stella",
+      "systems": [
+        "Atari 2600"
+      ]
+    },
+    "vice": {
+      "name": "VICE",
+      "source": "sourceforge",
+      "project": "vice-emu",
+      "sf_path": "/releases/",
+      "sf_version_re": "(\\d+\\.\\d+(?:\\.\\d+)?)",
+      "extra_re": [
+        [
+          "source",
+          "^vice-[\\d.]+\\.tar\\.gz$"
+        ]
+      ],
+      "systems": [
+        "Commodore 64",
+        "Commodore 128",
+        "Commodore VIC-20",
+        "Commodore PET",
+        "Commodore Plus/4 / C16"
+      ]
+    },
+    "dosbox_staging": {
+      "name": "DOSBox Staging",
+      "source": "github",
+      "repo": "dosbox-staging/dosbox-staging",
+      "systems": [
+        "MS-DOS PC"
+      ]
+    },
+    "openmsx": {
+      "name": "openMSX",
+      "source": "github",
+      "repo": "openMSX/openMSX",
+      "extra_re": [
+        [
+          "source",
+          "^openmsx-[\\d.]+\\.tar\\.gz$"
+        ]
+      ],
+      "systems": [
+        "MSX / MSX2",
+        "ColecoVision"
+      ]
+    },
+    "altirra": {
+      "name": "Altirra",
+      "source": "page_versions",
+      "default_os": "Windows",
+      "page": "https://www.virtualdub.org/altirra.html",
+      "link_re": "/downloads/Altirra-(\\d+\\.\\d+)(?:-ARM64|-src)?\\.(?:zip|7z)",
+      "systems": [
+        "Atari 8-bit computers (400/800/XL/XE)",
+        "Atari 5200"
+      ]
+    }
+  },
+  "launchers": {
+    "retrobat": {
+      "name": "RetroBat",
+      "source": "github",
+      "repo": "RetroBat-Official/retrobat",
+      "platforms": "Windows",
+      "about": "EmulationStation frontend bundled with RetroArch and emulators"
+    },
+    "playnite": {
+      "name": "Playnite",
+      "source": "github",
+      "repo": "JosefNemec/Playnite",
+      "default_os": "Windows",
+      "platforms": "Windows",
+      "about": "game library manager for PC stores and emulators"
+    },
+    "es_de": {
+      "name": "ES-DE",
+      "source": "forgejo",
+      "host": "https://git.es-de.org",
+      "repo": "application/es-de-frontend",
+      "default_os": "Windows",
+      "platforms": "Windows, macOS, Linux",
+      "about": "EmulationStation Desktop Edition frontend"
+    },
+    "daijishou": {
+      "name": "Daijishou",
+      "source": "github",
+      "repo": "TapiocaFox/Daijishou",
+      "platforms": "Android",
+      "about": "Android frontend"
+    },
+    "cocoonfe": {
+      "name": "CocoonFE",
+      "source": "github",
+      "repo": "KansoMirai/CocoonFE",
+      "platforms": "Android",
+      "about": "Android frontend"
+    },
+    "argosy": {
+      "name": "Argosy Launcher",
+      "source": "github",
+      "repo": "rommapp/argosy-launcher",
+      "platforms": "Android",
+      "about": "Android launcher for RomM (self-hosted ROM library)"
+    },
+    "iisu": {
+      "name": "iiSU",
+      "source": "github",
+      "repo": "iisu-network/iiSU",
+      "platforms": "Android",
+      "about": "Android launcher (alpha)"
+    }
+  },
+  "min_app_version": "1.0.0"
+}

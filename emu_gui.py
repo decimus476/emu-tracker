@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import re
 import sys
 import threading
@@ -45,6 +46,10 @@ import emu_tracker as T  # noqa: E402
 APP_NAME = "Emu Tracker"
 APP_ID = "emu-tracker"
 __version__ = "1.0.0"
+# The project's GitHub repository ("owner/repo"). Set this when the project is published:
+# it switches on the app-update check and downloading the emulator list from
+# definitions/emulators.json. EMU_TRACKER_REPO overrides it (for testing).
+APP_REPO = ""
 FROZEN = getattr(sys, "frozen", False)      # running from a PyInstaller build
 
 
@@ -113,13 +118,84 @@ def config_dirs():
 CONFIG_DIR, CACHE_DIR = config_dirs()
 CONFIG_FILE = CONFIG_DIR / "gui.json"
 RELEASE_CACHE = CACHE_DIR / "releases.json"
+DEFS_CACHE = CACHE_DIR / "definitions.json"      # last emulator list downloaded from APP_REPO
+REMOTE_CHECK_EVERY = 24 * 3600                   # app update + emulator list: once a day
 ICON_DIR = CACHE_DIR / "icons"
 AUTO_CHECK_AFTER = 6 * 3600        # re-check releases on start-up when older than this
 FRESH_FOR_DOWNLOAD = 3600          # a cached release older than this is re-fetched before downloading
 
 DEFAULTS = {"root": "", "token": "", "keep_archived": 3, "old_versions": "archive",
             "show_oses": list(T.ALL_OSES), "show_extras": False, "jobs": 3, "channels": {},
-            "unpack": None}             # None = as in the download folder's selection.json (else off)
+            "unpack": None,             # None = as in the download folder's selection.json (else off)
+            "favorites": [], "hidden": [], "linux_format": "appimage", "last_remote_check": 0}
+LINUX_FORMAT_ORDER = ["appimage", "flatpak", "archive", "deb", "rpm"]
+
+
+def app_repo():
+    return (os.environ.get("EMU_TRACKER_REPO") or APP_REPO).strip()
+
+
+def version_tuple(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v or "")[:4])
+
+
+def host_platform():
+    """(OS, CPU type) of this computer, in emu_tracker's terms."""
+    os_name = {"win32": "Windows", "darwin": "macOS"}.get(sys.platform, "Linux")
+    m = platform.machine().lower()
+    if m in ("arm64", "aarch64"):
+        cpu = "arm64"
+    elif m in ("i386", "i686", "x86"):
+        cpu = "x86"
+    elif m.startswith("arm"):
+        cpu = "arm32"
+    else:
+        cpu = "x64"
+    return os_name, cpu
+
+
+HOST_OS, HOST_CPU = host_platform()
+
+
+def best_for_this_pc(rel, linux_format="appimage"):
+    """The file of a release that fits this computer best, or None.
+    CPU type first (exact > universal > unknown > runs-under-emulation), then the preferred
+    Linux package type / portable Windows builds, avoiding debug / legacy variants."""
+    order = [linux_format] + [f for f in LINUX_FORMAT_ORDER if f != linux_format]
+
+    def score(a):
+        cpu, n = T.detect_cpu(a.name), a.name.lower()
+        if HOST_OS == "Linux" and T.linux_format(a.name) == "flatpak":
+            cpu = HOST_CPU                               # Flatpak installs the right CPU build itself
+        if cpu == HOST_CPU:
+            s = 100
+        elif cpu == "universal" and HOST_OS == "macOS":
+            s = 95
+        elif cpu is None:
+            s = 60
+        elif HOST_OS == "macOS" and HOST_CPU == "arm64" and cpu == "x64":
+            s = 20                                       # runs under Rosetta
+        elif HOST_OS == "Windows" and HOST_CPU in ("x64", "arm64") and cpu == "x86":
+            s = 10
+        else:
+            return -1000
+        if HOST_OS == "Linux":
+            fmt = T.linux_format(a.name)
+            s += (len(order) - order.index(fmt)) * 6 if fmt in order else 0
+        elif HOST_OS == "Windows":
+            if T.archive_stem(a.name):
+                s += 8                                   # portable: unpack and run
+            elif n.endswith(".exe") and not re.search(r"setup|install", n):
+                s += 5
+        if re.search(r"debug|symbols|legacy|nogui|headless|(?<![a-z])cli(?![a-z])|sse2|qt5|-dev", n):
+            s -= 15
+        return s - len(n) * 0.01
+    cands = [a for a in rel.assets if a.os == HOST_OS and not a.extra]
+    if not cands:
+        return None
+    best = max(cands, key=score)
+    return best if score(best) > -500 else None
+
 
 
 class Config(dict):
@@ -296,6 +372,8 @@ class Bridge(QObject):
     entry_changed = Signal(str)
     verify_done = Signal(bool)
     token_checked = Signal(object, str)
+    app_update = Signal(str, str, str)                # latest version, page url, error
+    definitions = Signal(object, str)                 # data, error
 
 
 class GuiStream:
@@ -330,8 +408,21 @@ class GuiStream:
         return False
 
 
-def make_progress_cls(bridge, job_id):
-    """A drop-in for emu_tracker.Progress that reports to the download queue panel."""
+class JobCancelled(Exception):
+    """Raised inside a download when you press Cancel (the partial file is deleted)."""
+
+
+def make_progress_cls(bridge, job_id, worker):
+    """A drop-in for emu_tracker.Progress that reports to the download queue panel, and
+    stops the download when the job is paused (partial file kept, resumed later) or
+    cancelled (partial file deleted)."""
+    def check():
+        flag = worker.flags.get(job_id)
+        if flag == "pause":
+            raise T.DownloadInterrupted("paused")
+        if flag == "cancel":
+            raise JobCancelled("cancelled")
+
     class GuiProgress:
         def __init__(self, planned_sizes):
             self.lock, self.done, self.last = threading.Lock(), {}, {}
@@ -343,11 +434,14 @@ def make_progress_cls(bridge, job_id):
             return False
 
         def start(self, key, name, total, already=0):
+            worker.part_keys.setdefault(job_id, set()).add(key)
+            check()
             with self.lock:
                 self.done[key], self.last[key] = already, 0.0
             bridge.file_start.emit(job_id, key, name, total or 0, already)
 
         def update(self, key, nbytes):
+            check()
             with self.lock:
                 self.done[key] += nbytes
                 now = time.monotonic()
@@ -380,6 +474,9 @@ class Worker:
         self.status_lock = threading.Lock()
         self.job_ids = count(1)
         self.fetching = set()
+        self.flags = {}          # job id -> "pause" / "cancel"
+        self.jobs_info = {}      # job id -> (entry, nightly, names, label, exact), for Resume
+        self.part_keys = {}      # job id -> partial-download paths it started
 
     # -- release checks --
     def fetch(self, entry, nightly):
@@ -425,14 +522,36 @@ class Worker:
         exact: only these files from the cached listing, never re-matched to newer ones
         (used to unpack files already on disk)."""
         job_id = next(self.job_ids)
+        self.jobs_info[job_id] = (entry, nightly, names, label, exact)
         self.bridge.job_state.emit(job_id, "queued", f"{entry.name}|{label}")
         self.job_pool.submit(self._job, job_id, entry, nightly, names, exact)
         return job_id
+
+    def stop(self, job_id, how):
+        """Pause or cancel a queued / running job. A running download stops at its next
+        block of data."""
+        self.flags[job_id] = how
+
+    def resume(self, job_id):
+        entry, nightly, names, label, exact = self.jobs_info[job_id]
+        return self.enqueue(entry, nightly, names, label, exact)
+
+    def discard_partial(self, job_id):
+        """Cancel of a paused job: delete the partial downloads it left behind."""
+        for key in self.part_keys.pop(job_id, ()):
+            for path in (Path(key), Path(key + ".json")):
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    pass
 
     def _job(self, job_id, entry, nightly, names, exact=False):
         with self.locks_lock:
             lock = self.locks.setdefault(entry.id, threading.Lock())
         with lock:
+            if self.flags.get(job_id):               # paused / cancelled while queued
+                self.bridge.job_state.emit(job_id, "paused" if self.flags[job_id] == "pause" else "cancelled", "")
+                return
             self.bridge.job_state.emit(job_id, "running", "")
             root, status, err = self.cfg.root, "failed", ""
             try:
@@ -459,14 +578,19 @@ class Worker:
                     print(f"\n== {entry.name}: {'unpacking' if exact else 'downloading'} {len(names)} file(s) ==")
                     status = T.process(entry.cfg, entry.base(root), T.ALL_OSES, T.LINUX_FORMATS,
                                        nightly, False, False, rel=rel, only=set(names),
-                                       progress_cls=make_progress_cls(self.bridge, job_id))
+                                       progress_cls=make_progress_cls(self.bridge, job_id, self))
                     if exact and status == "up to date":
                         status = "unpacked"
             except Exception as e:
                 err = str(e)
                 print(f"  !! {entry.name} failed: {err}")
                 T.LOG.error(f"{entry.name}: {err}")
-            if root:
+            flag = self.flags.get(job_id)
+            if flag:                                 # stopped by you, not the source's fault
+                status, err = ("paused" if flag == "pause" else "cancelled"), ""
+                if flag == "cancel":
+                    self.discard_partial(job_id)
+            elif root:
                 with self.status_lock:
                     T.record_status(root, entry.cfg, nightly, status, err)
             self.bridge.job_state.emit(job_id, status, err)
@@ -496,6 +620,25 @@ class Worker:
             except Exception as e:
                 print(f"!! verify failed: {e}")
             self.bridge.verify_done.emit(ok)
+        self.fetch_pool.submit(run)
+
+    def check_app_update(self, repo):
+        def run():
+            try:
+                with contextlib_quiet():
+                    info = T.get_json(f"https://api.github.com/repos/{repo}/releases/latest")
+                self.bridge.app_update.emit(str(info.get("tag_name", "")), str(info.get("html_url", "")), "")
+            except Exception as e:
+                self.bridge.app_update.emit("", "", str(e))
+        self.fetch_pool.submit(run)
+
+    def fetch_definitions(self, repo):
+        def run():
+            try:
+                raw = _get(f"https://raw.githubusercontent.com/{repo}/main/definitions/emulators.json", 4_000_000)
+                self.bridge.definitions.emit(json.loads(raw), "")
+            except Exception as e:
+                self.bridge.definitions.emit(None, str(e))
         self.fetch_pool.submit(run)
 
     def check_token(self):
@@ -562,6 +705,13 @@ class Worker:
                 u = urllib.parse.urlsplit(page)
                 urls.append(f"{u.scheme}://{u.netloc}/favicon.ico")
         return urls
+
+
+def contextlib_quiet():
+    """Hide emu_tracker's "GET ..." lines for background checks."""
+    import contextlib
+    import io
+    return contextlib.redirect_stdout(io.StringIO())
 
 
 def _get(url, limit):
@@ -769,6 +919,8 @@ class Banner(QWidget):
         super().__init__()
         self.head_font = head_font
         self.setFixedHeight(78)
+        path = resource("emu-tracker.png")
+        self.logo = QPixmap(str(path)) if path else QPixmap()
 
     def paintEvent(self, _):
         p = QPainter(self)
@@ -779,17 +931,24 @@ class Banner(QWidget):
         # stripes
         for i, col in enumerate((C["red"], C["yellow"], C["blue"], C["green"])):
             p.fillRect(0, 10 + i * 4, 14, 3, QColor(col))
+        x = 26
+        if not self.logo.isNull():
+            side = h - 18
+            p.setRenderHint(QPainter.SmoothPixmapTransform)
+            p.drawPixmap(QRectF(22, 6, side, side).toRect(),
+                         self.logo.scaled(side * 2, side * 2, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            x = 22 + side + 14
         f = QFont(self.head_font)
         f.setPixelSize(26)
         f.setBold(True)
         p.setFont(f)
         p.setPen(QColor(C["ink"]))
-        p.drawText(QRectF(26, 0, w, h - 18), Qt.AlignVCenter | Qt.AlignLeft, "EMU TRACKER")
+        p.drawText(QRectF(x, 0, w, h - 18), Qt.AlignVCenter | Qt.AlignLeft, "EMU TRACKER")
         f.setPixelSize(11)
         f.setBold(False)
         p.setFont(f)
         p.setPen(QColor("#5d5d6a"))
-        p.drawText(QRectF(28, 46, w, 22), Qt.AlignLeft, "SUPER EMULATOR DOWNLOAD SYSTEM")
+        p.drawText(QRectF(x + 2, 46, w, 22), Qt.AlignLeft, "SUPER EMULATOR DOWNLOAD SYSTEM")
         # X A B Y diamond
         cx, cy, r, gap = w - 70, h / 2 - 2, 12, 17
         buttons = [("X", C["blue"], 0, -1), ("A", C["red"], 1, 0), ("B", C["yellow"], 0, 1), ("Y", C["green"], -1, 0)]
@@ -847,6 +1006,10 @@ class Card(QFrame):
         hl.setSpacing(10)
         self.arrow = QLabel("▶")
         self.arrow.setFixedWidth(14)
+        self.star = QPushButton()
+        self.star.setFixedSize(34, 34)
+        self.star.setCursor(Qt.PointingHandCursor)
+        self.star.clicked.connect(lambda: self.app.toggle_favorite(self.entry))
         self.icon = QLabel()
         self.icon.setFixedSize(44, 44)
         self.icon.setPixmap(self.icon_pm)
@@ -885,6 +1048,7 @@ class Card(QFrame):
         self.notes_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(page)))
 
         hl.addWidget(self.arrow)
+        hl.addWidget(self.star)
         hl.addWidget(self.icon)
         hl.addLayout(names, 1)
         hl.addLayout(self.badges)
@@ -892,6 +1056,9 @@ class Card(QFrame):
         hl.addWidget(self.update_btn)
         hl.addWidget(self.folder_btn)
         hl.addWidget(self.notes_btn)
+        self.hide_btn = flat(QPushButton("Hide"))
+        self.hide_btn.clicked.connect(lambda: self.app.toggle_hidden(self.entry))
+        hl.addWidget(self.hide_btn)
         if entry.cfg.get("custom"):
             rm = flat(QPushButton("Remove"))
             rm.setToolTip("Remove this custom emulator from the list (downloaded files are kept)")
@@ -910,6 +1077,14 @@ class Card(QFrame):
     @property
     def nightly(self):
         return self.entry.nightly_ok and self.app.cfg["channels"].get(self.entry.id) == "nightly"
+
+    @property
+    def favorite(self):
+        return self.entry.id in self.app.cfg["favorites"]
+
+    @property
+    def hidden(self):
+        return self.entry.id in self.app.cfg["hidden"]
 
     def set_icon(self, data):
         pm = scaled_icon(data)
@@ -955,7 +1130,19 @@ class Card(QFrame):
         self.installed = bool(records)
         self.outdated = outdated_names(self.entry, rel, records, nightly) if rel and records else set()
 
+        fav = self.favorite
+        self.star.setText("★" if fav else "☆")
+        self.star.setToolTip("Remove from favourites" if fav else "Add to favourites (shown at the top)")
+        self.star.setStyleSheet(
+            f"QPushButton {{ background: transparent; border: none; font-size: 20pt; padding: 0;"
+            f" color: {C['yellow'] if fav else C['edge']}; }}"
+            f" QPushButton:hover {{ color: {C['yellow']}; }}")
+        self.hide_btn.setText("Unhide" if self.hidden else "Hide")
+        self.hide_btn.setToolTip("Show it in the list again" if self.hidden else
+                                 "Hide it from the list (tick 'Show hidden' to see it again)")
         clear_layout(self.badges)
+        if self.hidden:
+            self.badges.addWidget(chip("HIDDEN", C["edge"]))
         if self.entry.cfg.get("custom"):
             self.badges.addWidget(chip("CUSTOM", C["purple"]))
         if nightly:
@@ -1008,6 +1195,30 @@ class Card(QFrame):
         top.addWidget(refresh)
         self.body_lay.addLayout(top)
         self.body_lay.addSpacing(6)
+
+        # one click: the build that fits this computer
+        best = best_for_this_pc(rel, self.app.cfg["linux_format"])
+        pc = QHBoxLayout()
+        where = f"{HOST_OS} {HOST_CPU}"
+        if best is None:
+            lab = QLabel(f"No build for this computer ({where}) in this release.")
+            lab.setObjectName("muted")
+            pc.addWidget(lab, 1)
+        else:
+            state = asset_state(self.entry, rel, best, records, root, nightly)[0] if root else ""
+            if state == "have":
+                btn = flat(QPushButton("✓ You have the build for this PC"))
+                btn.setEnabled(False)
+            else:
+                btn = face(QPushButton("Update for this PC" if state == "old" else "Get for this PC"), "a")
+                btn.clicked.connect(lambda: self.app.queue_files(self.entry, nightly, [best]))
+            btn.setToolTip(f"Best match for this computer ({where}):\n{best.name}")
+            lab = QLabel(f"{_esc(best.name)}  <span style='color:#5d5d6a'>({where})</span>")
+            lab.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+            pc.addWidget(btn)
+            pc.addWidget(lab, 1)
+        self.body_lay.addLayout(pc)
+        self.body_lay.addSpacing(8)
 
         shown_oses = set(self.app.cfg["show_oses"])
         extras = self.app.cfg["show_extras"]
@@ -1106,6 +1317,12 @@ class ListPage(QWidget):
         self.only_updates.setToolTip("Only show entries with a newer version than yours")
         self.only_installed.toggled.connect(self.apply_filter)
         self.only_updates.toggled.connect(self.apply_filter)
+        self.only_favs = QCheckBox("★ Favourites")
+        self.only_favs.setToolTip("Only show your favourites")
+        self.show_hidden = QCheckBox("Show hidden")
+        self.show_hidden.setToolTip("Also show the entries you've hidden")
+        self.only_favs.toggled.connect(self.apply_filter)
+        self.show_hidden.toggled.connect(self.apply_filter)
         check = face(QPushButton("Check for updates"), "x")
         check.setToolTip("Ask every source for its latest release")
         check.clicked.connect(self.check_all)
@@ -1113,8 +1330,10 @@ class ListPage(QWidget):
         upd.setToolTip("Download newer versions of everything you have on this page")
         upd.clicked.connect(lambda: self.app.queue_update(self.entries()))
         bar.addWidget(self.search, 1)
+        bar.addWidget(self.only_favs)
         bar.addWidget(self.only_installed)
         bar.addWidget(self.only_updates)
+        bar.addWidget(self.show_hidden)
         bar.addWidget(check)
         bar.addWidget(upd)
         if kind == "emulator":
@@ -1157,6 +1376,15 @@ class ListPage(QWidget):
         if data:
             card.set_icon(data)
         card.refresh()
+        self.resort()
+
+    def resort(self):
+        """Favourites first, then by name (custom emulators after the built-in ones)."""
+        cards = sorted(self.cards.values(), key=lambda c: (not c.favorite, bool(c.entry.cfg.get("custom")),
+                                                             c.entry.name.lower()))
+        for i, c in enumerate(cards):
+            self.list_lay.removeWidget(c)
+            self.list_lay.insertWidget(i, c)
         self.apply_filter()
 
     def remove_entry(self, eid):
@@ -1181,14 +1409,18 @@ class ListPage(QWidget):
         shown = 0
         for c in self.cards.values():
             ok = all(w in c.entry.search_text() for w in words)
+            ok &= not c.hidden or self.show_hidden.isChecked()
+            ok &= not self.only_favs.isChecked() or c.favorite
             ok &= not self.only_installed.isChecked() or c.installed
             ok &= not self.only_updates.isChecked() or bool(c.outdated)
             c.setVisible(ok)
             shown += ok
         n_upd = sum(bool(c.outdated) for c in self.cards.values())
         n_have = sum(c.installed for c in self.cards.values())
+        n_hidden = sum(c.hidden for c in self.cards.values())
         self.count_lab.setText(f"Showing {shown} of {len(self.cards)}   ·   {n_have} installed"
-                               f"   ·   {n_upd} with updates")
+                               f"   ·   {n_upd} with updates"
+                               + (f"   ·   {n_hidden} hidden" if n_hidden else ""))
 
 
 # --------------------------------------------------------------------------
@@ -1301,6 +1533,20 @@ class SettingsPage(QWidget):
             row.addWidget(cb)
         row.addStretch()
         v.addLayout(row)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Preferred Linux package for 'Get for this PC':"))
+        self.linux_fmt = QComboBox()
+        names = {"appimage": "AppImage", "flatpak": "Flatpak", "archive": "Archive (tar / zip)",
+                 "deb": ".deb", "rpm": ".rpm"}
+        for f in LINUX_FORMAT_ORDER:
+            self.linux_fmt.addItem(names[f], f)
+        self.linux_fmt.setCurrentIndex(max(0, self.linux_fmt.findData(cfg["linux_format"])))
+        self.linux_fmt.setFixedWidth(220)
+        self.linux_fmt.currentIndexChanged.connect(
+            lambda i: self.app.set_option("linux_format", self.linux_fmt.itemData(i)))
+        row.addWidget(self.linux_fmt)
+        row.addStretch()
+        v.addLayout(row)
         self.extras = QCheckBox("Also list extra files (source code, debug symbols, checksums, servers...)")
         self.extras.setChecked(bool(cfg["show_extras"]))
         self.extras.toggled.connect(lambda on: self.app.set_option("show_extras", on))
@@ -1328,6 +1574,21 @@ class SettingsPage(QWidget):
         self.sel_note = sel_note
         v.addWidget(sel_note)
 
+        # backup
+        v = section("BACKUP", "Save your settings, favourites, hidden entries and custom emulators to a "
+                              "file, e.g. to set up another computer the same way.")
+        row = QHBoxLayout()
+        exp = face(QPushButton("Export..."), "x")
+        exp.clicked.connect(self.app.export_settings)
+        imp = face(QPushButton("Import..."), "y")
+        imp.clicked.connect(self.app.import_settings)
+        self.export_token = QCheckBox("Include the GitHub token (keep that file private)")
+        row.addWidget(exp)
+        row.addWidget(imp)
+        row.addWidget(self.export_token)
+        row.addStretch()
+        v.addLayout(row)
+
         # about
         v = section("ABOUT")
         about = QLabel(
@@ -1340,6 +1601,20 @@ class SettingsPage(QWidget):
         about.setWordWrap(True)
         about.setTextInteractionFlags(Qt.TextSelectableByMouse)
         v.addWidget(about)
+        row = QHBoxLayout()
+        self.update_check = flat(QPushButton("Check for app updates"))
+        self.update_check.clicked.connect(lambda: self.app.check_remote(manual=True))
+        self.update_msg = QLabel("")
+        self.update_msg.setWordWrap(True)
+        self.update_msg.setOpenExternalLinks(True)
+        if not app_repo():
+            self.update_check.setEnabled(False)
+            self.update_msg.setText("Update checks and emulator-list updates start once the project is "
+                                    "published on GitHub (APP_REPO in emu_gui.py).")
+            self.update_msg.setObjectName("muted")
+        row.addWidget(self.update_check)
+        row.addWidget(self.update_msg, 1)
+        v.addLayout(row)
         lay.addStretch()
         self.update_sel_note()
 
@@ -1385,9 +1660,10 @@ class JobRow(QFrame):
     STATES = {"queued": ("QUEUED", C["edge"]), "running": ("DOWNLOADING", C["blue"]),
               "updated": ("DONE", C["green"]), "up to date": ("UP TO DATE", C["green"]), "unpacked": ("UNPACKED", C["green"]),
               "skipped": ("NOTHING TO DO", C["edge"]), "failed": ("FAILED", C["red"]),
-              "no disk space": ("NO DISK SPACE", C["red"])}
+              "no disk space": ("NO DISK SPACE", C["red"]),
+              "paused": ("PAUSED", C["yellow"]), "cancelled": ("CANCELLED", C["edge"])}
 
-    def __init__(self, title, detail):
+    def __init__(self, title, detail, on_action=None):
         super().__init__()
         self.setObjectName("jobRow")
         self.done = False
@@ -1399,6 +1675,17 @@ class JobRow(QFrame):
         t.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         top.addWidget(t, 1)
         self.state = QLabel()
+        self.buttons = {}
+        for name, tip in (("pause", "Pause - the partial download is kept and Resume carries on"),
+                          ("resume", "Carry on downloading from where it stopped"),
+                          ("cancel", "Cancel - the partial download is deleted")):
+            b = flat(QPushButton(name.capitalize()))
+            b.setToolTip(tip)
+            b.setFixedHeight(26)
+            b.setStyleSheet("padding: 1px 10px; border-radius: 8px; font-size: 8pt;")
+            b.clicked.connect(lambda _=False, n=name: on_action and on_action(n))
+            self.buttons[name] = b
+            top.addWidget(b)
         top.addWidget(self.state)
         lay.addLayout(top)
         self.err = QLabel()
@@ -1417,7 +1704,11 @@ class JobRow(QFrame):
         self.state.setText(label)
         self.state.setStyleSheet(f"background:{color}; color:white; border-radius:7px; padding:1px 8px;"
                                  f" font-weight:bold; font-size:8pt;")
-        self.done = state not in ("queued", "running")
+        self.status = state
+        self.done = state not in ("queued", "running", "paused")
+        self.buttons["pause"].setVisible(state in ("queued", "running"))
+        self.buttons["resume"].setVisible(state == "paused")
+        self.buttons["cancel"].setVisible(state in ("queued", "running", "paused"))
         if detail and state == "failed":
             self.err.setText(detail)
             self.err.show()
@@ -1467,9 +1758,10 @@ class JobRow(QFrame):
 
 
 class BottomPanel(QTabWidget):
-    def __init__(self):
+    def __init__(self, on_action=None):
         super().__init__()
         self.jobs = {}
+        self.on_action = on_action            # (job id, "pause" / "resume" / "cancel")
         dl = QWidget()
         dl.setObjectName("page")
         v = QVBoxLayout(dl)
@@ -1504,7 +1796,7 @@ class BottomPanel(QTabWidget):
     def job_state(self, job_id, state, detail):
         if state == "queued":
             title, _, label = detail.partition("|")
-            row = JobRow(title, label)
+            row = JobRow(title, label, lambda action, j=job_id: self.on_action and self.on_action(j, action))
             self.jobs[job_id] = row
             self.jobs_lay.insertWidget(0, row)
             self.setCurrentIndex(0)
@@ -1513,17 +1805,26 @@ class BottomPanel(QTabWidget):
         self.update_summary()
 
     def update_summary(self):
-        active = sum(not r.done for r in self.jobs.values())
+        active = sum(r.status in ("queued", "running") for r in self.jobs.values())
         failed = sum(r.done and r.state.text() in ("FAILED", "NO DISK SPACE") for r in self.jobs.values())
         self.setTabText(0, f"Downloads ({active})" if active else "Downloads")
         if self.jobs:
-            self.summary.setText(f"{active} active   ·   {len(self.jobs) - active} finished"
+            paused = sum(r.status == "paused" for r in self.jobs.values())
+            self.summary.setText(f"{active} active   ·   {sum(r.done for r in self.jobs.values())} finished"
+                                 + (f"   ·   {paused} paused" if paused else "")
                                  + (f"   ·   {failed} failed - see the Activity log" if failed else ""))
+
+    def remove_row(self, job_id):
+        row = self.jobs.pop(job_id, None)
+        if row is not None:
+            row.hide()
+            row.setParent(None)
+            row.deleteLater()
+        self.update_summary()
 
     def clear_finished(self):
         for jid in [j for j, r in self.jobs.items() if r.done]:
-            self.jobs.pop(jid).deleteLater()
-        self.update_summary()
+            self.remove_row(jid)
 
 
 # --------------------------------------------------------------------------
@@ -1669,6 +1970,7 @@ class MainWindow(QMainWindow):
         self._health = {}
 
         sys.stdout = GuiStream(self.bridge, sys.__stdout__)
+        self.load_cached_definitions()
         self.bootstrap_root()
         self.apply_backend()
 
@@ -1695,7 +1997,7 @@ class MainWindow(QMainWindow):
         wl = QVBoxLayout(wrap)
         wl.setContentsMargins(10, 10, 10, 0)
         wl.addWidget(self.tabs)
-        self.bottom = BottomPanel()
+        self.bottom = BottomPanel(self.job_action)
         bwrap = QWidget()
         bwrap.setObjectName("page")
         bl = QVBoxLayout(bwrap)
@@ -1720,11 +2022,21 @@ class MainWindow(QMainWindow):
         b.file_finish.connect(lambda j, *a: self._job_call(j, "file_finish", *a))
         b.entry_changed.connect(self.on_entry_changed)
         b.verify_done.connect(self.on_verify_done)
-        b.token_checked.connect(self.settings_page.token_result)
+        b.token_checked.connect(lambda ok, msg: self.settings_page.token_result(ok, msg))
+        b.app_update.connect(self.on_app_update)
+        b.definitions.connect(self.on_definitions)
+
+        self.app_update_btn = face(QPushButton(""), "a")
+        self.app_update_btn.hide()
+        self.statusBar().addPermanentWidget(self.app_update_btn)   # not hidden by status messages
+        self._manual_check = False
+        self._app_update_url = ""
+        self.app_update_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(self._app_update_url)))
 
         self.reload_custom()
         self.update_status()
         QTimer.singleShot(400, self.auto_check)
+        QTimer.singleShot(1500, self.check_remote)
 
     # -- helpers --
     def _job_call(self, job_id, method, *args):
@@ -1903,6 +2215,192 @@ class MainWindow(QMainWindow):
             self._perm.setObjectName("muted")
             self.statusBar().addPermanentWidget(self._perm)
         self._perm.setText(f"{tok}   ·   Saving to: {root or 'not set yet'}  ")
+
+    # -- favourites / hiding --
+    def _toggle_in(self, key, entry):
+        ids = self.cfg[key]
+        if entry.id in ids:
+            ids.remove(entry.id)
+        else:
+            ids.append(entry.id)
+        self.cfg.save()
+        page = self.emu_page if entry.kind == "emulator" else self.launch_page
+        page.cards[entry.id].refresh()
+        page.resort()
+
+    def toggle_favorite(self, entry):
+        self._toggle_in("favorites", entry)
+
+    def toggle_hidden(self, entry):
+        self._toggle_in("hidden", entry)
+
+    # -- download queue: pause / resume / cancel --
+    def job_action(self, job_id, action):
+        row = self.bottom.jobs.get(job_id)
+        if row is None:
+            return
+        if action == "resume":
+            self.worker.resume(job_id)
+            self.bottom.remove_row(job_id)
+        elif action == "cancel" and row.status == "paused":
+            self.worker.discard_partial(job_id)
+            row.set_state("cancelled", "")
+            self.bottom.update_summary()
+        else:
+            self.worker.stop(job_id, action)
+            row.state.setText("PAUSING..." if action == "pause" else "CANCELLING...")
+
+    # -- export / import --
+    EXPORT_KEYS = {"keep_archived": int, "old_versions": str, "show_oses": list, "show_extras": bool,
+                   "jobs": int, "channels": dict, "unpack": (bool, type(None)), "favorites": list,
+                   "hidden": list, "linux_format": str}
+
+    def export_settings(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Export settings", str(Path.home() / "emu-tracker-settings.json"),
+                                              "JSON files (*.json)")
+        if not path:
+            return
+        data = {"app": APP_ID, "format": 1, "app_version": __version__,
+                "exported": time.strftime("%Y-%m-%d %H:%M"),
+                "settings": {k: self.cfg.get(k) for k in self.EXPORT_KEYS},
+                "download_location": self.cfg["root"],
+                "custom_emulators": {k: {kk: vv for kk, vv in v.items() if kk != "custom"}
+                                     for k, v in self.custom.items()}}
+        if self.settings_page.export_token.isChecked() and self.cfg["token"]:
+            data["github_token"] = self.cfg["token"]
+        try:
+            Path(path).write_text(json.dumps(data, indent=2), encoding="utf-8")
+            if "github_token" in data:
+                os.chmod(path, 0o600)
+        except OSError as e:
+            QMessageBox.warning(self, APP_NAME, f"Couldn't save the file:\n{e}")
+            return
+        self.statusBar().showMessage(f"Settings exported to {path}", 8000)
+
+    def import_settings(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Import settings", str(Path.home()), "JSON files (*.json)")
+        if not path:
+            return
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+            if data.get("app") != APP_ID or not isinstance(data.get("settings"), dict):
+                raise ValueError("this isn't an Emu Tracker settings file")
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, APP_NAME, f"Couldn't import {path}:\n{e}")
+            return
+        done = []
+        for k, typ in self.EXPORT_KEYS.items():
+            v = data["settings"].get(k)
+            if k in data["settings"] and isinstance(v, typ) and not (typ is int and isinstance(v, bool)):
+                self.cfg[k] = v
+        done.append("settings, favourites and hidden entries")
+        loc = data.get("download_location") or ""
+        if loc and not self.cfg["root"] and Path(loc).expanduser().is_dir():
+            self.cfg["root"] = loc
+            done.append(f"download location ({loc})")
+        self.cfg.save()
+        if isinstance(data.get("github_token"), str) and data["github_token"].strip():
+            self.set_token(data["github_token"].strip())
+            done.append("GitHub token")
+        customs = data.get("custom_emulators") or {}
+        if isinstance(customs, dict) and customs:
+            if self.ensure_root():
+                merged = {k: {kk: vv for kk, vv in v.items() if kk != "custom"} for k, v in self.custom.items()}
+                merged.update({k: v for k, v in customs.items() if isinstance(v, dict)})
+                T.save_custom_emulators(self.cfg.root, merged)
+                done.append(f"{len(customs)} custom emulator(s)")
+        # rebuild everything from the imported settings
+        self.apply_backend()
+        self.reload_custom()
+        idx = self.tabs.indexOf(self.settings_page)
+        self.tabs.removeTab(idx)
+        self.settings_page.deleteLater()
+        self.settings_page = SettingsPage(self)
+        self.tabs.insertTab(idx, self.settings_page, "Settings")
+        self.tabs.setCurrentIndex(idx)
+        for page in (self.emu_page, self.launch_page):
+            for c in page.cards.values():
+                c.channel.blockSignals(True)
+                c.channel.setCurrentIndex(1 if c.nightly else 0)
+                c.channel.blockSignals(False)
+                c.refresh()
+            page.resort()
+        self.update_status()
+        QMessageBox.information(self, APP_NAME, "Imported: " + ", ".join(done) + ".")
+
+    # -- app updates + emulator list from GitHub (once APP_REPO is set) --
+    def load_cached_definitions(self):
+        try:
+            data = json.loads(DEFS_CACHE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        self._apply_definitions(data, quiet=True)
+
+    def check_remote(self, manual=False):
+        repo = app_repo()
+        if not repo:
+            return
+        if not manual and time.time() - self.cfg.get("last_remote_check", 0) < REMOTE_CHECK_EVERY:
+            return
+        self._manual_check = manual
+        self.cfg["last_remote_check"] = time.time()
+        self.cfg.save()
+        if manual:
+            self.settings_page.update_msg.setText("Checking...")
+        self.worker.check_app_update(repo)
+        self.worker.fetch_definitions(repo)
+
+    def on_app_update(self, tag, url, err):
+        msg_label = self.settings_page.update_msg
+        if err:
+            if self._manual_check:
+                msg_label.setText(f"Couldn't check: {_esc(err)}")
+            return
+        if tag and version_tuple(tag) > version_tuple(__version__):
+            self._app_update_url = url or f"https://github.com/{app_repo()}/releases/latest"
+            self.app_update_btn.setText(f"⬆ Emu Tracker {tag.lstrip('v')} is available")
+            self.app_update_btn.show()
+            msg_label.setText(f"Version {_esc(tag.lstrip('v'))} is available - "
+                              f"<a href='{_esc(self._app_update_url)}'>download page</a>")
+        elif self._manual_check:
+            msg_label.setText(f"You have the latest version ({__version__}).")
+
+    def on_definitions(self, data, err):
+        if err:
+            print(f"(emulator list update failed: {err})")
+            return
+        added, changed = self._apply_definitions(data)
+        if added or changed:
+            try:
+                CACHE_DIR.mkdir(parents=True, exist_ok=True)
+                DEFS_CACHE.write_text(json.dumps(data), encoding="utf-8")
+            except OSError:
+                pass
+            self.statusBar().showMessage(f"Emulator list updated: {len(added)} new, {len(changed)} changed.", 15000)
+
+    def _apply_definitions(self, data, quiet=False):
+        """Merge a downloaded emulator list. Returns (added ids, changed ids)."""
+        if not isinstance(data, dict) or version_tuple(data.get("min_app_version", "0")) > version_tuple(__version__):
+            return [], []
+        try:
+            added, changed, problems = T.apply_definitions(data)
+        except ValueError as e:
+            print(f"(emulator list ignored: {e})")
+            return [], []
+        for p in problems:
+            print(f"(emulator list: skipped {p})")
+        if quiet or not hasattr(self, "emu_page"):
+            return added, changed
+        for key in added + changed:
+            for kind, table, page in (("emulator", T.EMULATORS, self.emu_page),
+                                      ("launcher", T.LAUNCHERS, self.launch_page)):
+                if key in table and not table[key].get("custom"):
+                    entry = Entry(kind, key, table[key])
+                    page.remove_entry(entry.id)          # rebuilt with the new definition
+                    page.add_entry(entry)
+                    if key in changed:
+                        self.worker.fetch(entry, self.nightly_of(entry))
+        return added, changed
 
     # -- custom emulators --
     def reload_custom(self):
