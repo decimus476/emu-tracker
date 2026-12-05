@@ -912,12 +912,30 @@ def scaled_icon(data, size=44):
     return out
 
 
+TITLE_FONT = "assets/fonts/RussoOne-Regular.ttf"   # SIL Open Font License, see assets/fonts/OFL.txt
+
+
+def load_title_font(fallback):
+    """The banner title's font (Russo One, bundled), or `fallback` if it can't be loaded."""
+    path = resource("fonts/RussoOne-Regular.ttf")
+    if path:
+        families = QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(str(path)))
+        if families:
+            f = QFont(families[0])
+            f.setItalic(True)                    # slanted, like the lettering on the console
+            return f
+    f = QFont(fallback)
+    f.setBold(True)
+    return f
+
+
 class Banner(QWidget):
-    """Top strip: the title plus an X/A/B/Y button cluster, like the right side of the pad."""
+    """Top strip: the logo and the title."""
 
     def __init__(self, head_font):
         super().__init__()
         self.head_font = head_font
+        self.title_font = load_title_font(head_font)
         self.setFixedHeight(78)
         path = resource("emu-tracker.png")
         self.logo = QPixmap(str(path)) if path else QPixmap()
@@ -928,44 +946,23 @@ class Banner(QWidget):
         w, h = self.width(), self.height()
         p.fillRect(0, 0, w, h, QColor(C["shell"]))
         p.fillRect(0, h - 5, w, 5, QColor(C["edge"]))
-        # stripes
-        for i, col in enumerate((C["red"], C["yellow"], C["blue"], C["green"])):
-            p.fillRect(0, 10 + i * 4, 14, 3, QColor(col))
-        x = 26
+        x = 18
         if not self.logo.isNull():
             side = h - 18
             p.setRenderHint(QPainter.SmoothPixmapTransform)
-            p.drawPixmap(QRectF(22, 6, side, side).toRect(),
+            p.drawPixmap(QRectF(16, 6, side, side).toRect(),
                          self.logo.scaled(side * 2, side * 2, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-            x = 22 + side + 14
-        f = QFont(self.head_font)
-        f.setPixelSize(26)
-        f.setBold(True)
+            x = 16 + side + 14
+        f = QFont(self.title_font)
+        f.setPixelSize(30)
         p.setFont(f)
         p.setPen(QColor(C["ink"]))
         p.drawText(QRectF(x, 0, w, h - 18), Qt.AlignVCenter | Qt.AlignLeft, "EMU TRACKER")
+        f = QFont(self.head_font)
         f.setPixelSize(11)
-        f.setBold(False)
         p.setFont(f)
         p.setPen(QColor("#5d5d6a"))
         p.drawText(QRectF(x + 2, 46, w, 22), Qt.AlignLeft, "SUPER EMULATOR DOWNLOAD SYSTEM")
-        # X A B Y diamond
-        cx, cy, r, gap = w - 70, h / 2 - 2, 12, 17
-        buttons = [("X", C["blue"], 0, -1), ("A", C["red"], 1, 0), ("B", C["yellow"], 0, 1), ("Y", C["green"], -1, 0)]
-        p.setBrush(QColor(C["edge"]))
-        p.setPen(Qt.NoPen)
-        p.drawEllipse(QPointF(cx, cy), gap + r + 6, gap + r + 6)
-        f.setPixelSize(11)
-        f.setBold(True)
-        p.setFont(f)
-        for label, col, dx, dy in buttons:
-            c = QColor(col)
-            p.setBrush(c)
-            p.setPen(QPen(c.darker(150), 2))
-            pt = QPointF(cx + dx * gap, cy + dy * gap)
-            p.drawEllipse(pt, r, r)
-            p.setPen(QColor("white") if label != "B" else QColor(C["ink"]))
-            p.drawText(QRectF(pt.x() - r, pt.y() - r, 2 * r, 2 * r), Qt.AlignCenter, label)
         p.end()
 
 
@@ -1596,7 +1593,7 @@ class SettingsPage(QWidget):
             f"official release pages and keeps them up to date.<br>"
             f"Emulators and launchers are third-party software under their own licences; this "
             f"tool is not affiliated with any of them.<br>"
-            f"Built with Qt / PySide6 (LGPL-3.0).<br><br>"
+            f"Built with Qt / PySide6 (LGPL-3.0). Title font: Russo One (SIL Open Font License).<br><br>"
             f"Settings: {_esc(str(CONFIG_DIR))}<br>Cache: {_esc(str(CACHE_DIR))}")
         about.setWordWrap(True)
         about.setTextInteractionFlags(Qt.TextSelectableByMouse)

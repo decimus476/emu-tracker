@@ -6,7 +6,7 @@
 # Layout:  PREFIX/bin/emu-tracker                         launcher (skipped with NO_LAUNCHER=1)
 #          PREFIX/share/emu-tracker/{emu_gui.py,emu_tracker.py,assets/}
 #          PREFIX/share/applications/emu-tracker.desktop
-#          PREFIX/share/icons/hicolor/512x512/apps/emu-tracker.png
+#          PREFIX/share/icons/hicolor/<size>/apps/emu-tracker.png   (16 to 512 px)
 set -eu
 dest=$1
 prefix=${2-/usr}
@@ -16,8 +16,13 @@ share="$dest$prefix/share"
 install -Dm644 "$src/emu_gui.py"                      "$share/emu-tracker/emu_gui.py"
 install -Dm644 "$src/emu_tracker.py"                  "$share/emu-tracker/emu_tracker.py"
 install -Dm644 "$src/assets/emu-tracker.png"          "$share/emu-tracker/assets/emu-tracker.png"
+install -Dm644 "$src/assets/fonts/RussoOne-Regular.ttf" "$share/emu-tracker/assets/fonts/RussoOne-Regular.ttf"
+install -Dm644 "$src/assets/fonts/OFL.txt"            "$share/emu-tracker/assets/fonts/OFL.txt"
 install -Dm644 "$src/packaging/linux/emu-tracker.desktop" "$share/applications/emu-tracker.desktop"
-install -Dm644 "$src/assets/emu-tracker.png"          "$share/icons/hicolor/512x512/apps/emu-tracker.png"
+for icon in "$src"/assets/icons/*/emu-tracker.png; do
+    size=$(basename "$(dirname "$icon")")
+    install -Dm644 "$icon" "$share/icons/hicolor/$size/apps/emu-tracker.png"
+done
 
 if [ "${NO_LAUNCHER-}" != 1 ]; then
     mkdir -p "$dest$prefix/bin"

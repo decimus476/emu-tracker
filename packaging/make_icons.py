@@ -1,6 +1,7 @@
 """Make the app icons from the logo artwork (assets/logo-source.jpeg).
 
-    python3 packaging/make_icons.py      -> assets/emu-tracker.png (512 px), assets/emu-tracker.ico
+    python3 packaging/make_icons.py      -> assets/emu-tracker.png (512 px), assets/emu-tracker.ico,
+                                            assets/icons/<size>x<size>/emu-tracker.png
 
 The artwork is a JPEG of a rounded tile on a checkerboard (JPEG has no transparency), so
 the tile is found by its colour (everything darker than the checkerboard), cropped, and
@@ -15,6 +16,7 @@ from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPainterPat
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 SOURCE = ASSETS / "logo-source.jpeg"
 CHECKER_MIN = 210          # the checkerboard's squares are never darker than this
+SIZES = (16, 22, 24, 32, 48, 64, 128, 256, 512)
 RADIUS = 0.145             # corner radius, as a share of the tile's width
 
 
@@ -80,4 +82,10 @@ if __name__ == "__main__":
     png, bounds = make(512)
     png.save(str(ASSETS / "emu-tracker.png"))
     make(256)[0].save(str(ASSETS / "emu-tracker.ico"))
-    print("tile found at", bounds, "->", ASSETS / "emu-tracker.png", ASSETS / "emu-tracker.ico")
+    # standard sizes for Linux desktops (taskbars and menus use the small ones)
+    for size in SIZES:
+        out = ASSETS / "icons" / f"{size}x{size}" / "emu-tracker.png"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        make(size)[0].save(str(out))
+    print("tile found at", bounds, "->", ASSETS / "emu-tracker.png", ASSETS / "emu-tracker.ico",
+          f"and assets/icons/ ({', '.join(map(str, SIZES))} px)")

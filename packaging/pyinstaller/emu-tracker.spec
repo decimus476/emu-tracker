@@ -14,7 +14,8 @@ icon = str(ROOT / "assets" / icon_name) if icon_name and (ROOT / "assets" / icon
 a = Analysis(
     [str(ROOT / "emu_gui.py")],
     pathex=[str(ROOT)],
-    datas=[(str(ROOT / "assets" / "emu-tracker.png"), "assets")],   # not the source artwork
+    datas=[(str(ROOT / "assets" / "emu-tracker.png"), "assets"),     # not the source artwork
+           (str(ROOT / "assets" / "fonts"), "assets/fonts")],
     hiddenimports=["emu_tracker", "certifi", "py7zr"],
     # Qt modules the app doesn't use (smaller download)
     excludes=["tkinter", "PySide6.QtNetwork", "PySide6.QtQml", "PySide6.QtQuick",
