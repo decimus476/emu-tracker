@@ -144,7 +144,7 @@ LYNX, JAG, APPLE2 = "Atari Lynx", "Atari Jaguar", "Apple II"
 PS1, PS2, PS3 = "Sony PlayStation", "Sony PlayStation 2", "Sony PlayStation 3"
 PSP, VITA = "Sony PSP", "Sony PlayStation Vita"
 XBOX, X360 = "Microsoft Xbox", "Microsoft Xbox 360"
-PS4 = "Sony PlayStation 4"
+PS4, PS5 = "Sony PlayStation 4", "Sony PlayStation 5"
 SGX, ATARI2600, COLECO = "NEC SuperGrafx", "Atari 2600", "ColecoVision"
 MSX, NEOGEO, ZX = "MSX / MSX2", "SNK Neo Geo (AES / MVS)", "Sinclair ZX Spectrum"
 ATARI7800, ATARI5200, ATARI8 = "Atari 7800", "Atari 5200", "Atari 8-bit computers (400/800/XL/XE)"
@@ -284,6 +284,9 @@ EMULATORS = {
                     "systems": [N64]},
     "shadps4":     {"name": "shadPS4",     "source": "github", "repo": "shadps4-emu/shadPS4",
                     "systems": [PS4]},
+    # KytyPS5: PlayStation 5 translation layer (date-stamped builds, e.g. KytyPS5-2026-12-04-d3e3251)
+    "kytyps5":     {"name": "KytyPS5",     "source": "github", "repo": "KytyPS5/KytyPS5",
+                    "systems": [PS5], "note": "PlayStation 5 translation layer"},
     "gearsystem":  {"name": "Gearsystem", "icon": "https://raw.githubusercontent.com/drhelius/Gearsystem/HEAD/platforms/flatpak/icons/256x256.png",  "source": "github", "repo": "drhelius/Gearsystem",
                     # .mcpb = MCP server bundles (for AI assistants), not the emulator
                     "extra_re": [("unsorted", r"\.mcpb$")],
@@ -305,6 +308,10 @@ EMULATORS = {
     "cxbx_reloaded": {"name": "Cxbx-Reloaded", "icon": "https://raw.githubusercontent.com/Cxbx-Reloaded/Cxbx-Reloaded/HEAD/src/gui/resource/Cxbx-R.ico", "source": "github",
                     "repo": "Cxbx-Reloaded/Cxbx-Reloaded", "default_os": "Windows",
                     "systems": [XBOX], "note": "development builds only"},
+    # xbased: the .appx is a build for Xbox consoles in Dev Mode (kept as an extra, "unsorted")
+    "xbased":      {"name": "xbased", "icon": "https://raw.githubusercontent.com/crazyriddler/xbased/HEAD/native/app/win/icon256.png",
+                    "source": "github", "repo": "crazyriddler/xbased",
+                    "systems": [XBOX]},
     # --- Arcade ---
     "mame":        {"name": "MAME",        "source": "github", "repo": "mamedev/mame",
                     "extra_re": [("source", r"^mame\d+s\.exe$"),        # mame0289s.exe = source

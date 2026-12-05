@@ -855,6 +855,9 @@ def stylesheet(head, body):
     QPushButton[face="y"]:hover {{ background: #39ad5b; }}
     QPushButton[flat="true"] {{ background: {c['shell']}; color: {c['ink']}; border-color: {c['edge']}; }}
     QPushButton[flat="true"]:hover {{ background: {c['lav']}; }}
+    QPushButton[small="true"] {{ padding: 2px 10px; font-size: 9pt; border-radius: 8px;
+                                border-bottom-width: 3px; }}
+    QPushButton[small="true"]:pressed {{ border-bottom-width: 1px; padding-top: 4px; }}
     QLineEdit, QSpinBox, QComboBox, QPlainTextEdit, QTableWidget {{
         background: {c['field']}; border: 2px solid {c['edge']}; border-radius: 6px; padding: 4px;
         selection-background-color: {c['purple']}; selection-color: white; }}
@@ -891,6 +894,12 @@ def stylesheet(head, body):
 
 def face(btn, which):
     btn.setProperty("face", which)
+    return btn
+
+
+def small(btn):
+    """A compact button for rows inside a card."""
+    btn.setProperty("small", "true")
     return btn
 
 
@@ -1254,15 +1263,17 @@ class Card(QFrame):
         else:
             state = asset_state(self.entry, rel, best, records, root, nightly)[0] if root else ""
             if state == "have":
-                btn = flat(QPushButton("✓ You have the build for this PC"))
+                btn = small(flat(QPushButton("✓ Have the build for this PC")))
                 btn.setEnabled(False)
             else:
-                btn = face(QPushButton("Update for this PC" if state == "old" else "Get for this PC"), "a")
+                btn = small(face(QPushButton("Update for this PC" if state == "old" else "Get for this PC"), "a"))
                 btn.clicked.connect(lambda: self.app.queue_files(self.entry, nightly, [best]))
             btn.setToolTip(f"Best match for this computer ({where}):\n{best.name}")
             lab = QLabel(f"{_esc(best.name)}  <span style='color:#5d5d6a'>({where})</span>")
             lab.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-            pc.addWidget(btn)
+            lab.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+            pc.setSpacing(16)
+            pc.addWidget(btn, 0, Qt.AlignVCenter)
             pc.addWidget(lab, 1)
         self.body_lay.addLayout(pc)
         self.body_lay.addSpacing(8)

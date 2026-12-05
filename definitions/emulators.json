@@ -457,6 +457,15 @@
         "Sony PlayStation 4"
       ]
     },
+    "kytyps5": {
+      "name": "KytyPS5",
+      "source": "github",
+      "repo": "KytyPS5/KytyPS5",
+      "systems": [
+        "Sony PlayStation 5"
+      ],
+      "note": "PlayStation 5 translation layer"
+    },
     "gearsystem": {
       "name": "Gearsystem",
       "icon": "https://raw.githubusercontent.com/drhelius/Gearsystem/HEAD/platforms/flatpak/icons/256x256.png",
@@ -531,6 +540,15 @@
         "Microsoft Xbox"
       ],
       "note": "development builds only"
+    },
+    "xbased": {
+      "name": "xbased",
+      "icon": "https://raw.githubusercontent.com/crazyriddler/xbased/HEAD/native/app/win/icon256.png",
+      "source": "github",
+      "repo": "crazyriddler/xbased",
+      "systems": [
+        "Microsoft Xbox"
+      ]
     },
     "mame": {
       "name": "MAME",
