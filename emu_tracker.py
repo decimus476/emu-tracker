@@ -92,7 +92,8 @@ CODE MAP (sections, in order)
                        release notes, project_page, project_archived, release_page
   Online list          definitions as data: validate / apply, check_online (daily)
   BIOS checker         bios_database (libretro System.dat), check_bios (--bios)
-  Custom emulators     custom_emulators.json, add_custom_emulator (--add-github / --add-link)
+  Custom entries       custom_emulators.json (and _launchers / _tools), add_custom_emulator
+                       (--add-github / --add-link [--add-as launcher|tool])
   Download / files     download_part (resume + verify), archive_or_delete, checksums.sha256,
                        disk space, folder_usage / trim_archives / show_usage (--usage, --trim)
   Progress bars        Progress (live bars while downloading)
@@ -1845,7 +1846,7 @@ def definitions_snapshot():
     data = {"schema": DEFINITIONS_SCHEMA,
             "emulators": {k: strip(c) for k, c in EMULATORS.items() if not c.get("custom")}}
     for side in SIDE_LISTS.values():          # "launchers", "tools"
-        data[side["sel"]] = {k: strip(c) for k, c in side["table"].items()}
+        data[side["sel"]] = {k: strip(c) for k, c in side["table"].items() if not c.get("custom")}
     return data
 
 
@@ -1956,7 +1957,7 @@ def check_online(force=False):
 
 
 def apply_definitions(data):
-    """Merge downloaded definitions into EMULATORS / LAUNCHERS / TOOLS (custom emulators are
+    """Merge downloaded definitions into EMULATORS / LAUNCHERS / TOOLS (custom entries are
     never touched). Existing entries are updated in place. Returns (added, changed, problems).
     Versions before 1.3.0 read only "emulators" and "launchers", so a "tools" section is safe."""
     if not isinstance(data, dict) or data.get("schema") != DEFINITIONS_SCHEMA:
@@ -2134,18 +2135,30 @@ def show_bios_report(folder, everything=False):
 
 
 # --------------------------------------------------------------------------
-# Custom emulators (<root>/custom_emulators.json) - added from the GUI, also used by the CLI
+# Custom emulators, launchers and ROM tools - added from the app (+ Custom) or the CLI
+# (--add-github / --add-link), one file per kind in the emulators folder:
+#   custom_emulators.json   custom_launchers.json   custom_tools.json
 #   {"<key>": {"name": "...", "source": "github", "repo": "owner/repo", "systems": [...]},
 #    "<key>": {"name": "...", "source": "static", "urls": [{"url": "...", "os": "Windows"}],
 #              "version": "1.0"}}
+# Launchers and ROM tools have "about" (one line) instead of "systems". Keys start with
+# "custom_", which the online list may not use, so the two never clash.
 # --------------------------------------------------------------------------
-CUSTOM_FILE = "custom_emulators.json"
+CUSTOM_FILES = {"emulator": "custom_emulators.json", "launcher": "custom_launchers.json",
+                "tool": "custom_tools.json"}
+CUSTOM_WHAT = {"emulator": "emulator", "launcher": "launcher", "tool": "ROM tool"}   # in messages
 
 
-def load_custom_emulators(root):
-    """Merge <root>/custom_emulators.json into EMULATORS. Returns the custom entries."""
+def table_for(kind):
+    """The definitions table of a kind: EMULATORS, LAUNCHERS or TOOLS."""
+    return EMULATORS if kind == "emulator" else SIDE_LISTS[kind]["table"]
+
+
+def load_custom(root, kind):
+    """Merge one kind's custom file (custom_emulators.json...) into its table. Entries that
+    can't be used are skipped. Returns the custom entries {key: cfg}."""
     try:
-        data = json.loads((root / CUSTOM_FILE).read_text(encoding="utf-8"))
+        data = json.loads((Path(root) / CUSTOM_FILES[kind]).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     good = {}
@@ -2156,27 +2169,39 @@ def load_custom_emulators(root):
             continue
         if cfg["source"] == "static" and not cfg.get("urls"):
             continue
-        cfg = dict(cfg, custom=True, systems=list(cfg.get("systems") or []))
+        cfg = dict(cfg, custom=True)
+        if kind == "emulator":
+            cfg["systems"] = list(cfg.get("systems") or [])
+        else:                           # what the launcher / tool lists expect to find
+            cfg.setdefault("about", "")
+            cfg.setdefault("platforms", "")
+            cfg.update(kind=kind, nightly_dir="pre-release", nightly_label="pre-release")
         good[key] = cfg
-        EMULATORS[key] = cfg
+        table_for(kind)[key] = cfg
     return good
 
 
-def add_custom_emulator(root, cfg):
-    """Add a custom emulator ({"name", "source": "github", "repo"} or {"name", "source":
-    "static", "urls"}) to <root>/custom_emulators.json. Returns its key; ValueError if the
-    name is already used (each emulator gets a folder named after it)."""
+def load_custom_emulators(root):
+    """Load the custom emulators, launchers and ROM tools into their tables.
+    Returns {kind: {key: cfg}}."""
+    return {kind: load_custom(root, kind) for kind in CUSTOM_FILES}
+
+
+def add_custom_emulator(root, cfg, kind="emulator"):
+    """Add a custom emulator / launcher / ROM tool ({"name", "source": "github", "repo"} or
+    {"name", "source": "static", "urls"}) to its custom file. Returns its key; ValueError if
+    the name is already used (each one gets a folder named after it)."""
     clash = [c["name"].lower() for t in (EMULATORS, LAUNCHERS, TOOLS) for c in t.values()]
     if cfg["name"].lower() in clash:
         raise ValueError(f"there is already an entry called {cfg['name']} - pick another name")
-    custom = load_custom_emulators(root)
-    base = "custom_" + (re.sub(r"\W+", "_", cfg["name"].lower()).strip("_") or "emu")
+    custom = load_custom(root, kind)
+    base = "custom_" + (re.sub(r"\W+", "_", cfg["name"].lower()).strip("_") or "entry")
     key, n = base, 2
-    while key in EMULATORS:
+    while kind_of(key)[0]:              # keys are shared by every kind (--only)
         key, n = f"{base}_{n}", n + 1
-    custom[key] = dict(cfg, systems=list(cfg.get("systems") or []))
-    save_custom_emulators(root, custom)
-    load_custom_emulators(root)
+    custom[key] = dict(cfg, systems=list(cfg.get("systems") or [])) if kind == "emulator" else dict(cfg)
+    save_custom(root, kind, custom)
+    load_custom(root, kind)
     return key
 
 
@@ -2187,11 +2212,16 @@ def github_repo(text):
     return m.group(1) if m else None
 
 
-def save_custom_emulators(root, custom):
-    """Write <root>/custom_emulators.json (the "custom" marker is not saved)."""
+# What load_custom adds to a launcher / ROM tool: not saved
+_CUSTOM_ADDED = {"custom", "kind", "nightly_dir", "nightly_label"}
+
+
+def save_custom(root, kind, custom):
+    """Write one kind's custom file (what load_custom added is not saved)."""
+    root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
-    clean = {k: {kk: vv for kk, vv in v.items() if kk != "custom"} for k, v in custom.items()}
-    (root / CUSTOM_FILE).write_text(json.dumps(clean, indent=2), encoding="utf-8")
+    clean = {k: {kk: vv for kk, vv in v.items() if kk not in _CUSTOM_ADDED} for k, v in custom.items()}
+    (root / CUSTOM_FILES[kind]).write_text(json.dumps(clean, indent=2), encoding="utf-8")
 
 
 # --------------------------------------------------------------------------
@@ -3977,8 +4007,8 @@ def pick_side(kind, current, oses):
         return {}
 
     for k in chosen:
-        plat = [o.strip() for o in table[k]["platforms"].split(",")]
-        if not set(plat) & set(oses):
+        plat = [o.strip() for o in table[k]["platforms"].split(",") if o.strip()]
+        if plat and not set(plat) & set(oses):          # (custom ones may not say)
             print(f"  Note: {table[k]['name']} is for {table[k]['platforms']}, which isn't "
                   f"one of your OSes ({', '.join(oses)}) - nothing will be downloaded for it.")
         if table[k].get("manual"):
@@ -4362,7 +4392,8 @@ EVERYDAY USE
   python3 emu_tracker.py --add-link "My Emulator" <download link> [<link> ...]
       Add your own emulator (saved in custom_emulators.json; the app shows it
       too). Then download it with --only custom_my_emulator (--list-keys shows
-      every name).
+      every name). Add --add-as launcher or --add-as tool to add a launcher or
+      ROM tool instead (custom_launchers.json / custom_tools.json).
 
   python3 emu_tracker.py --select
       Change your saved choices: emulators, OSes, Linux package types, CPU types,
@@ -4648,7 +4679,8 @@ def write_reference_files(root, selected, sel):
 # Entry point
 # --------------------------------------------------------------------------
 def add_custom_from_cli(ap, args, root):
-    """--add-github NAME OWNER/REPO, --add-link NAME URL [URL...]."""
+    """--add-github NAME OWNER/REPO, --add-link NAME URL [URL...]; --add-as launcher / tool
+    adds a launcher or ROM tool instead of an emulator."""
     if args.add_github:
         name, text = args.add_github
         repo = github_repo(text)
@@ -4668,13 +4700,14 @@ def add_custom_from_cli(ap, args, root):
                          f"(add it in the app instead, where you can choose the OS)")
             urls.append({"url": url, "os": os_name})
         cfg = {"name": name, "source": "static", "urls": urls}
+    kind = args.add_as
     if not cfg["name"]:
-        ap.error("give the emulator a name")
+        ap.error(f"give the {CUSTOM_WHAT[kind]} a name")
     try:
-        key = add_custom_emulator(root, cfg)
+        key = add_custom_emulator(root, cfg, kind)
     except ValueError as e:
         ap.error(str(e))
-    print(f"Added {cfg['name']} (key: {key}) to {root / CUSTOM_FILE}.\n"
+    print(f"Added {cfg['name']} (key: {key}) to {root / CUSTOM_FILES[kind]}.\n"
           f"Download it with:  --only {key}   (or pick it with --select)")
 
 
@@ -4798,6 +4831,8 @@ def main():
                     help="add your own emulator from a GitHub repository (saved; the app shows it too), then exit")
     ap.add_argument("--add-link", nargs="+", metavar=("NAME", "URL"),
                     help="add your own emulator from direct download links (NAME URL [URL...]), then exit")
+    ap.add_argument("--add-as", choices=list(CUSTOM_FILES), default="emulator",
+                    help="with --add-github / --add-link: add a launcher or ROM tool instead of an emulator")
     ap.add_argument("--bios", metavar="FOLDER",
                     help="check the BIOS files in FOLDER: which are good, misnamed or damaged, then exit "
                          "(add --all to also list what's missing)")

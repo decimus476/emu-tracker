@@ -396,7 +396,8 @@ class Entry:
     @property
     def subtitle(self):
         if self.kind != "emulator":          # launchers and ROM tools describe themselves
-            return f"{self.cfg.get('about', '')}  -  {self.cfg.get('platforms', '')}".strip(" -")
+            return f"{self.cfg.get('about', '')}  -  {self.cfg.get('platforms', '')}".strip(" -") \
+                or f"custom {T.CUSTOM_WHAT[self.kind]}"
         return ", ".join(self.cfg.get("systems") or []) or "custom emulator"
 
     def search_text(self):
@@ -1661,7 +1662,7 @@ class Card(QFrame):
         hl.addWidget(self.hide_btn)
         if entry.cfg.get("custom"):
             rm = flat(QPushButton("Remove"))
-            rm.setToolTip("Remove this custom emulator from the list (downloaded files are kept)")
+            rm.setToolTip(f"Remove this custom {T.CUSTOM_WHAT[entry.kind]} from the list (downloaded files are kept)")
             rm.clicked.connect(lambda: self.app.remove_custom(self.entry))
             hl.addWidget(rm)
         outer.addWidget(head)
@@ -2091,14 +2092,14 @@ class ListPage(QWidget):
             [c.entry for c in self.cards.values() if not c.hidden]))
         bar.addWidget(self.get_all)
         self.update_collection()
+        add = face(QPushButton("+ Custom"), "b")
+        add.setToolTip(f"Add your own {T.CUSTOM_WHAT[kind]} from a GitHub repository or a download link")
+        add.clicked.connect(lambda: self.app.add_custom(kind))
+        bar.addWidget(add)
         if kind == "emulator":
-            add = face(QPushButton("+ Custom"), "b")
-            add.setToolTip("Add your own emulator from a GitHub repository or a download link")
-            add.clicked.connect(self.app.add_custom)
             verify = face(QPushButton("Verify files"), "y")
             verify.setToolTip("Check every downloaded and archived file against its recorded checksum")
             verify.clicked.connect(self.app.verify)
-            bar.addWidget(add)
             bar.addWidget(verify)
         lay.addLayout(bar)
         self.count_lab = QLabel()
@@ -2424,7 +2425,7 @@ class SettingsPage(QWidget):
         self.theme.currentIndexChanged.connect(lambda i: self.app.switch_theme(self.theme.itemData(i)))
 
         # backup
-        v = section("BACKUP", "Save your settings, favourites, hidden entries and custom emulators to a "
+        v = section("BACKUP", "Save your settings, favourites, hidden entries and custom entries to a "
                               "file, e.g. to set up another computer the same way.")
         row = QHBoxLayout()
         exp = face(QPushButton("Export..."), "x")
@@ -2920,23 +2921,30 @@ class BiosDialog(QDialog):
 
 
 # --------------------------------------------------------------------------
-# Add a custom emulator
+# Add a custom emulator, launcher or ROM tool
 # --------------------------------------------------------------------------
 class CustomDialog(QDialog):
-    """"+ Custom": add your own emulator, either from a GitHub repository or from direct download
-    links (each with its operating system). The result is in result_cfg."""
-    def __init__(self, parent):
+    """"+ Custom": add your own emulator, launcher or ROM tool (kind "emulator" / "launcher" /
+    "tool"), either from a GitHub repository or from direct download links (each with its
+    operating system). The result is in result_cfg."""
+    def __init__(self, parent, kind="emulator"):
         super().__init__(parent)
-        self.setWindowTitle("Add a custom emulator")
+        self.kind = kind
+        self.setWindowTitle(f"Add a custom {T.CUSTOM_WHAT[kind]}")
         self.setMinimumWidth(620)
         lay = QVBoxLayout(self)
         form = QFormLayout()
         self.name = QLineEdit()
-        self.name.setPlaceholderText("e.g. Lime3DS")
+        self.name.setPlaceholderText({"emulator": "e.g. Lime3DS", "launcher": "e.g. Pegasus",
+                                      "tool": "e.g. RomM"}[kind])
+        # emulators list the systems they play; launchers and ROM tools say what they do
         self.systems = QLineEdit()
-        self.systems.setPlaceholderText("optional, comma separated: Nintendo 3DS, ...")
+        if kind == "emulator":
+            self.systems.setPlaceholderText("optional, comma separated: Nintendo 3DS, ...")
+        else:
+            self.systems.setPlaceholderText("optional, one line: what it does")
         form.addRow("Name:", self.name)
-        form.addRow("Systems:", self.systems)
+        form.addRow("Systems:" if kind == "emulator" else "About:", self.systems)
         lay.addLayout(form)
 
         kind = QHBoxLayout()
@@ -2958,7 +2966,7 @@ class CustomDialog(QDialog):
         self.repo = QLineEdit()
         self.repo.setPlaceholderText("owner/repo  or  https://github.com/owner/repo")
         g.addRow("Repository:", self.repo)
-        hint = QLabel("The latest release's files are listed by OS, like the built-in emulators.")
+        hint = QLabel("The latest release's files are listed by OS, like the built-in ones.")
         hint.setObjectName("muted")
         g.addRow("", hint)
         self.stack.addWidget(gh_page)
@@ -3013,13 +3021,17 @@ class CustomDialog(QDialog):
         if not name:
             self.error.setText("Give it a name.")
             return
-        systems = [s.strip() for s in self.systems.text().split(",") if s.strip()]
+        # emulators: "systems" (a list); launchers / ROM tools: "about" (one line)
+        if self.kind == "emulator":
+            described = {"systems": [s.strip() for s in self.systems.text().split(",") if s.strip()]}
+        else:
+            described = {"about": self.systems.text().strip()}
         if self.gh.isChecked():
             repo = T.github_repo(self.repo.text())
             if not repo:
                 self.error.setText("Enter the repository as owner/repo or its GitHub link.")
                 return
-            self.result_cfg = {"name": name, "source": "github", "repo": repo, "systems": systems}
+            self.result_cfg = {"name": name, "source": "github", "repo": repo, **described}
         else:
             urls = []
             for r in range(self.table.rowCount()):
@@ -3040,7 +3052,7 @@ class CustomDialog(QDialog):
             if not urls:
                 self.error.setText("Add at least one download link.")
                 return
-            self.result_cfg = {"name": name, "source": "static", "urls": urls, "systems": systems}
+            self.result_cfg = {"name": name, "source": "static", "urls": urls, **described}
             if self.version.text().strip():
                 self.result_cfg["version"] = self.version.text().strip()
         self.accept()
@@ -3509,8 +3521,10 @@ class MainWindow(QMainWindow):
                 "download_location": self.cfg["root"],
                 # folders of their own for the emulators / launchers / ROM tools, if they have them
                 "own_folders": {key: self.cfg.get(key, "") for key in T.FOLDER_SETTINGS.values()},
-                "custom_emulators": {k: {kk: vv for kk, vv in v.items() if kk != "custom"}
-                                     for k, v in self.custom.items()}}
+                # custom entries: "custom_emulators", "custom_launchers", "custom_tools"
+                **{T.CUSTOM_FILES[kind].removesuffix(".json"):
+                   {k: {kk: vv for kk, vv in v.items() if kk not in T._CUSTOM_ADDED} for k, v in entries.items()}
+                   for kind, entries in self.custom.items()}}
         if self.settings_page.export_token.isChecked() and self.cfg["token"]:
             data["github_token"] = self.cfg["token"]
         try:
@@ -3555,13 +3569,13 @@ class MainWindow(QMainWindow):
         if isinstance(data.get("github_token"), str) and data["github_token"].strip():
             self.set_token(data["github_token"].strip())
             done.append("GitHub token")
-        customs = data.get("custom_emulators") or {}
-        if isinstance(customs, dict) and customs:
-            if self.ensure_root():
-                merged = {k: {kk: vv for kk, vv in v.items() if kk != "custom"} for k, v in self.custom.items()}
+        for kind, file in T.CUSTOM_FILES.items():          # custom emulators, launchers, ROM tools
+            customs = data.get(file.removesuffix(".json")) or {}
+            if isinstance(customs, dict) and customs and self.ensure_root():
+                merged = dict(self.custom.get(kind, {}))
                 merged.update({k: v for k, v in customs.items() if isinstance(v, dict)})
-                T.save_custom_emulators(self.cfg.root, merged)
-                done.append(f"{len(customs)} custom emulator(s)")
+                T.save_custom(self.cfg.root, kind, merged)
+                done.append(f"{len(customs)} custom {T.CUSTOM_WHAT[kind]}(s)")
         # rebuild everything from the imported settings
         self.apply_backend()
         self.reload_custom()
@@ -3661,44 +3675,52 @@ class MainWindow(QMainWindow):
                             self.worker.fetch(entry, ch)
         return added, changed
 
-    # -- custom emulators --
+    # -- custom emulators, launchers and ROM tools --
     def reload_custom(self):
-        for key in list(self.custom):
-            T.EMULATORS.pop(key, None)
-            self.emu_page.remove_entry(f"emulator:{key}")
+        """(Re)load the custom entries of every kind from the emulators folder and show
+        their cards. self.custom = {kind: {key: cfg}}."""
+        for kind, entries in self.custom.items():
+            for key in entries:
+                T.table_for(kind).pop(key, None)
+                self.pages[kind].remove_entry(f"{kind}:{key}")
         self.custom = T.load_custom_emulators(self.cfg.root) if self.cfg.root else {}
-        for key, cfg in self.custom.items():
-            self.emu_page.add_entry(Entry("emulator", key, cfg))
+        for kind, entries in self.custom.items():
+            for key, cfg in entries.items():
+                self.pages[kind].add_entry(Entry(kind, key, cfg))
 
-    def add_custom(self):
-        """"+ Custom": ask for the emulator, save it in custom_emulators.json and show its card."""
+    def add_custom(self, kind="emulator"):
+        """"+ Custom": ask for the emulator / launcher / ROM tool, save it in its custom file
+        (custom_emulators.json...) and show its card."""
         if not self.ensure_root():
             return
-        dlg = CustomDialog(self)
+        dlg = CustomDialog(self, kind)
         if dlg.exec() != QDialog.Accepted or not dlg.result_cfg:
             return
         cfg = dlg.result_cfg
         try:
-            key = T.add_custom_emulator(self.cfg.root, cfg)
+            key = T.add_custom_emulator(self.cfg.root, cfg, kind)
         except ValueError:
             QMessageBox.warning(self, APP_NAME, f"There is already an entry called {cfg['name']}. "
                                                 "Pick another name (each gets its own folder).")
             return
         self.reload_custom()
-        card = self.emu_page.cards.get(f"emulator:{key}")
+        page = self.pages[kind]
+        card = page.cards.get(f"{kind}:{key}")
         if card:
-            self.tabs.setCurrentWidget(self.emu_page)
+            self.tabs.setCurrentWidget(page)
             card.toggle()
-            QTimer.singleShot(100, lambda: self.emu_page.scroll.ensureWidgetVisible(card))
+            QTimer.singleShot(100, lambda: page.scroll.ensureWidgetVisible(card))
 
     def remove_custom(self, entry):
+        """A custom entry's Remove button: take it off the list (its files stay on disk)."""
         if QMessageBox.question(self, APP_NAME, f"Remove {entry.name} from the list?\n\n"
                                 "Files you downloaded for it stay on disk.") != QMessageBox.Yes:
             return
-        self.custom.pop(entry.key, None)
-        T.save_custom_emulators(self.cfg.root, self.custom)
-        T.EMULATORS.pop(entry.key, None)
-        self.emu_page.remove_entry(entry.id)
+        entries = self.custom.get(entry.kind, {})
+        entries.pop(entry.key, None)
+        T.save_custom(self.cfg.root, entry.kind, entries)
+        T.table_for(entry.kind).pop(entry.key, None)
+        self.pages[entry.kind].remove_entry(entry.id)
 
     # -- actions --
     def queue_files(self, entry, nightly, assets):

@@ -77,7 +77,7 @@ last few versions in case an update breaks something.
 - **Download queue** with pause, resume and cancel.
 - **Data hoard modes** for people who want everything: every emulator and launcher, stable *and*
   nightly builds, optionally with all extra files.
-- **Backup**: export and import your settings, favourites and custom emulators to set up another
+- **Backup**: export and import your settings, favourites and custom entries to set up another
   computer the same way.
 
 ---
@@ -105,7 +105,8 @@ emulators/
     Linux/
       dolphin-2512-x64.AppImage
   PCSX2/ ...
-  custom_emulators.json    emulators you added yourself
+  custom_emulators.json    emulators you added yourself (custom_launchers.json and
+                           custom_tools.json: launchers and ROM tools you added)
   selection.json           the command-line tool's saved choices
   source_status.json       which sources keep failing (shown as ⚠ FAILING)
   emu_tracker.log          what each run downloaded, archived or deleted
@@ -338,7 +339,7 @@ emulates (or what it does), and badges:
 | `⚠ FAILING` | its download source has failed several checks in a row (hover for the error) |
 | `ARCHIVED` | the project's repository is archived (read-only): no more releases are coming |
 | `QUIET 3Y+` | no new release for over two years: finished, paused or abandoned (hover for the date) |
-| `CUSTOM` / `HIDDEN` | an emulator you added / an entry you've hidden |
+| `CUSTOM` / `HIDDEN` | an entry you added / an entry you've hidden |
 
 Click an entry to expand it:
 
@@ -359,8 +360,9 @@ Click an entry to expand it:
 ![An expanded entry, listing every file of the latest Dolphin release](docs/screenshots/card.png)
 
 The toolbar has search, filters (**★ Favourites**, **Installed**, **Updates**,
-**Show hidden**), **Check for updates**, **Update all**, **+ Custom** (add your own emulator
-from a GitHub repository or download links) and **Verify files**.
+**Show hidden**), **Check for updates**, **Update all**, **+ Custom** (add your own emulator,
+launcher or ROM tool from a GitHub repository or download links, on each tab) and, on the
+Emulators tab, **Verify files**.
 
 **Downloads panel.** At the bottom, every download shows its progress, with **Pause** (the
 partial file is kept and **Resume** carries on from there) and **Cancel** (the partial file is
@@ -462,6 +464,7 @@ Your choices are saved in `selection.json` in the `emulators` folder. The most u
 | `--bios FOLDER` | check the BIOS files in a folder, then stop (`--all` also lists what's missing) |
 | `--add-github NAME owner/repo` | add your own emulator from a GitHub repository (saved; the app shows it too) |
 | `--add-link NAME URL [URL…]` | add your own emulator from direct download links |
+| `--add-as launcher\|tool` | with `--add-github` / `--add-link`: add a launcher or ROM tool instead |
 | `--offline` | don't check online for an updated emulator list or a new Emu Tracker |
 
 The `emulators` folder also gets a `README.txt` and an `emulators.txt` describing what you have.
@@ -512,8 +515,9 @@ RetroBat.
 sort, check and rename ROM collections against DAT files (No-Intro, Redump...). Emu Tracker keeps
 the tools up to date; the ROM work itself is done in them.
 
-Missing one? Use **+ Custom** in the app to add any emulator published on GitHub or at a direct
-download link. To add it for everyone, add it to `EMULATORS` in `emu_tracker.py` and run
+Missing one? Use **+ Custom** in the app to add any emulator, launcher or ROM tool published on
+GitHub or at a direct download link. To add it for everyone, add it to `EMULATORS` (or
+`LAUNCHERS` / `TOOLS`) in `emu_tracker.py` and run
 `python3 packaging/export_definitions.py`.
 
 ---
