@@ -33,7 +33,7 @@ from dataclasses import asdict
 from itertools import count
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer, QUrl, QVariantAnimation, Signal
+from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QTimer, QUrl, QVariantAnimation, Signal
 from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontDatabase, QIcon, QImage,
                            QImageReader, QPainter, QPen, QPixmap)
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog,
@@ -307,8 +307,8 @@ COLLECTIONS = {
               "PLUS extra files (source code, debug symbols, checksums, libretro cores, servers...)."),
 }
 
-
-
+# This computer, and the app's own repository: shared with the command line, so they live in
+# emu_tracker.py; the names here are short aliases.
 linux_distro, linux_order, app_repo, version_tuple = T.linux_distro, T.linux_order, T.app_repo, T.version_tuple
 HOST_OS, HOST_CPU, best_for_this_pc = T.HOST_OS, T.HOST_CPU, T.best_for_this_pc
 
@@ -342,6 +342,8 @@ class Config(dict):
 # One emulator or launcher
 # --------------------------------------------------------------------------
 class Entry:
+    """One emulator or launcher as the app sees it: its kind ("emulator" / "launcher"), key and
+    definition (cfg, from emu_tracker), plus helpers for its name, folders and search text."""
     def __init__(self, kind, key, cfg):
         self.kind, self.key, self.cfg = kind, key, cfg
         self.id = f"{kind}:{key}"
@@ -379,6 +381,8 @@ class Entry:
 # Cached release data (~/.cache/emu-tracker/releases.json)
 # --------------------------------------------------------------------------
 class ReleaseStore:
+    """The latest release of every entry and channel, as last checked - kept in memory and saved
+    to releases.json in the cache folder, so the app shows them at once on the next start."""
     def __init__(self):
         self.lock = threading.Lock()
         self.data = {}           # "<entry id>|<channel>" -> {"rel", "error", "fetched"}
@@ -407,6 +411,7 @@ class ReleaseStore:
             return self.data.get(self._k(eid, nightly))
 
     def put(self, eid, nightly, rel, error):
+        """Remember a check's result (release or error) and save the whole cache to disk."""
         with self.lock:
             self.data[self._k(eid, nightly)] = {"rel": rel, "error": error, "fetched": time.time()}
             snapshot = {k: {"rel": asdict(v["rel"]) if v["rel"] else None, "error": v["error"],
@@ -492,6 +497,8 @@ def outdated_names(entry, rel, records, nightly):
 # Thread -> GUI plumbing
 # --------------------------------------------------------------------------
 class Bridge(QObject):
+    """Qt signals the background threads use to tell the window what happened (Qt widgets may
+    only be changed from the main thread; a signal hands the news over safely)."""
     log = Signal(str)
     release_ready = Signal(str, bool)                 # entry id, nightly
     icon_ready = Signal(str, bytes)
@@ -518,6 +525,8 @@ class GuiStream:
         self.encoding = "utf-8"
 
     def write(self, text):
+        """Pass printed text on to the Activity log, a whole line at a time (each thread keeps its
+        own unfinished line), and to the real terminal if there is one."""
         buf = getattr(self.local, "buf", "") + text
         *lines, rest = buf.split("\n")
         self.local.buf = rest
@@ -558,6 +567,9 @@ def make_progress_cls(bridge, job_id, worker):
             raise JobCancelled("cancelled")
 
     class GuiProgress:
+        """Download progress for one job, in the shape emu_tracker's process() expects: reports
+        each file's progress to the Downloads panel, and stops the download when the job
+        is paused or cancelled."""
         def __init__(self, planned_sizes):
             self.lock, self.done, self.last = threading.Lock(), {}, {}
 
@@ -599,6 +611,9 @@ def make_progress_cls(bridge, job_id, worker):
 # Background work: release checks, downloads, icons
 # --------------------------------------------------------------------------
 class Worker:
+    """Everything that runs in the background: release checks, downloads (a queue of jobs),
+    icons, disk usage, BIOS checks, app-update checks. Results go back to the window through
+    the Bridge signals; nothing here touches widgets."""
     def __init__(self, cfg, store, bridge):
         self.cfg, self.store, self.bridge = cfg, store, bridge
         self.fetch_pool = ThreadPoolExecutor(4, thread_name_prefix="fetch")
@@ -649,6 +664,7 @@ class Worker:
         root = self.cfg.root
         if not root:
             return
+
         def run():
             out = {}
             for e in entries:
@@ -668,7 +684,9 @@ class Worker:
         self.fetch_pool.submit(run)
 
     def trim(self, keep):
+        """Apply the keep-last-N limit to every _archive folder (in the background)."""
         root = self.cfg.root
+
         def run():
             try:
                 n, freed = T.trim_archives(root, keep)
@@ -694,6 +712,9 @@ class Worker:
             self.bridge.release_ready.emit(entry.id, nightly)
 
     def fetch_now(self, entry, nightly):
+        """Check one entry's latest release now (in the calling thread), save the result in the
+        release cache and the download folder's source health record, and return
+        (release or None, error text)."""
         cfg = entry.cfg
         rel, err = None, ""
         if cfg.get("retired"):
@@ -749,6 +770,9 @@ class Worker:
                     pass
 
     def _job(self, job_id, entry, nightly, names, exact=False):
+        """Run one download job: the chosen files of one entry and channel, through emu_tracker's
+        process(). One job per emulator at a time (a lock each); reports its state to the
+        Downloads panel, and handles pause / cancel."""
         with self.locks_lock:
             lock = self.locks.setdefault(entry.id, threading.Lock())
         with lock:
@@ -902,6 +926,8 @@ class Worker:
         return None
 
     def _icon(self, entry, path, miss, src, tag):
+        """Download an entry's icon (trying each possible source in turn), save it in the icon
+        cache and send it to its card. A source that has no icon is remembered for a week."""
         data, transient = b"", False
         for url in self._icon_urls(entry.cfg):
             try:
@@ -929,6 +955,9 @@ class Worker:
 
     @staticmethod
     def _icon_urls(cfg):
+        """Where an entry's icon may come from, best first: its own "icon" link, else Flathub,
+        its GitHub / Forgejo owner's avatar, or the website's favicon. Some are functions,
+        called only when needed (they cost a request)."""
         if cfg.get("icon"):
             return [cfg["icon"]]
         urls = []
@@ -1118,6 +1147,8 @@ def make_arrows():
 
 
 def stylesheet(head, body):
+    """The app's Qt stylesheet for the current theme's colours (C): how every kind of widget looks.
+    head / body are the font families for titles and for everything else."""
     c = C
     a = make_arrows()
     arrows = ""
@@ -1212,7 +1243,6 @@ def stylesheet(head, body):
     """ + arrows
 
 
-
 def light_palette():
     """The app's light colours as a full palette. The stylesheet only styles the app's own
     widgets; anything else (e.g. KDE's or Qt's file dialog, which run inside the app) would
@@ -1231,6 +1261,7 @@ def light_palette():
     for role in (R.WindowText, R.Text, R.ButtonText):
         pal.setColor(QPalette.ColorGroup.Disabled, role, QColor(c["edge"]))
     return pal
+
 
 def face(btn, which):
     btn.setProperty("face", which)
@@ -1262,6 +1293,8 @@ def chip(text, color, fg="white"):
 
 
 def letter_icon(name, size=44):
+    """A round coloured tile with the entry's first letter - used until (or instead of) a
+    downloaded icon. The colour is picked from the name, so it stays the same."""
     pm = QPixmap(size, size)
     pm.fill(Qt.transparent)
     p = QPainter(pm)
@@ -1298,6 +1331,8 @@ def largest_frame(data):
 
 
 def scaled_icon(data, size=44):
+    """An icon's image data as a square pixmap of the given size, centred and smoothly scaled
+    (None if the data isn't an image)."""
     img = largest_frame(data)
     if img.isNull():
         return None
@@ -1420,6 +1455,7 @@ class Banner(QWidget):
         super().leaveEvent(ev)
 
     def paintEvent(self, _):
+        """Draw the banner: logo, EMU TRACKER title, subtitle and (if on) the trivia line."""
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
@@ -1489,6 +1525,9 @@ CHANNEL_MODES = ["stable", "nightly", "both"]      # the card's Stable / Nightly
 
 
 class Card(QFrame):
+    """One emulator or launcher on the Emulators / Launchers page. The header shows its icon,
+    name, badges (HAVE / NEW / FAILING...), channel choice and buttons; clicking it opens the body,
+    which lists every file of the latest release with Download / Update buttons."""
     def __init__(self, app, entry):
         super().__init__()
         self.app, self.entry = app, entry
@@ -1684,6 +1723,8 @@ class Card(QFrame):
 
     # -- state --
     def refresh(self):
+        """Work out the card's state again (latest release vs. what's on disk, per channel) and
+        redraw the header: badges, star, buttons, tooltips. Also refills the body if it's open."""
         root = self.app.cfg.root
         self.state = {}
         for ch in self.channels:
@@ -1766,6 +1807,7 @@ class Card(QFrame):
             self.fill_body()
 
     def fill_body(self):
+        """Fill the open card: one section per followed channel (stable / nightly)."""
         clear_layout(self.body_lay)
         both = len(self.channels) > 1
         for i, ch in enumerate(self.channels):
@@ -1787,6 +1829,8 @@ class Card(QFrame):
             self.fill_channel(ch)
 
     def fill_channel(self, nightly):
+        """One channel's part of the open card: the release version, "Get for this PC", and every
+        file grouped by operating system, each with its state (have / new / download)."""
         s = self.state[nightly]
         cached, rel, records, outdated = s["cached"], s["rel"], s["records"], s["outdated"]
         root = self.app.cfg.root
@@ -1946,6 +1990,8 @@ def _esc(text):
 # Emulators / Launchers page
 # --------------------------------------------------------------------------
 class ListPage(QWidget):
+    """The Emulators or Launchers tab: the toolbar (search, filters, Check for updates, Update all,
+    Download all...) above a scrolling list of cards."""
     def __init__(self, app, kind, entries):
         super().__init__()
         self.app, self.kind = app, kind
@@ -2067,6 +2113,8 @@ class ListPage(QWidget):
         self.apply_filter()
 
     def apply_filter(self):
+        """Show only the cards that match the search words and the ticked filters, and update the
+        "Showing X of Y" line."""
         words = self.search.text().lower().split()
         shown = 0
         for c in self.cards.values():
@@ -2089,6 +2137,9 @@ class ListPage(QWidget):
 # Settings page
 # --------------------------------------------------------------------------
 class SettingsPage(QWidget):
+    """The Settings tab: download location, GitHub token, old versions, what's shown, BIOS files,
+    downloads, appearance, backup and about. Most choices are saved as soon as they change
+    (through MainWindow.set_option)."""
     def __init__(self, app):
         super().__init__()
         self.app = app
@@ -2108,6 +2159,7 @@ class SettingsPage(QWidget):
         outer.addWidget(scroll)
 
         def section(title, help_text=""):
+            """A titled box on the Settings page (with optional help text); returns its layout."""
             box = QFrame()
             box.setObjectName("section")
             v = QVBoxLayout(box)
@@ -2390,6 +2442,8 @@ class SettingsPage(QWidget):
 # Download queue + activity log (bottom panel)
 # --------------------------------------------------------------------------
 class JobRow(QFrame):
+    """One download job in the Downloads panel: its title, state badge (QUEUED / DOWNLOADING /
+    DONE...), Pause / Resume / Cancel buttons and a progress bar per file."""
     STATES = {"queued": ("QUEUED", "edge"), "running": ("DOWNLOADING", "blue"),     # label, colour name
               "updated": ("DONE", "green"), "up to date": ("UP TO DATE", "green"), "unpacked": ("UNPACKED", "green"),
               "skipped": ("NOTHING TO DO", "edge"), "failed": ("FAILED", "red"),
@@ -2436,6 +2490,7 @@ class JobRow(QFrame):
         self.set_state("queued", "")
 
     def set_state(self, state, detail):
+        """Show the job's new state and the buttons that make sense for it."""
         label, color = self.STATES.get(state, (state.upper(), "edge"))
         color = C[color]
         self.state.setText(label)
@@ -2451,6 +2506,7 @@ class JobRow(QFrame):
             self.err.show()
 
     def file_start(self, key, name, total, already):
+        """Add (or reuse) a file's row: its name, a progress bar and a size / speed line."""
         if key not in self.files:
             row = QHBoxLayout()
             lab = QLabel(name)
@@ -2485,7 +2541,7 @@ class JobRow(QFrame):
 
     def file_finish(self, key, ok):
         if key in self.files:
-            info, bar, total = self.files[key]
+            info, bar, _total = self.files[key]
             bar.setRange(0, 1000)
             bar.setValue(1000 if ok else bar.value())
             info.setText("✓ done" if ok else "✗ failed")
@@ -2510,6 +2566,8 @@ class JobRow(QFrame):
 
 
 class BottomPanel(QTabWidget):
+    """The panel at the bottom of the window: the Downloads tab (one JobRow per job) and the
+    Activity log tab (everything the background work prints)."""
     def __init__(self, on_action=None):
         super().__init__()
         self.setObjectName("bottom")          # its tabs can have their own colour (bottom_accent)
@@ -2581,7 +2639,7 @@ class BottomPanel(QTabWidget):
 
 
 # --------------------------------------------------------------------------
-# Add a custom emulator
+# Release notes window (the card's Notes button)
 # --------------------------------------------------------------------------
 def _html_to_markdown(line):
     """HTML inside Markdown notes (badges, <a>, <br>...) as plain Markdown: Qt's Markdown reader
@@ -2688,6 +2746,9 @@ class NotesDialog(QDialog):
         return lab
 
 
+# --------------------------------------------------------------------------
+# BIOS check results (Settings > BIOS files)
+# --------------------------------------------------------------------------
 class BiosDialog(QDialog):
     """The BIOS check: a row per system (good / to fix / nothing), its files underneath."""
     LABELS = {"ok": "Good", "renamed": "Right file, other name - rename or copy it to {name}",
@@ -2735,6 +2796,8 @@ class BiosDialog(QDialog):
         self.accept()
 
     def fill(self):
+        """(Re)build the list: a row per system with its summary, its files underneath (what needs
+        doing first). Systems with nothing found only when "Also show..." is ticked."""
         self.tree.clear()
         colour = {"ok": C["green"], "renamed": C["blue"], "wrong": C["red"], "alias": C["muted"],
                   "missing": C["muted"]}
@@ -2762,7 +2825,12 @@ class BiosDialog(QDialog):
             top.setExpanded(bool(renamed or wrong))
 
 
+# --------------------------------------------------------------------------
+# Add a custom emulator
+# --------------------------------------------------------------------------
 class CustomDialog(QDialog):
+    """"+ Custom": add your own emulator, either from a GitHub repository or from direct download
+    links (each with its operating system). The result is in result_cfg."""
     def __init__(self, parent):
         super().__init__(parent)
         self.setWindowTitle("Add a custom emulator")
@@ -2846,6 +2914,7 @@ class CustomDialog(QDialog):
         self.table.setCellWidget(r, 1, combo)
 
     def validate(self):
+        """Check what was entered; show what's wrong, or build result_cfg and close the dialog."""
         name = self.name.text().strip()
         if not name:
             self.error.setText("Give it a name.")
@@ -2887,6 +2956,9 @@ class CustomDialog(QDialog):
 # Main window
 # --------------------------------------------------------------------------
 class MainWindow(QMainWindow):
+    """The app's window: banner, the Emulators / Launchers / Settings tabs and the bottom panel.
+    It owns the settings (cfg), the release cache (store) and the background Worker, and holds
+    the actions the pages call: downloads, updates, settings changes, import / export..."""
     def __init__(self, head_font):
         super().__init__()
         self.setWindowTitle(APP_NAME)
@@ -3024,6 +3096,8 @@ class MainWindow(QMainWindow):
             print(f"!! couldn't update {T.token_file()}: {e}")
 
     def apply_backend(self):
+        """Pass the app's settings on to emu_tracker (SETTINGS, the download folder's
+        selection.json, the log file and the GitHub token), after any change."""
         cfg, root = self.cfg, self.cfg.root
         T.SETTINGS.update(cpu=list(T.CPU_TYPES), unpack=False, extras=[], retroarch_cores=False, layout="by_os")
         if root:
@@ -3065,6 +3139,7 @@ class MainWindow(QMainWindow):
         self.settings_page.recolor()
 
     def set_option(self, key, value):
+        """Save one setting and apply it straight away."""
         self.cfg[key] = value
         self.cfg.save()
         self.apply_backend()
@@ -3081,6 +3156,8 @@ class MainWindow(QMainWindow):
                 c.refresh()
 
     def set_unpack(self, on):
+        """Turn "Unpack downloads" on or off. When turned on, offer to unpack the archives
+        already downloaded."""
         self.set_option("unpack", bool(on))
         self.mirror_selection(unpack=bool(on))
         if not on or not self.cfg.root:
@@ -3136,6 +3213,8 @@ class MainWindow(QMainWindow):
         self.update_status()
 
     def set_root(self, path):
+        """Use another download folder: create it if needed, then reload everything that lives
+        there (selection, custom emulators, what's on disk, sizes)."""
         path = str(Path(path).expanduser()) if path else ""
         if path == self.cfg["root"]:
             return
@@ -3175,6 +3254,7 @@ class MainWindow(QMainWindow):
         return bool(self.cfg.root)
 
     def update_status(self):
+        """The permanent part of the status bar: GitHub token, download folder, space used."""
         root = self.cfg.root
         tok = "GitHub token: set" if self.cfg["token"] else "GitHub token: none (60 checks/hour)"
         if not hasattr(self, "_perm"):
@@ -3208,6 +3288,7 @@ class MainWindow(QMainWindow):
 
     # -- download queue: pause / resume / cancel --
     def job_action(self, job_id, action):
+        """A job row's button was pressed: pause, resume or cancel that download."""
         row = self.bottom.jobs.get(job_id)
         if row is None:
             return
@@ -3228,6 +3309,8 @@ class MainWindow(QMainWindow):
                    "hidden": list, "theme": str}
 
     def export_settings(self):
+        """Save settings, favourites, custom emulators and the download location to a JSON file
+        (to set up another computer the same way); the GitHub token too if that box is ticked."""
         path = pick_json_file(self, "Export settings", str(Path.home() / "emu-tracker-settings.json"), save=True)
         if not path:
             return
@@ -3249,6 +3332,8 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Settings exported to {path}", 8000)
 
     def import_settings(self):
+        """Load a file made by export_settings: settings, favourites, custom emulators and
+        (if wanted) the download location and GitHub token."""
         path = pick_json_file(self, "Import settings", str(Path.home()))
         if not path:
             return
@@ -3309,6 +3394,7 @@ class MainWindow(QMainWindow):
         self._apply_definitions(data, quiet=True)
 
     def check_remote(self, manual=False):
+        """Check (once a day, or now if manual) for a new Emu Tracker and an updated emulator list."""
         repo = app_repo()
         if not repo:
             return
@@ -3323,6 +3409,7 @@ class MainWindow(QMainWindow):
         self.worker.fetch_definitions(repo)
 
     def on_app_update(self, tag, url, err):
+        """Result of the app-update check: show the "new version available" button if there's one."""
         msg_label = self.settings_page.update_msg
         if err:
             if self._manual_check:
@@ -3338,6 +3425,7 @@ class MainWindow(QMainWindow):
             msg_label.setText(f"You have the latest version ({__version__}).")
 
     def on_definitions(self, data, err):
+        """An updated emulator list arrived: apply it, and save it for the next start."""
         if err:
             print(f"(emulator list update failed: {err})")
             return
@@ -3385,6 +3473,7 @@ class MainWindow(QMainWindow):
             self.emu_page.add_entry(Entry("emulator", key, cfg))
 
     def add_custom(self):
+        """"+ Custom": ask for the emulator, save it in custom_emulators.json and show its card."""
         if not self.ensure_root():
             return
         dlg = CustomDialog(self)
@@ -3493,6 +3582,8 @@ class MainWindow(QMainWindow):
             self.worker.enqueue(e, n, marker, label)
 
     def queue_update(self, entries):
+        """UPDATE / Update all: download the newer versions of the files you have (in a hoard,
+        everything the collection should hold)."""
         if self.hoarding:                        # a hoard is kept complete: new builds, nightlies, extras
             self.download_all(entries)
             return
@@ -3621,6 +3712,7 @@ class MainWindow(QMainWindow):
             (self.emu_page if eid.startswith("emulator:") else self.launch_page).apply_filter()
 
     def closeEvent(self, ev):
+        """On closing: ask first if downloads are still running, then stop the background work."""
         active = [r for r in self.bottom.jobs.values() if not r.done]
         if active and QMessageBox.question(
                 self, APP_NAME, f"{len(active)} download(s) still running. Quit anyway?\n"
@@ -3645,6 +3737,8 @@ Usage:
 
 
 def main():
+    """Start the app: handle --version / --help / cli, pick the desktop's file dialogs, then build
+    the window and run until it's closed."""
     args = sys.argv[1:]
     if args[:1] in (["--version"], ["-V"]):
         print(f"{APP_NAME} {__version__}")

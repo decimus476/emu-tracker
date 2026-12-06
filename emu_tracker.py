@@ -78,25 +78,31 @@ ADDING AN EMULATOR
 
 
 CODE MAP (sections, in order)
-  Settings and tables  GitHub token file, system names, EMULATORS, LAUNCHERS, extras
-                       rules, SETTINGS
+  Settings and tables  GitHub token file, system names, EMULATORS, LAUNCHERS, extras rules
+  Data types           Asset, Release
   HTTP helpers         http_open / get_json / get_text, user agents, the GitHub token
+  App and this PC      APP_REPO, app_version, prefer_ipv4, linux_distro, best_for_this_pc
+                       (shared with the app; --this-pc)
   OS detection         detect_os, linux_format, detect_cpu, cpu_wanted
-  Sources              one fetch_* function per kind of download site -> FETCHERS
-  Download / files     download_part (resume + verify), archive_or_delete, prune_archive,
-                       checksums.sha256, disk space check
+  Picker settings      SETTINGS, CPU types, folder layouts
+  Log file             setup_log
+  Sources              one fetch_* function per kind of download site -> FETCHERS;
+                       release notes, project_page, project_archived, release_page
+  Online list          definitions as data: validate / apply, check_online (daily)
+  BIOS checker         bios_database (libretro System.dat), check_bios (--bios)
+  Custom emulators     custom_emulators.json, add_custom_emulator (--add-github / --add-link)
+  Download / files     download_part (resume + verify), archive_or_delete, checksums.sha256,
+                       disk space, folder_usage / trim_archives / show_usage (--usage, --trim)
   Progress bars        Progress (live bars while downloading)
-  Unpacking            unpack, extract_archive, test_archive
-  Manifest             load/save, file_group (which "slot" a file is in), relayout
+  Unpacking            unpack, extract_archive, test_archive, child_env (other programs)
+  Manifest             load/save (+ the folder's checksums.sha256), file_group, relayout
   Old-version policy   resolve_prune (ask / archive / delete)
   Main logic           process() - one emulator, step by step
   --verify             verify_all
-  Disk use             folder_usage, trim_archives (--usage, --trim)
-  BIOS checker         bios_database (libretro System.dat), check_bios (--bios)
-  Source health        record_status, failing_sources, report_failing
+  Source health        record_status, failing_sources, report_failing, --list
   Your selection       load/save selection.json, and every picker question
   Reference files      emulators.txt, README.txt
-  Entry point          run_once, main
+  Entry point          the CLI: add_custom_from_cli, run_once, main
 """
 
 import argparse
@@ -566,10 +572,12 @@ def app_version():
 
 
 def app_repo():
+    """The GitHub repository the app updates from (EMU_TRACKER_REPO overrides it, for forks)."""
     return (os.environ.get("EMU_TRACKER_REPO") or APP_REPO).strip()
 
 
 def version_tuple(v):
+    """A version as numbers, for comparing: "v1.10.2" -> (1, 10, 2)."""
     return tuple(int(x) for x in re.findall(r"\d+", v or "")[:4])
 
 
@@ -616,14 +624,6 @@ def linux_order():
     return ([native] if native else []) + ["appimage", "flatpak", "archive"]
 
 
-def app_repo():
-    return (os.environ.get("EMU_TRACKER_REPO") or APP_REPO).strip()
-
-
-def version_tuple(v):
-    return tuple(int(x) for x in re.findall(r"\d+", v or "")[:4])
-
-
 def host_platform():
     """(OS, CPU type) of this computer, in emu_tracker's terms."""
     os_name = {"win32": "Windows", "darwin": "macOS"}.get(sys.platform, "Linux")
@@ -667,6 +667,8 @@ def best_for_this_pc(rel):
         return None
 
     def key(a):
+        """How good a file is for this computer, as a sortable tuple: package type, CPU fit,
+        not an odd variant (debug, legacy, Steam Deck...), shorter name."""
         fit, n = cpu_fit(a), a.name.lower()
         if HOST_OS == "Linux":
             fmt = linux_format(a.name)
@@ -722,6 +724,7 @@ def token_file():
 
 
 def _write_private(path, text):
+    """Write a file only you can read (0600) - for the GitHub token."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(text, encoding="utf-8")
@@ -784,7 +787,7 @@ def ask_for_github_token(root, sel):
     print("\n  1. Make a token: github.com > Settings > Developer settings > Personal access")
     print("     tokens > Fine-grained tokens > Generate new token. Repository access:")
     print("     \"Public repositories (read-only)\"; no permissions needed.")
-    print(f"  2. Paste it on its own line at the end of this file and save it:")
+    print("  2. Paste it on its own line at the end of this file and save it:")
     print(f"       {path}")
     print("  3. Come back here and press Enter.")
     while True:
@@ -895,7 +898,7 @@ SETTINGS = {"cpu": list(CPU_TYPES),   # CPU types to download (Windows / Linux /
             "keep_archived": 0,       # old versions to keep in each _archive folder (0 = all)
             "unpack": False,          # unpack .zip/.7z/.tar downloads into a ready-to-run folder
             "extras": [],             # EXTRA_TYPES categories to download as well
-            "retroarch_cores": False, # RetroArch's all-cores bundle (its own question)
+            "retroarch_cores": False,  # RetroArch's all-cores bundle (its own question)
             "layout": "by_os",        # "by_os": <Emulator>/<OS>/file   "flat": <Emulator>/file
             "jobs": 3}                # files downloaded at the same time
 LAYOUTS = {"by_os": "In OS folders   e.g. PCSX2/Windows/pcsx2-v2.4.0-windows-x64-Qt.7z",
@@ -1348,7 +1351,7 @@ def fetch_redream(cfg, nightly):
     pat = re.compile(r"/download/(redream\.([\w]+)-([\w\-]+?)-(v[\d.]+(?:-(\d+)-g[0-9a-f]+)?)\.(?:zip|tar\.gz))")
     rows = []
     for m in pat.finditer(html):
-        name, arch, plat, ver, count = m.groups()
+        name, _arch, plat, ver, count = m.groups()
         if "raspberry" in plat:
             continue
         rows.append((ver, int(count) if count else None, name))
@@ -1599,7 +1602,7 @@ def fetch_retroarch(cfg, nightly):
 
 
 FETCHERS = {"github": fetch_github, "page": fetch_page, "page_versions": fetch_page_versions,
-            "nightly_link": fetch_nightly_link, "retroarch": fetch_retroarch, "forgejo": fetch_forgejo, "gitlab": fetch_gitlab, 
+            "nightly_link": fetch_nightly_link, "retroarch": fetch_retroarch, "forgejo": fetch_forgejo, "gitlab": fetch_gitlab,
             "sourceforge": fetch_sourceforge, "static": fetch_static, "mednafen": fetch_mednafen,
             "redream": fetch_redream, "yabause": fetch_yabause, "dolphin": fetch_dolphin, "pj64": fetch_pj64}
 
@@ -1753,7 +1756,7 @@ def validate_definition(cfg):
         for rule in cfg.get("os_rules") or []:
             if isinstance(rule, list) and rule and isinstance(rule[0], str):
                 re.compile(rule[0])
-        for cat, rx in cfg.get("extra_re") or []:
+        for _cat, rx in cfg.get("extra_re") or []:
             re.compile(rx)
     except (re.error, TypeError, ValueError) as e:
         return f"bad pattern: {e}"
@@ -2233,6 +2236,30 @@ def trim_archives(root, keep=None, dry_run=False):
             versions += len(gone)
             freed += sum(n for _v, n in gone)
     return versions, freed
+
+
+def show_usage(root):
+    """A table of the space each emulator / launcher folder uses, biggest first."""
+    root = Path(root)
+    rows = []
+    for base in (root, root / LAUNCHERS_DIR):
+        if not base.is_dir():
+            continue
+        for d in sorted(base.iterdir()):
+            if d.is_dir() and not d.name.startswith((".", "_")):
+                cur, arch = folder_usage(d)
+                if cur or arch:
+                    rows.append((d.relative_to(root).as_posix(), cur, arch))
+    if not rows:
+        print(f"Nothing downloaded in {root} yet.")
+        return
+    rows.sort(key=lambda r: r[1] + r[2], reverse=True)
+    width = max(len(r[0]) for r in rows)
+    print(f"{'Folder':<{width}}  {'Current':>10}  {'Old versions':>12}  {'Total':>10}")
+    for name, cur, arch in rows:
+        print(f"{name:<{width}}  {human(cur):>10}  {human(arch) if arch else '-':>12}  {human(cur + arch):>10}")
+    cur, arch = sum(r[1] for r in rows), sum(r[2] for r in rows)
+    print(f"{'All':<{width}}  {human(cur):>10}  {human(arch) if arch else '-':>12}  {human(cur + arch):>10}")
 
 
 # --------------------------------------------------------------------------
@@ -3504,7 +3531,7 @@ def failing_sources(root, cfgs=None):
     out = []
     for key, st in sorted(data.items()):
         if st.get("fails", 0) >= FAIL_ALERT and (keys is None or key in keys):
-            kind, name, channel = key.split(":", 2)
+            _kind, name, channel = key.split(":", 2)
             out.append((name + ("" if channel == "stable" else f" ({channel})"), st))
     return out
 
@@ -3521,30 +3548,6 @@ def report_failing(root, cfgs):
               + (f", last worked {st['last_ok'][:10]}" if st.get("last_ok") else ""))
         print(f"       last error: {_clip(st.get('error', '?'), 100)}")
     LOG.warning("sources failing repeatedly: " + ", ".join(n for n, _ in bad))
-
-
-def show_usage(root):
-    """A table of the space each emulator / launcher folder uses, biggest first."""
-    root = Path(root)
-    rows = []
-    for base in (root, root / LAUNCHERS_DIR):
-        if not base.is_dir():
-            continue
-        for d in sorted(base.iterdir()):
-            if d.is_dir() and not d.name.startswith((".", "_")):
-                cur, arch = folder_usage(d)
-                if cur or arch:
-                    rows.append((d.relative_to(root).as_posix(), cur, arch))
-    if not rows:
-        print(f"Nothing downloaded in {root} yet.")
-        return
-    rows.sort(key=lambda r: r[1] + r[2], reverse=True)
-    width = max(len(r[0]) for r in rows)
-    print(f"{'Folder':<{width}}  {'Current':>10}  {'Old versions':>12}  {'Total':>10}")
-    for name, cur, arch in rows:
-        print(f"{name:<{width}}  {human(cur):>10}  {human(arch) if arch else '-':>12}  {human(cur + arch):>10}")
-    cur, arch = sum(r[1] for r in rows), sum(r[2] for r in rows)
-    print(f"{'All':<{width}}  {human(cur):>10}  {human(arch) if arch else '-':>12}  {human(cur + arch):>10}")
 
 
 def list_local(root):
