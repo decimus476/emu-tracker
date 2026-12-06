@@ -984,15 +984,78 @@ def _get(url, limit, plain_ua=False):
 
 
 # --------------------------------------------------------------------------
-# SNES look
+# Colours (themes)
 # --------------------------------------------------------------------------
-C = {"body": "#d4d4db", "panel": "#e4e4ea", "shell": "#b8b8c2", "edge": "#8a8a96",
-     "ink": "#2c2c35", "dpad": "#3d3d47", "purple": "#5a4fa6", "lav": "#b6b1e4",
-     "red": "#cf3030", "yellow": "#efb425", "blue": "#2f5fb5", "green": "#2e9a4c",
-     "field": "#f3f3f6"}
-OS_COLORS = {"Windows": C["blue"], "Linux": C["yellow"], "macOS": C["purple"],
-             "Android": C["green"], "iOS": C["red"], "Other": C["edge"]}
-FACE_COLORS = [C["red"], C["yellow"], C["blue"], C["green"], C["purple"]]
+# Every colour the app uses has a name here. A theme gives the main ones; the rest (darker
+# borders, hover shades, muted text...) are worked out from those by build_theme().
+#   body: window background     panel: cards and sections   shell: status bar, scroll bars
+#   edge: borders               ink: text                   dpad: dark buttons
+#   purple: accent (tabs, headings, selection)              lav: unselected tabs
+#   field: text boxes           red / yellow / blue / green: face buttons and badges
+#   on_yellow: text on yellow   bottom_accent: the Downloads / Activity log tabs
+SNES = {"body": "#d4d4db", "panel": "#e4e4ea", "shell": "#b8b8c2", "edge": "#8a8a96",
+        "ink": "#2c2c35", "dpad": "#3d3d47", "purple": "#5a4fa6", "lav": "#b6b1e4",
+        "red": "#cf3030", "yellow": "#efb425", "blue": "#2f5fb5", "green": "#2e9a4c",
+        "field": "#f3f3f6",
+        # worked out by hand for the original look
+        "muted": "#5d5d6a", "tab_hover": "#cbc7ef", "btn_text": "#ececf2", "btn_border": "#22222a",
+        "btn_hover": "#50505c", "disabled_bg": "#a4a4ae", "disabled_text": "#dcdce2",
+        "red_dark": "#8a1c1c", "red_hover": "#e04040", "yellow_dark": "#a77808", "yellow_hover": "#f7c64a",
+        "blue_dark": "#1c3a73", "blue_hover": "#3e70c9", "green_dark": "#1b6131", "green_hover": "#39ad5b",
+        "card_body": "#d9d9e0", "row_line": "#c3c3cc", "placeholder": "#6e6e7a"}
+THEMES = {"snes": ("Super Nintendo", SNES)}
+DEFAULT_THEME = "snes"
+
+
+def _rgb(h):
+    h = h.lstrip("#")
+    return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+
+
+def mix(a, b, t):
+    """Colour a blended with b; t is b's share (0..1)."""
+    return "#" + "".join(f"{round(x * (1 - t) + y * t):02x}" for x, y in zip(_rgb(a), _rgb(b)))
+
+
+def build_theme(base):
+    """A full colour set from a theme's main colours: missing ones are derived."""
+    c = dict(base)
+    d = {"muted": mix(c["ink"], c["body"], 0.42), "tab_hover": mix(c["lav"], c["purple"], 0.3),
+         "btn_text": "#ececf2", "btn_border": mix(c["dpad"], "#000000", 0.5),
+         "btn_hover": mix(c["dpad"], "#ffffff", 0.15), "disabled_bg": mix(c["body"], c["edge"], 0.5),
+         "disabled_text": mix(c["body"], c["ink"], 0.25), "card_body": mix(c["panel"], c["shell"], 0.35),
+         "row_line": mix(c["panel"], c["edge"], 0.45), "placeholder": mix(c["ink"], c["field"], 0.45),
+         "log_bg": "#26262e", "log_text": "#c9f2c9", "on_yellow": c["ink"]}
+    for k in ("red", "yellow", "blue", "green"):
+        d[f"{k}_dark"] = mix(c[k], "#000000", 0.4)
+        d[f"{k}_hover"] = mix(c[k], "#ffffff", 0.18)
+    for k, v in d.items():
+        c.setdefault(k, v)
+    c.setdefault("bottom_accent", c["purple"])
+    c.setdefault("bottom_hover", mix(c["lav"], c["bottom_accent"], 0.3) if "bottom_accent" in base
+                 else c["tab_hover"])
+    return c
+
+
+C = {}               # the current theme's colours (filled by apply_theme)
+OS_COLORS = {}       # badge colour per operating system
+FACE_COLORS = []     # letter-tile colours for emulators without an icon
+
+
+def apply_theme(key):
+    """Switch every colour to theme `key` (unknown names fall back to the default). Must run
+    before the window is built: widgets take their colours when they're created."""
+    key = key if key in THEMES else DEFAULT_THEME
+    C.clear()
+    C.update(build_theme(THEMES[key][1]))
+    OS_COLORS.clear()
+    OS_COLORS.update({"Windows": C["blue"], "Linux": C["yellow"], "macOS": C["purple"],
+                      "Android": C["green"], "iOS": C["red"], "Other": C["edge"]})
+    FACE_COLORS[:] = [C["red"], C["yellow"], C["blue"], C["green"], C["purple"]]
+    return key
+
+
+apply_theme(DEFAULT_THEME)
 
 
 def pick_font():
@@ -1059,28 +1122,31 @@ def stylesheet(head, body):
     QLabel, QCheckBox, QRadioButton {{ background: transparent; }}
     #title {{ font-family: "{head}"; font-size: 15pt; font-weight: bold; }}
     #h2 {{ font-family: "{head}"; font-size: 11pt; font-weight: bold; color: {c['purple']}; }}
-    #muted {{ color: #5d5d6a; font-size: 9pt; }}
+    #muted {{ color: {c['muted']}; font-size: 9pt; }}
     #emuName {{ font-family: "{head}"; font-size: 11pt; font-weight: bold; }}
     QTabWidget::pane {{ border: 3px solid {c['edge']}; background: {c['body']}; top: -3px; }}
     QTabBar::tab {{ background: {c['lav']}; border: 3px solid {c['purple']}; border-bottom: none;
                     padding: 7px 18px; margin-right: 5px; font-family: "{head}"; font-weight: bold;
                     border-top-left-radius: 10px; border-top-right-radius: 10px; }}
     QTabBar::tab:selected {{ background: {c['purple']}; color: white; }}
-    QTabBar::tab:hover:!selected {{ background: #cbc7ef; }}
-    QPushButton {{ background: {c['dpad']}; color: #ececf2; border: 2px solid #22222a;
-                   border-bottom: 4px solid #22222a; border-radius: 11px; padding: 5px 13px;
+    QTabBar::tab:hover:!selected {{ background: {c['tab_hover']}; }}
+    QTabWidget#bottom QTabBar::tab {{ border-color: {c['bottom_accent']}; }}
+    QTabWidget#bottom QTabBar::tab:selected {{ background: {c['bottom_accent']}; }}
+    QTabWidget#bottom QTabBar::tab:hover:!selected {{ background: {c['bottom_hover']}; }}
+    QPushButton {{ background: {c['dpad']}; color: {c['btn_text']}; border: 2px solid {c['btn_border']};
+                   border-bottom: 4px solid {c['btn_border']}; border-radius: 11px; padding: 5px 13px;
                    font-weight: bold; }}
-    QPushButton:hover {{ background: #50505c; }}
+    QPushButton:hover {{ background: {c['btn_hover']}; }}
     QPushButton:pressed {{ border-bottom-width: 2px; padding-top: 7px; }}
-    QPushButton:disabled {{ background: #a4a4ae; color: #dcdce2; border-color: #8a8a96; }}
-    QPushButton[face="a"] {{ background: {c['red']}; border-color: #8a1c1c; color: white; }}
-    QPushButton[face="a"]:hover {{ background: #e04040; }}
-    QPushButton[face="b"] {{ background: {c['yellow']}; border-color: #a77808; color: {c['ink']}; }}
-    QPushButton[face="b"]:hover {{ background: #f7c64a; }}
-    QPushButton[face="x"] {{ background: {c['blue']}; border-color: #1c3a73; color: white; }}
-    QPushButton[face="x"]:hover {{ background: #3e70c9; }}
-    QPushButton[face="y"] {{ background: {c['green']}; border-color: #1b6131; color: white; }}
-    QPushButton[face="y"]:hover {{ background: #39ad5b; }}
+    QPushButton:disabled {{ background: {c['disabled_bg']}; color: {c['disabled_text']}; border-color: {c['edge']}; }}
+    QPushButton[face="a"] {{ background: {c['red']}; border-color: {c['red_dark']}; color: white; }}
+    QPushButton[face="a"]:hover {{ background: {c['red_hover']}; }}
+    QPushButton[face="b"] {{ background: {c['yellow']}; border-color: {c['yellow_dark']}; color: {c['on_yellow']}; }}
+    QPushButton[face="b"]:hover {{ background: {c['yellow_hover']}; }}
+    QPushButton[face="x"] {{ background: {c['blue']}; border-color: {c['blue_dark']}; color: white; }}
+    QPushButton[face="x"]:hover {{ background: {c['blue_hover']}; }}
+    QPushButton[face="y"] {{ background: {c['green']}; border-color: {c['green_dark']}; color: white; }}
+    QPushButton[face="y"]:hover {{ background: {c['green_hover']}; }}
     QPushButton[flat="true"] {{ background: {c['shell']}; color: {c['ink']}; border-color: {c['edge']}; }}
     QPushButton[flat="true"]:hover {{ background: {c['lav']}; }}
     QPushButton[small="true"] {{ padding: 2px 10px; font-size: 9pt; border-radius: 8px;
@@ -1091,7 +1157,7 @@ def stylesheet(head, body):
         selection-background-color: {c['purple']}; selection-color: white; }}
     QLineEdit:focus, QSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus {{ border-color: {c['purple']}; }}
     QComboBox QAbstractItemView {{ background: {c['field']}; selection-background-color: {c['purple']}; }}
-    QPlainTextEdit#log {{ font-family: "{body}"; font-size: 9pt; background: #26262e; color: #c9f2c9;
+    QPlainTextEdit#log {{ font-family: "{body}"; font-size: 9pt; background: {c['log_bg']}; color: {c['log_text']};
                           border-color: {c['dpad']}; }}
     QCheckBox::indicator, QRadioButton::indicator {{ width: 14px; height: 14px; border: 2px solid {c['ink']};
                           background: {c['field']}; }}
@@ -1099,9 +1165,9 @@ def stylesheet(head, body):
     QCheckBox::indicator:checked, QRadioButton::indicator:checked {{ background: {c['purple']}; }}
     #card {{ background: {c['panel']}; border: 3px solid {c['shell']}; border-radius: 14px; }}
     #card[open="true"] {{ border-color: {c['purple']}; }}
-    #cardBody {{ background: #d9d9e0; border-top: 2px dashed {c['edge']};
+    #cardBody {{ background: {c['card_body']}; border-top: 2px dashed {c['edge']};
                  border-bottom-left-radius: 11px; border-bottom-right-radius: 11px; }}
-    #assetRow {{ background: transparent; border-bottom: 1px solid #c3c3cc; }}
+    #assetRow {{ background: transparent; border-bottom: 1px solid {c['row_line']}; }}
     #section {{ background: {c['panel']}; border: 3px solid {c['shell']}; border-radius: 14px; }}
     #jobRow {{ background: {c['panel']}; border: 2px solid {c['shell']}; border-radius: 8px; }}
     QProgressBar {{ border: 2px solid {c['ink']}; border-radius: 3px; background: {c['field']};
@@ -1115,7 +1181,7 @@ def stylesheet(head, body):
     QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
     QSplitter::handle {{ background: {c['shell']}; height: 6px; }}
     QStatusBar {{ background: {c['shell']}; border-top: 3px solid {c['edge']}; }}
-    QToolTip {{ background: {c['dpad']}; color: #ececf2; border: 2px solid {c['purple']}; padding: 4px; }}
+    QToolTip {{ background: {c['dpad']}; color: {c['btn_text']}; border: 2px solid {c['purple']}; padding: 4px; }}
     QHeaderView::section {{ background: {c['shell']}; border: none; padding: 4px; font-weight: bold; }}
     """ + arrows
 
@@ -1132,12 +1198,12 @@ def light_palette():
     for role, col in ((R.Window, c["body"]), (R.WindowText, c["ink"]), (R.Base, c["field"]),
                       (R.AlternateBase, c["panel"]), (R.Text, c["ink"]), (R.Button, c["shell"]),
                       (R.ButtonText, c["ink"]), (R.Highlight, c["purple"]), (R.HighlightedText, "#ffffff"),
-                      (R.ToolTipBase, c["dpad"]), (R.ToolTipText, "#ececf2"), (R.PlaceholderText, "#6e6e7a"),
+                      (R.ToolTipBase, c["dpad"]), (R.ToolTipText, c["btn_text"]), (R.PlaceholderText, c["placeholder"]),
                       (R.Link, c["blue"]), (R.BrightText, "#ffffff"), (R.Light, "#ffffff"),
                       (R.Midlight, c["panel"]), (R.Mid, c["edge"]), (R.Dark, c["edge"]), (R.Shadow, c["dpad"])):
         pal.setColor(role, QColor(col))
     for role in (R.WindowText, R.Text, R.ButtonText):
-        pal.setColor(QPalette.ColorGroup.Disabled, role, QColor("#8a8a96"))
+        pal.setColor(QPalette.ColorGroup.Disabled, role, QColor(c["edge"]))
     return pal
 
 def face(btn, which):
@@ -1349,7 +1415,7 @@ class Banner(QWidget):
         f = QFont(self.head_font)
         f.setPixelSize(11)
         p.setFont(f)
-        p.setPen(QColor("#5d5d6a"))
+        p.setPen(QColor(C["muted"]))
         p.drawText(QRectF(x + 2, 46, w, 22), Qt.AlignLeft, "SUPER EMULATOR DOWNLOAD SYSTEM")
         sub_end = x + 2 + p.fontMetrics().horizontalAdvance("SUPER EMULATOR DOWNLOAD SYSTEM")
 
@@ -1597,7 +1663,7 @@ class Card(QFrame):
             self.badges.addWidget(chip(self.entry.nightly_label.upper(), C["blue"]))
         health = "\n\n".join(h for h in (self.app.health(self.entry, ch) for ch in self.channels) if h)
         if health:
-            b = chip("⚠ FAILING", C["yellow"], C["ink"])
+            b = chip("⚠ FAILING", C["yellow"], C["on_yellow"])
             b.setToolTip(health)
             self.badges.addWidget(b)
         for ch, s in self.state.items():
@@ -1665,7 +1731,7 @@ class Card(QFrame):
             return
         top = QHBoxLayout()
         when = time.strftime("%Y-%m-%d %H:%M", time.localtime(cached["fetched"]))
-        info = QLabel(f"Latest: <b>{_esc(rel.version)}</b>   <span style='color:#5d5d6a'>checked {when}</span>")
+        info = QLabel(f"Latest: <b>{_esc(rel.version)}</b>   <span style='color:{C["muted"]}'>checked {when}</span>")
         top.addWidget(info, 1)
         files, size, _ = self.app.download_estimate(self.entry, nightly, rel, records)
         get_all = small(face(QPushButton("Download all"), "y"))
@@ -1717,7 +1783,7 @@ class Card(QFrame):
                 btn = small(face(QPushButton("Update for this PC" if state == "old" else "Get for this PC"), "a"))
                 btn.clicked.connect(lambda: self.app.queue_files(self.entry, nightly, [best]))
             btn.setToolTip(f"Best match for this computer ({where}):\n{best.name}")
-            lab = QLabel(f"{_esc(best.name)}  <span style='color:#5d5d6a'>({where})</span>")
+            lab = QLabel(f"{_esc(best.name)}  <span style='color:{C["muted"]}'>({where})</span>")
             lab.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
             lab.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
             pc.setSpacing(16)
@@ -1745,7 +1811,7 @@ class Card(QFrame):
         grid.setColumnStretch(1, 1)
         last_os = None
         for row, a in enumerate(assets):
-            os_chip = chip(a.os, OS_COLORS.get(a.os, C["edge"]), C["ink"] if a.os == "Linux" else "white")
+            os_chip = chip(a.os, OS_COLORS.get(a.os, C["edge"]), C["on_yellow"] if a.os == "Linux" else "white")
             os_chip.setVisible(a.os != last_os)
             os_chip.setFixedWidth(78)
             os_chip.setAlignment(Qt.AlignCenter)
@@ -2195,11 +2261,11 @@ class SettingsPage(QWidget):
 # Download queue + activity log (bottom panel)
 # --------------------------------------------------------------------------
 class JobRow(QFrame):
-    STATES = {"queued": ("QUEUED", C["edge"]), "running": ("DOWNLOADING", C["blue"]),
-              "updated": ("DONE", C["green"]), "up to date": ("UP TO DATE", C["green"]), "unpacked": ("UNPACKED", C["green"]),
-              "skipped": ("NOTHING TO DO", C["edge"]), "failed": ("FAILED", C["red"]),
-              "no disk space": ("NO DISK SPACE", C["red"]),
-              "paused": ("PAUSED", C["yellow"]), "cancelled": ("CANCELLED", C["edge"])}
+    STATES = {"queued": ("QUEUED", "edge"), "running": ("DOWNLOADING", "blue"),     # label, colour name
+              "updated": ("DONE", "green"), "up to date": ("UP TO DATE", "green"), "unpacked": ("UNPACKED", "green"),
+              "skipped": ("NOTHING TO DO", "edge"), "failed": ("FAILED", "red"),
+              "no disk space": ("NO DISK SPACE", "red"),
+              "paused": ("PAUSED", "yellow"), "cancelled": ("CANCELLED", "edge")}
 
     def __init__(self, title, detail, on_action=None):
         super().__init__()
@@ -2209,7 +2275,7 @@ class JobRow(QFrame):
         lay.setContentsMargins(10, 6, 10, 6)
         lay.setSpacing(3)
         top = QHBoxLayout()
-        t = QLabel(f"<b>{_esc(title)}</b>  <span style='color:#5d5d6a'>{_esc(detail)}</span>")
+        t = QLabel(f"<b>{_esc(title)}</b>  <span style='color:{C["muted"]}'>{_esc(detail)}</span>")
         t.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         top.addWidget(t, 1)
         self.state = QLabel()
@@ -2238,7 +2304,8 @@ class JobRow(QFrame):
         self.set_state("queued", "")
 
     def set_state(self, state, detail):
-        label, color = self.STATES.get(state, (state.upper(), C["edge"]))
+        label, color = self.STATES.get(state, (state.upper(), "edge"))
+        color = C[color]
         self.state.setText(label)
         self.state.setStyleSheet(f"background:{color}; color:white; border-radius:7px; padding:1px 8px;"
                                  f" font-weight:bold; font-size:8pt;")
@@ -2298,6 +2365,7 @@ class JobRow(QFrame):
 class BottomPanel(QTabWidget):
     def __init__(self, on_action=None):
         super().__init__()
+        self.setObjectName("bottom")          # its tabs can have their own colour (bottom_accent)
         self.jobs = {}
         self.on_action = on_action            # (job id, "pause" / "resume" / "cancel")
         dl = QWidget()
