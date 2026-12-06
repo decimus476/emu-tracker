@@ -195,7 +195,7 @@ Needs **Debian 13 (trixie) or newer, or Ubuntu 24.10 or newer**, which are the f
 in their repositories. On older versions, use the [AppImage](#any-linux-distribution-appimage).
 
 ```sh
-sudo apt install ./emu-tracker_1.3.0_all.deb
+sudo apt install ./emu-tracker_1.3.1_all.deb
 ```
 
 `apt` installs the dependencies (Python and PySide6) for you. The package is small (about
@@ -207,8 +207,8 @@ Needs **Fedora 39 or newer, or openSUSE Tumbleweed / Leap 16**, which package Py
 rpm-based distributions, use the [AppImage](#any-linux-distribution-appimage).
 
 ```sh
-sudo dnf install ./emu-tracker-1.3.0-1.noarch.rpm          # Fedora
-sudo zypper install ./emu-tracker-1.3.0-1.noarch.rpm       # openSUSE
+sudo dnf install ./emu-tracker-1.3.1-1.noarch.rpm          # Fedora
+sudo zypper install ./emu-tracker-1.3.1-1.noarch.rpm       # openSUSE
 ```
 
 The dependencies (Python, PySide6 and 7-Zip) are installed for you. To remove it:
@@ -219,7 +219,7 @@ The dependencies (Python, PySide6 and 7-Zip) are installed for you. To remove it
 **Install a built package:**
 
 ```sh
-sudo pacman -U emu-tracker-1.3.0-1-any.pkg.tar.zst
+sudo pacman -U emu-tracker-1.3.1-1-any.pkg.tar.zst
 ```
 
 **Or build it yourself** from a copy of this repository:
@@ -240,8 +240,8 @@ A single file that includes everything it needs (about 50 MB). It runs on most d
 (glibc 2.35 or newer).
 
 ```sh
-chmod +x Emu_Tracker-1.3.0-x86_64.AppImage
-./Emu_Tracker-1.3.0-x86_64.AppImage
+chmod +x Emu_Tracker-1.3.1-x86_64.AppImage
+./Emu_Tracker-1.3.1-x86_64.AppImage
 ```
 
 If it complains about FUSE, install FUSE 2: `sudo apt install libfuse2t64` (Ubuntu 24.04+),

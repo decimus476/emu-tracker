@@ -1,7 +1,7 @@
 # Native Arch package: pure Python, uses Arch's own PySide6.
 # Build with packaging/arch/build.sh (makes the source tarball and fills in pkgver / checksum).
 pkgname=emu-tracker
-pkgver=1.3.0
+pkgver=1.3.1
 pkgrel=1
 pkgdesc="Download emulators from their official release pages and keep them up to date"
 arch=('any')
