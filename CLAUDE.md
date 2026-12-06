@@ -111,7 +111,7 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
   `light_palette()`. Without it, dialogs that run inside the app (KDE's or Qt's file dialog,
   message boxes) take backgrounds from a dark system scheme and show dark text on black.
 
-## Open issues (as of v1.0.0)
+## Open issues (as of v1.1.0)
 
 1. **AppImage: downloads fail more often than with the Arch package.** Not yet diagnosed – first
    get the actual errors (`grep -iE "failed|error|!!" <download folder>/emu_tracker.log`, or the
@@ -120,7 +120,7 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
    3.14+). Possible fixes: bundle an official 7-Zip 23+ `7zz` in the AppDir and put it on PATH in
    `AppRun`; newer py7zr; a newer Python in the build container. Check whether failures are real
    download errors or archive-check failures before changing anything.
-2. **File picker isn't the desktop's own on Arch** – fixed after v1.0.0 (see *File dialogs* above).
+2. **File picker isn't the desktop's own on Arch** – fixed in v1.1.0 (see *File dialogs* above).
    Cause found on the maintainer's KDE/Wayland PC: `~/.profile` sets `QT_QPA_PLATFORMTHEME=qt5ct`;
    the old code kept it, Qt 6 can't load it, and the AppImage has no `kde` plugin to fall back on.
 
