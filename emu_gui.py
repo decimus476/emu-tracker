@@ -54,7 +54,7 @@ __version__ = "1.0.0"
 # The project's GitHub repository ("owner/repo"). Set this when the project is published:
 # it switches on the app-update check and downloading the emulator list from
 # definitions/emulators.json. EMU_TRACKER_REPO overrides it (for testing).
-APP_REPO = ""
+APP_REPO = "decimus476/emu-tracker"
 FROZEN = getattr(sys, "frozen", False)      # running from a PyInstaller build
 
 
