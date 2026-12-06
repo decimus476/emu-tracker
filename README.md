@@ -112,8 +112,8 @@ one, or both, on the same folder.
 **Online emulator list.** Download pages move. The list of emulators is also published as
 `definitions/emulators.json` in this repository, and the app can fetch it once a day, so a fixed
 or newly added emulator reaches you without installing a new version. The file is plain data,
-checked entry by entry; it is never run as code. This is switched on once the project's
-repository address is set in `emu_gui.py` (`APP_REPO`).
+checked entry by entry; it is never run as code. The app reads it from this repository on
+GitHub (set by `APP_REPO` in `emu_gui.py`).
 
 ---
 
@@ -138,7 +138,7 @@ The repository is a Nix flake.
 **Try it without installing:**
 
 ```sh
-nix run git+<repository-url>
+nix run github:decimus476/emu-tracker
 ```
 
 **Install it on NixOS** by adding the flake as an input and the package to your system:
@@ -146,7 +146,7 @@ nix run git+<repository-url>
 ```nix
 # flake.nix
 inputs.emu-tracker = {
-  url = "git+<repository-url>";
+  url = "github:decimus476/emu-tracker";
   inputs.nixpkgs.follows = "nixpkgs";
 };
 
@@ -184,7 +184,7 @@ sudo pacman -U emu-tracker-1.0.0-1-any.pkg.tar.zst
 
 ```sh
 sudo pacman -S --needed base-devel git
-git clone <repository-url> emu-tracker
+git clone https://github.com/decimus476/emu-tracker.git
 cd emu-tracker
 packaging/arch/build.sh
 sudo pacman -U dist/emu-tracker-*-any.pkg.tar.zst
@@ -223,7 +223,7 @@ Needs **Python 3.10 or newer** (from [python.org](https://www.python.org/downloa
 and macOS; already present on most Linux systems) and **git**.
 
 ```sh
-git clone <repository-url> emu-tracker
+git clone https://github.com/decimus476/emu-tracker.git
 cd emu-tracker
 python3 -m venv .venv
 . .venv/bin/activate              # Windows: .venv\Scripts\activate
