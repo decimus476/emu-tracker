@@ -19,7 +19,21 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
 
 - From source: `pip install PySide6 certifi py7zr` then `python emu_gui.py` / `python emu_tracker.py --help`.
   On Nix: `nix develop -c python3 emu_gui.py`; `nix build` builds the package.
-- There is no test suite. Changes have been verified with small headless driver scripts:
+- Unit tests (standard library `unittest`, no extra packages): `python3 -m unittest discover -s tests`.
+  They run in a second or two, offline, in temporary folders. Run them before reporting a change,
+  and add a test with a fix where one fits:
+  - `test_classify.py`: OS / CPU / Linux type / extras from file names, `choose_files` (what a run
+    downloads), `best_for_this_pc`, definition checks. A project whose new file names are sorted
+    wrongly: add its real names here first. `--explain --only <key>` shows the live decision.
+  - `test_files.py`: `write_safely`, manifests, `source_status.json` under parallel writes, the
+    folder layout, `COLLECTION_LOCK` (uses a second Python process).
+  - `test_archives.py`: unpacking never writes outside its folder (zip, tar on both code paths,
+    the 7-Zip program - skipped if 7-Zip isn't installed; `tests/data/dotdot.7z`).
+  - `test_download.py`: `download_part` against a local web server: resume, bad `Content-Range`,
+    dropped connections, checksums.
+  Also run them on Python 3.10 (see the syntax check below):
+  `podman run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/src:ro,Z" -w /src docker.io/library/python:3.10-slim python -m unittest discover -s tests`
+- The GUI has no unit tests. GUI changes have been verified with small headless driver scripts:
   - Run the GUI with `QT_QPA_PLATFORM=offscreen` and **temporary** `XDG_CONFIG_HOME` / `XDG_CACHE_HOME`
     so the real settings and cache are untouched; drive it from Python (click buttons, call methods),
     and check results; `window.grab().save(...)` gives a screenshot to look at.
@@ -40,6 +54,11 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
 ## Conventions
 
 - `emu_tracker.py` stays standard-library only; anything Qt lives in `emu_gui.py`.
+- Save files in the download folders with `write_safely` (temporary file, then swapped in), never
+  a plain `write_text`: a crash mid-write must not leave a damaged manifest or list.
+- Work that changes the download folders (downloads, trimming) runs inside
+  `with T.COLLECTION_LOCK.hold(root):`, so the app and the command line never work on them at once.
+  Read-only work (`--explain`, `--check`, `--list`) doesn't take it.
 - After changing `EMULATORS` / `LAUNCHERS` / `TOOLS`, run `python3 packaging/export_definitions.py` and commit
   the JSON too.
 - Emulator icons are **not** committed: they are downloaded at runtime (an entry's `icon` link

@@ -110,6 +110,7 @@ emulators/
   selection.json           the command-line tool's saved choices
   source_status.json       which sources keep failing (shown as ⚠ FAILING)
   emu_tracker.log          what each run downloaded, archived or deleted
+  .emu-tracker.lock        stops two copies of Emu Tracker updating at once (see below)
 launchers/                 launchers / front ends, laid out the same way
   ES-DE/ ...
 rom-tools/                 ROM tools, laid out the same way
@@ -127,15 +128,27 @@ already have.
 
 **Manifests.** Each emulator's `manifest.json` records every file Emu Tracker saved: which
 release it came from and its SHA-256 checksum. That's how it knows what you have, what's out of
-date, which old file a new one replaces, and whether a file has been damaged.
+date, which old file a new one replaces, and whether a file has been damaged. Manifests and the
+other settings files are written to a temporary file first and then swapped in, so a crash or
+power cut can't leave one half-written.
 
 **Updates.** When a newer release replaces a file you have, the new file is downloaded and
 checked first. Only then is the old one moved to `_archive/` (or deleted). If a download fails,
 your old version stays, because a half-updated emulator is worse than an old one.
 
+**Unpacking.** If you turn unpacking on, each archive is tested first. Every file inside must
+land in the new folder: an archive with a path such as `../` or a link pointing outside that
+folder is refused before anything is kept. That protects your other files. It doesn't make the
+programs themselves safe to run: Emu Tracker downloads only from each project's official release
+page, but it can't check what the program does. Treat a download as you would one you fetched
+from that page yourself.
+
 **The app and the command line share everything.** The desktop app is a front end for
 `emu_tracker.py`. It uses the same folder layout, manifests and archive, so you can use either
-one, or both, on the same folder.
+one, or both, on the same folder. Only one works on a folder at a time: if the app is
+downloading when a scheduled command-line run starts, the run is skipped with a message (and the
+other way round), rather than both writing the same files. An open app that isn't downloading
+doesn't block anything. The lock is let go when the program ends, even after a crash.
 
 **Online emulator list.** Download pages move. The list of emulators is also published as
 `definitions/emulators.json` in this repository, and the app can fetch it once a day, so a fixed
@@ -424,6 +437,7 @@ emu-tracker cli --list       # show what you have
 emu-tracker cli --verify     # check every file against its checksum
 emu-tracker cli --usage      # how much space each emulator uses
 emu-tracker cli --this-pc    # only the one build of each emulator that fits this computer
+emu-tracker cli --explain --only pcsx2   # how each file is sorted, and why it would (not) be downloaded
 emu-tracker cli --bios ~/bios   # check your BIOS files
 ```
 
@@ -447,6 +461,7 @@ Your choices are saved in `selection.json` in the `emulators` folder. The most u
 | `--no-launchers` / `--no-tools` | skip the launchers / the ROM tools |
 | `--launcher-versions` / `--tool-versions stable\|prerelease\|both` | which releases of the launchers / ROM tools to check |
 | `--this-pc` | only the build of each emulator that fits this computer (like **Get for this PC**) |
+| `--explain` | for each file of the latest release: the OS, Linux package type, CPU type and extras category it was given, whether a run would download it and if not why, and the best file for this computer. Downloads nothing |
 | `--os windows linux …` | limit to these operating systems |
 | `--linux-formats appimage flatpak …` | Linux package types to download |
 | `--cpu x64 arm64 …` | CPU types to download |

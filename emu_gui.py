@@ -745,7 +745,8 @@ class Worker:
 
         def run():
             try:
-                n, freed = T.trim_archives(root, keep)
+                with T.COLLECTION_LOCK.hold(root):
+                    n, freed = T.trim_archives(root, keep)
             except Exception as e:
                 print(f"  !! trimming old versions: {e}")
                 n, freed = -1, 0
@@ -837,6 +838,7 @@ class Worker:
                 return
             self.bridge.job_state.emit(job_id, "running", "")
             root, status, err = self.cfg.root, "failed", ""
+            busy = False                         # another copy has the collection: not the source's fault
             try:
                 if root is None:
                     raise RuntimeError("no download location set")
@@ -873,13 +875,14 @@ class Worker:
                 else:
                     print(f"\n== {entry.name}: {'unpacking' if exact else 'downloading'} {len(names)} file(s) ==")
                     # (files you already have that are current are skipped by process())
-                    status = T.process(entry.cfg, entry.base(root), T.ALL_OSES, T.LINUX_FORMATS,
-                                       nightly, False, False, rel=rel, only=set(names),
-                                       progress_cls=make_progress_cls(self.bridge, job_id, self))
+                    with T.COLLECTION_LOCK.hold(root):      # T.FolderBusy if the command line is busy here
+                        status = T.process(entry.cfg, entry.base(root), T.ALL_OSES, T.LINUX_FORMATS,
+                                           nightly, False, False, rel=rel, only=set(names),
+                                           progress_cls=make_progress_cls(self.bridge, job_id, self))
                     if exact and status == "up to date":
                         status = "unpacked"
             except Exception as e:
-                err = str(e)
+                err, busy = str(e), isinstance(e, T.FolderBusy)
                 print(f"  !! {entry.name} failed: {err}")
                 T.LOG.error(f"{entry.name}: {err}")
             flag = self.flags.get(job_id)
@@ -887,7 +890,7 @@ class Worker:
                 status, err = ("paused" if flag == "pause" else "cancelled"), ""
                 if flag == "cancel":
                     self.discard_partial(job_id)
-            elif root:
+            elif root and not busy:
                 with self.status_lock:
                     T.record_status(root, entry.cfg, nightly, status, err)
             self.bridge.job_state.emit(job_id, status, err)
@@ -3327,7 +3330,7 @@ class MainWindow(QMainWindow):
         try:
             data = json.loads(p.read_text())
             data.update(values)
-            p.write_text(json.dumps(data, indent=2))
+            T.write_safely(p, json.dumps(data, indent=2))
         except (OSError, ValueError) as e:
             print(f"!! couldn't update {p}: {e}")
 

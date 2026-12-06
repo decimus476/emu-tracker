@@ -32,6 +32,7 @@ FOLDERS IT CREATES (in the download folder you choose)
       selection.json      your saved choices (emulators, OSes, CPU types, unpacking...)
       emu_tracker.log     what each run downloaded / archived / deleted / failed on
       source_status.json  when each download source last worked / how often it failed
+      .emu-tracker.lock   lets only one copy (app or command line) update at a time
       PCSX2/
         manifest.json     what the script saved here (release, SHA-256 of each file...)
         Windows/          pcsx2-v2.4.0-windows-x64-Qt.7z
@@ -49,14 +50,16 @@ HOW IT WORKS (one run)
   1. main() reads the command line and selection.json, asks any questions that are due
      (GitHub token first, then the picker or settings added since your last run), and
      works out this run's settings.
-  2. run_once() goes through each selected emulator, launcher and ROM tool and calls process(),
+  2. run_once() (holding COLLECTION_LOCK, so only one copy works at a time) goes through
+     each selected emulator, launcher and ROM tool and calls process(),
      which does the real work for one of them:
        a. A fetcher (FETCHERS, chosen by the entry's "source") asks the project's
           download site for its latest release: GitHub, Forgejo, GitLab, SourceForge,
           the libretro buildbot, nightly.link, or a site-specific page.
        b. Each file is classified: which OS (detect_os), CPU type (detect_cpu), Linux
           package type (linux_format), or "extra" category (source code, debug
-          symbols...). Your choices decide which files are wanted.
+          symbols...). Your choices decide which files are wanted (choose_files;
+          --explain shows each file's classification and the decision).
        c. Wanted files are compared with manifest.json: a file is only downloaded if
           it's new or changed (each file's "sig" identifies the exact upload).
        d. Downloads run a few at a time (download_part): they resume after a dropped
@@ -82,7 +85,8 @@ CODE MAP (sections, in order)
   Settings and tables  GitHub token file, system names, EMULATORS, LAUNCHERS, TOOLS,
                        the folder layout (folder_of, SIDE_LISTS), extras rules
   Data types           Asset, Release
-  HTTP helpers         http_open / get_json / get_text, user agents, the GitHub token
+  HTTP helpers         http_open / get_json / get_text, user agents, the GitHub token,
+                       write_safely (every JSON file the script saves)
   App and this PC      APP_REPO, app_version, prefer_ipv4, linux_distro, best_for_this_pc
                        (shared with the app; --this-pc)
   OS detection         detect_os, linux_format, detect_cpu, cpu_wanted
@@ -100,17 +104,19 @@ CODE MAP (sections, in order)
   Unpacking            unpack, extract_archive, test_archive, child_env (other programs)
   Manifest             load/save (+ the folder's checksums.sha256), file_group, relayout
   Old-version policy   resolve_prune (ask / archive / delete)
-  Main logic           process() - one emulator, step by step
+  Main logic           choose_files (which files are wanted), process() - one emulator, step by step
   --verify             verify_all
   Source health        record_status, failing_sources, report_failing, --list
   Your selection       load/save selection.json, and every picker question
   Reference files      emulators.txt, README.txt
   Folder layout        is_emulators_folder, emulators_folder, upgrade_layout (pre-1.3.0 setups)
-  Entry point          the CLI: add_custom_from_cli, run_once, main
+  One copy at a time   COLLECTION_LOCK / FolderBusy (.emu-tracker.lock)
+  Entry point          the CLI: add_custom_from_cli, explain (--explain), run_jobs, run_once, main
 """
 
 import argparse
 import contextlib
+import errno
 import hashlib
 import http.client
 import io
@@ -866,16 +872,36 @@ def token_file():
     return app_dirs()[0] / TOKEN_FILE
 
 
+def write_safely(path, text, private=False):
+    """Write a text file so it is never left half-written. The text goes to a temporary file
+    next to it, which is saved to disk and then swapped in under the real name in one step.
+    A crash, power cut or full disk part-way through leaves the old file as it was, instead of
+    a damaged one (a damaged manifest.json would make the next run download everything again).
+    The temporary name includes the process and thread, so parallel writes don't share one.
+    private=True: only you can read the file (0600; no effect on Windows) - for the GitHub token."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())         # really on the disk before it takes the real name
+        if private:
+            try:
+                os.chmod(tmp, 0o600)
+            except OSError:
+                pass
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            tmp.unlink()                 # don't leave the temporary file behind
+        raise
+
+
 def _write_private(path, text):
     """Write a file only you can read (0600) - for the GitHub token."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    try:
-        os.chmod(tmp, 0o600)             # no effect on Windows
-    except OSError:
-        pass
-    tmp.replace(path)
+    write_safely(path, text, private=True)
 
 
 def save_github_token(token):
@@ -1100,19 +1126,30 @@ def setup_log(root):
 # --------------------------------------------------------------------------
 # Sources
 # --------------------------------------------------------------------------
+# --explain sets this to a list; build_assets then adds (file name, why it was dropped)
+# for each file it leaves out, which would otherwise vanish without a word.
+DROPPED = None
+
+
 def build_assets(cfg, items):
     """Filter raw {name,url,size,digest,sig} items into classified Assets."""
     exclude = re.compile(cfg["exclude"], re.I) if cfg.get("exclude") else None
     seen, assets = set(), []
     for it in items:
         name = it["name"]
-        if name in seen or (exclude and exclude.search(name)):
+        if name in seen:
+            continue
+        if exclude and exclude.search(name):
+            if DROPPED is not None:
+                DROPPED.append((name, "left out by this entry's exclude pattern"))
             continue
         seen.add(name)
         extra = extra_category(name)
         if not extra:                        # per-emulator rules, e.g. VICE's vice-3.10.tar.gz is source
             extra = next((cat for cat, rx in cfg.get("extra_re", []) if re.search(rx, name, re.I)), "")
         if not extra and ALWAYS_SKIP_RE.search(name):
+            if DROPPED is not None:
+                DROPPED.append((name, "never downloaded (.txt, .json, .torrent, update files...)"))
             continue
         os_name = detect_os(name, it.get("default_os") or cfg.get("default_os"))
         if not os_name:
@@ -1948,7 +1985,7 @@ def check_online(force=False):
         data = json.loads(text)
         added, changed = use_definitions(data)
         cache.mkdir(parents=True, exist_ok=True)
-        (cache / "definitions.json").write_text(json.dumps(data), encoding="utf-8")
+        write_safely(cache / "definitions.json", json.dumps(data))
         if added or changed:
             print(f"Emulator list updated online: {len(added)} new, {len(changed)} changed.")
     except Exception as e:
@@ -2232,7 +2269,7 @@ def save_custom(root, kind, custom):
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     clean = {k: {kk: vv for kk, vv in v.items() if kk not in _CUSTOM_ADDED} for k, v in custom.items()}
-    (root / CUSTOM_FILES[kind]).write_text(json.dumps(clean, indent=2), encoding="utf-8")
+    write_safely(root / CUSTOM_FILES[kind], json.dumps(clean, indent=2))
 
 
 # --------------------------------------------------------------------------
@@ -2306,7 +2343,7 @@ def write_sums(arch, sums):
     if not sums:
         path.unlink(missing_ok=True)
         return
-    path.write_text("".join(f"{h} *{n}\n" for n, h in sorted(sums.items())), encoding="utf-8")
+    write_safely(path, "".join(f"{h} *{n}\n" for n, h in sorted(sums.items())))
 
 
 def archive_or_delete(path, old_version, prune, sha256=None):
@@ -2792,8 +2829,17 @@ def download_part(asset, dest_dir, progress):
                     if have and not resumed:
                         have = 0                        # the server ignored the range: start over
                     if resumed:
-                        m = re.search(r"/(\d+)\s*$", r.headers.get("Content-Range", ""))
-                        total = int(m.group(1)) if m else total
+                        # "Content-Range: bytes <first>-<last>/<total>" says which part was sent.
+                        # It must start exactly where the saved part ends; anything else (or no
+                        # such line) would join two pieces that don't fit - start over instead.
+                        m = re.match(r"\s*bytes\s+(\d+)-\d+/(\d+|\*)\s*$",
+                                     r.headers.get("Content-Range", ""), re.I)
+                        if not m or int(m.group(1)) != have:
+                            progress.print_above(f"    ({asset.name}: the server didn't resume "
+                                                 f"at the right place - starting again)")
+                            part.unlink(missing_ok=True)
+                            continue
+                        total = int(m.group(2)) if m.group(2) != "*" else total
                     else:
                         total = int(r.headers.get("Content-Length") or asset.size or 0)
                     ctype = r.headers.get("Content-Type", "").lower()
@@ -2830,6 +2876,8 @@ def download_part(asset, dest_dir, progress):
                 time.sleep(3)
 
         # Step 3: verify the complete file.
+        if not part.exists():      # the last try had to throw the part away (bad resume, 416)
+            raise RuntimeError("the server couldn't resume the download - run again to start it afresh")
         done = part.stat().st_size
         if total and done != total:
             raise RuntimeError(f"incomplete download ({human(done)} of {human(total)})")
@@ -3002,6 +3050,26 @@ def _inside(base, target):
     return target == base or target.startswith(base + os.sep)
 
 
+def _7z_names(exe, file):
+    """The paths inside a .7z, as the 7-Zip program lists them (before anything is unpacked)."""
+    r = subprocess.run([exe, "l", "-slt", "-ba", str(file)], capture_output=True, text=True,
+                       errors="replace", env=child_env())
+    if r.returncode:
+        raise RuntimeError("7-Zip couldn't list the archive: " + (r.stderr.strip() or r.stdout.strip())[-300:])
+    # -slt prints one "Path = <name>" line per entry; -ba leaves out the archive's own header
+    return [line[7:] for line in r.stdout.splitlines() if line.startswith("Path = ")]
+
+
+def _check_links(dest):
+    """After unpacking: refuse the archive if it made a link that points outside `dest`
+    (a later entry could otherwise be written through it to somewhere else)."""
+    for dirpath, dirnames, filenames in os.walk(dest):
+        for name in dirnames + filenames:
+            p = os.path.join(dirpath, name)
+            if os.path.islink(p) and not _inside(dest, p):
+                raise RuntimeError(f"unsafe link in archive: {os.path.relpath(p, dest)} -> {os.readlink(p)}")
+
+
 def extract_archive(file, dest):
     """Unpack a .zip / .7z / .tar.* file into `dest`, refusing entries that would land
     outside it. .7z needs py7zr or a 7-Zip program.
@@ -3047,6 +3115,9 @@ def extract_archive(file, dest):
         if done:
             pass
         elif exe:
+            for name in _7z_names(exe, file):       # the same check py7zr's path makes
+                if not _inside(dest, dest / name):
+                    raise RuntimeError(f"unsafe path in archive: {name}")
             r = subprocess.run([exe, "x", "-y", f"-o{dest}", str(file)], capture_output=True, text=True,
                                env=child_env())
             if r.returncode:
@@ -3054,6 +3125,7 @@ def extract_archive(file, dest):
         else:
             raise RuntimeError("unpacking .7z needs 7-Zip installed (7z / 7zz on PATH) "
                                "or the py7zr package (pip install py7zr)")
+        _check_links(dest)                          # neither py7zr nor the name check covers links
     else:
         try:
             tf = tarfile.open(file)
@@ -3120,7 +3192,7 @@ def load_manifest(emu_dir):
 def save_manifest(emu_dir, manifest):
     """Write an emulator folder's manifest.json (and its checksums.sha256)."""
     emu_dir.mkdir(parents=True, exist_ok=True)
-    (emu_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
+    write_safely(emu_dir / "manifest.json", json.dumps(manifest, indent=2))
     write_current_sums(emu_dir, manifest)
 
 
@@ -3268,6 +3340,49 @@ def resolve_prune(emu_name, old_version, new_version, existing):
 # --------------------------------------------------------------------------
 # Main logic
 # --------------------------------------------------------------------------
+def choose_files(assets, oses, formats):
+    """Step 4 of process(): which files of a release are wanted, going by the OSes, Linux
+    package types, extras and CPU types you chose. On its own so that --explain and the
+    tests use exactly the rules a real run does.
+
+    First the OS / Linux type / extras filter puts each file in a slot (one OS + package
+    type, or one extras category). Then the CPU filter runs per slot. When a slot has no
+    build for your CPU types (e.g. only a 32-bit Windows build), everything in it is taken
+    rather than nothing - x86 runs on x64 Windows, x64 runs on Apple Silicon via Rosetta.
+
+    Returns (why, fallbacks, not_wanted):
+      why:        {id(asset): ""} for a wanted file, else why it isn't ("macOS not chosen"...)
+      fallbacks:  [(OS, [file names])] - slots taken whole because no CPU type matched
+      not_wanted: {extras category: number of files} for categories you didn't choose"""
+    why, slots, not_wanted = {}, {}, {}
+    for a in assets:
+        fmt = linux_format(a.name) if a.os == "Linux" else ""
+        if a.extra:                      # extra files: category chosen, OS chosen (or no OS)
+            chosen = SETTINGS["retroarch_cores"] if a.extra == "cores" else a.extra in SETTINGS["extras"]
+            if not chosen:
+                not_wanted[a.extra] = not_wanted.get(a.extra, 0) + 1
+                why[id(a)] = f"extra file ({EXTRA_DIRS.get(a.extra, a.extra)}) not chosen"
+            elif a.os == "Other" or a.os in oses:
+                slots.setdefault((a.os, "extras:" + a.extra), []).append(a)
+            else:
+                why[id(a)] = f"{a.os} not chosen"
+        elif a.os not in oses:
+            why[id(a)] = f"{a.os} not chosen"
+        elif fmt and fmt not in formats:
+            why[id(a)] = f"Linux type {fmt} not chosen"
+        else:
+            slots.setdefault((a.os, fmt), []).append(a)
+    fallbacks = []
+    for (os_name, _), items in slots.items():
+        ok = {id(a) for a in items if cpu_wanted(a)}
+        if not ok:
+            ok = {id(a) for a in items}
+            fallbacks.append((os_name, [a.name for a in items]))
+        for a in items:
+            why[id(a)] = "" if id(a) in ok else f"CPU type {detect_cpu(a.name)} not chosen"
+    return why, fallbacks, not_wanted
+
+
 def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=None, progress_cls=None,
             pick=None):
     """Check one emulator (or launcher / ROM tool) for a new release and bring its folder
@@ -3351,34 +3466,17 @@ def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=No
     def rel_path(a):   # where a file goes, relative to the emulator folder, always with "/"
         return asset_rel_path(cfg, a, nightly)
 
-    # OS / Linux-format filter, then the CPU filter per slot. When a slot has no build
-    # for your CPU types (e.g. only a 32-bit Windows build), take what exists rather
-    # than nothing - x86 runs on x64 Windows, x64 runs on Apple Silicon via Rosetta.
-    slots, not_wanted = {}, {}
-    for a in rel.assets:
-        if a.extra:                      # extra files: category chosen, OS chosen (or no OS)
-            chosen = SETTINGS["retroarch_cores"] if a.extra == "cores" else a.extra in SETTINGS["extras"]
-            if not chosen:
-                not_wanted[a.extra] = not_wanted.get(a.extra, 0) + 1
-            elif a.os == "Other" or a.os in oses:
-                slots.setdefault((a.os, "extras:" + a.extra), []).append(a)
-        elif a.os in oses and (a.os != "Linux" or linux_format(a.name) in formats):
-            slots.setdefault((a.os, linux_format(a.name) if a.os == "Linux" else ""), []).append(a)
-    if not_wanted and only is None:
-        print("    (extra files not selected: "
-              + ", ".join(f"{n} in {EXTRA_DIRS[c]}" for c, n in not_wanted.items())
-              + " - add them with --select)")
-    keep_ids = set()
     if only is not None:                 # picked by hand: exactly these files
-        slots = {}
         keep_ids = {id(a) for a in rel.assets if a.name in only}
-    for (os_name, _), items in slots.items():
-        ok = [a for a in items if cpu_wanted(a)]
-        if not ok:
-            ok = items
-            print(f"    (no {'/'.join(SETTINGS['cpu'])} build for {os_name}; taking "
-                  f"{', '.join(a.name for a in items)})")
-        keep_ids |= {id(a) for a in ok}
+    else:                                # OS, Linux type, extras, CPU (see choose_files)
+        why, fallbacks, not_wanted = choose_files(rel.assets, oses, formats)
+        if not_wanted:
+            print("    (extra files not selected: "
+                  + ", ".join(f"{n} in {EXTRA_DIRS[c]}" for c, n in not_wanted.items())
+                  + " - add them with --select)")
+        for os_name, names in fallbacks:
+            print(f"    (no {'/'.join(SETTINGS['cpu'])} build for {os_name}; taking {', '.join(names)})")
+        keep_ids = {id(a) for a in rel.assets if not why[id(a)]}
 
     wanted, seen = [], set()
     for a in rel.assets:
@@ -3694,12 +3792,23 @@ def status_key(cfg, nightly):
     return f"{cfg.get('kind', 'emulator')}:{cfg['name']}:{'nightly' if nightly else 'stable'}"
 
 
+# Sources are checked in parallel; each check reads source_status.json, changes its own
+# entry and writes the file back. Taking turns stops one check overwriting another's result.
+_STATUS_LOCK = threading.Lock()
+
+
 def record_status(root, cfg, nightly, status, error=""):
     """Remember whether this check of a source worked. A success resets the count; each
     failure adds one. Entries without a source (manual / retired) and failures that
     aren't the source's fault (disk full) are left alone."""
     if cfg.get("manual") or cfg.get("retired") or status in NOT_SOURCE_PROBLEMS:
         return
+    with _STATUS_LOCK:
+        _record_status(root, cfg, nightly, status, error)
+
+
+def _record_status(root, cfg, nightly, status, error):
+    """record_status's work, done while holding _STATUS_LOCK."""
     data = load_status(root)
     key = status_key(cfg, nightly)
     st = data.get(key, {})
@@ -3712,7 +3821,7 @@ def record_status(root, cfg, nightly, status, error=""):
         st = {"fails": 0, "last_ok": now}
     data[key] = st if st.get("fails") else {"fails": 0, "last_ok": st.get("last_ok", now)}
     try:
-        (root / STATUS_FILE).write_text(json.dumps(data, indent=2))
+        write_safely(root / STATUS_FILE, json.dumps(data, indent=2))
     except OSError:
         pass
 
@@ -3833,7 +3942,7 @@ def save_selection(root, sel):
     """Write selection.json (keys starting with _ are not saved)."""
     root.mkdir(parents=True, exist_ok=True)
     clean = {k: v for k, v in sel.items() if not k.startswith("_")}
-    (root / SELECTION_FILE).write_text(json.dumps(clean, indent=2))
+    write_safely(root / SELECTION_FILE, json.dumps(clean, indent=2))
 
 
 def _ask(prompt):
@@ -4406,6 +4515,12 @@ EVERYDAY USE
       Download only the one build of each emulator that fits this computer
       (its OS, CPU and, on Linux, your distribution's package type).
 
+  python3 emu_tracker.py --explain --only pcsx2
+      Show how each file of PCSX2's latest release is sorted (OS, Linux package
+      type, CPU type, extras) and whether a run would download it - and if not,
+      why. Marks the one file that fits this computer best. Downloads nothing.
+      Useful when a file is missed or lands in the wrong folder.
+
   python3 emu_tracker.py --bios <folder>
       Check the BIOS files in a folder: which are good, which have the wrong
       name or the wrong contents (add --all to see what each system can use).
@@ -4702,6 +4817,78 @@ def write_reference_files(root, selected, sel):
 
 
 # --------------------------------------------------------------------------
+# One copy at a time
+# The app and the command line can both update the same collection - a scheduled run while
+# the app is downloading, say. Two of them writing the same manifest or _archive folder at
+# once could lose files, so whoever starts work holds a lock on LOCK_FILE in the emulators
+# folder, and the other is told to try later. The operating system lets go of the lock when
+# the program ends, even after a crash or power cut, so a leftover file never blocks anything.
+# --------------------------------------------------------------------------
+LOCK_FILE = ".emu-tracker.lock"
+
+
+class FolderBusy(RuntimeError):
+    """Another copy of Emu Tracker is working on this collection."""
+    def __init__(self):
+        super().__init__("another copy of Emu Tracker (the app or the command line) is updating "
+                         "this collection - try again when it has finished")
+
+
+def _try_lock(f):
+    """Lock open file `f` for this program. False if another program holds it. True also when
+    the drive can't lock files at all (some network shares): then we carry on without."""
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError as e:
+        if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EACCES, errno.EDEADLK):
+            return False                       # (EDEADLK is how Windows says "someone has it")
+        LOG.warning(f"can't lock {LOCK_FILE} ({e}) - carrying on without")
+        return True
+
+
+class CollectionLock:
+    """The lock described above, shared by everything in this program. The app runs several
+    jobs at once: the first one to start takes the lock, the last one to finish gives it back,
+    so an open but idle window never holds up a scheduled run.
+        with COLLECTION_LOCK.hold(root): ...     # raises FolderBusy if another copy has it"""
+    def __init__(self):
+        self._guard = threading.Lock()
+        self._users = 0
+        self._file = None
+
+    @contextlib.contextmanager
+    def hold(self, root):
+        with self._guard:
+            if not self._users:
+                root = Path(root)
+                root.mkdir(parents=True, exist_ok=True)
+                f = open(root / LOCK_FILE, "a+")
+                if not _try_lock(f):
+                    f.close()
+                    raise FolderBusy()
+                self._file = f
+            self._users += 1
+        try:
+            yield
+        finally:
+            with self._guard:
+                self._users -= 1
+                if not self._users:
+                    self._file.close()          # closing the file lets go of the lock
+                    self._file = None
+
+
+COLLECTION_LOCK = CollectionLock()
+
+
+# --------------------------------------------------------------------------
 # Entry point
 # --------------------------------------------------------------------------
 def add_custom_from_cli(ap, args, root):
@@ -4743,13 +4930,55 @@ def _best_names(rel):
     return {best.name} if best else set()
 
 
-def run_once(args, root, keys, oses, formats, sides):
-    """keys: emulators to check. sides: the launchers and ROM tools to check,
+def explain(cfg, nightly, oses, formats):
+    """--explain: how each file of the latest release was sorted (OS, Linux package type, CPU,
+    extras), whether a run with your settings would download it and if not why, and which one
+    file fits this computer best. Downloads and changes nothing - for when a file lands in the
+    wrong place or is missed, e.g. after a project renames its downloads."""
+    global DROPPED
+    label = cfg.get("nightly_label", "nightly") if nightly else "stable"
+    print(f"\n== {cfg['name']} ({label}) ==")
+    if cfg.get("retired") or cfg.get("manual"):
+        print(f"  Nothing to sort: {cfg.get('retired') or cfg.get('manual')}")
+        return
+    DROPPED = []
+    try:
+        rel = fetch_release(cfg, nightly)
+    finally:
+        dropped, DROPPED = DROPPED, None
+    if rel is None:
+        print("  This source has nothing configured for that channel.")
+        return
+    print(f"  Latest: {rel.version}")
+    why, fallbacks, _ = choose_files(rel.assets, oses, formats)
+    best = best_for_this_pc(rel)
+    for a in rel.assets:
+        os_note = a.os
+        if a.os != "Other" and detect_os(a.name) is None:
+            os_note += " (the name doesn't say; this entry's default)"
+        facts = [os_note]
+        if a.os == "Linux":
+            facts.append(f"type {linux_format(a.name)}")
+        cpu = detect_cpu(a.name)
+        facts.append(f"CPU {cpu}" if cpu else "CPU not in the name")
+        if a.extra:
+            facts.append(f"extra: {EXTRA_DIRS.get(a.extra, a.extra)}")
+        verdict = "would download" if not why[id(a)] else f"skipped: {why[id(a)]}"
+        print(f"  {a.name}\n      {', '.join(facts)} -> {verdict}"
+              + ("  [best for this PC]" if a is best else ""))
+    for os_name, names in fallbacks:
+        print(f"  (no {'/'.join(SETTINGS['cpu'])} build for {os_name}, so all {len(names)} taken)")
+    for name, reason in dropped:
+        print(f"  {name}\n      dropped: {reason}")
+    if best is None:
+        print(f"  No file here runs on this computer ({HOST_OS} {HOST_CPU}).")
+
+
+def run_jobs(args, root, keys, sides):
+    """What a run checks, in order: (cfg, folder it goes in, nightly) for each emulator, then
+    each launcher, then each ROM tool, with each group's title (a str) before it.
+    keys: emulators to check. sides: the launchers and ROM tools to check,
     {"launcher": {key: "stable"|"prerelease"|"both"}, "tool": {...}}."""
-    if not args.check:
-        LOG.info(f"run started: {len(keys)} emulator(s), "
-                 + "".join(f"{len(sides.get(kind) or {})} {side['one']}(s), " for kind, side in SIDE_LISTS.items())
-                 + ", ".join(oses) + (" (nightly)" if args.nightly else ""))
     if getattr(args, "both_channels", False):     # data hoard: stable + nightly where there is one
         jobs = [(EMULATORS[k], root, n) for k in keys
                 for n in ([False, True] if EMULATORS[k].get("source") in NIGHTLY_SOURCES else [False])]
@@ -4767,6 +4996,16 @@ def run_once(args, root, keys, oses, formats, sides):
                 jobs.append((cfg, folder_of(root, kind), False))
             if versions in ("prerelease", "both"):
                 jobs.append((cfg, folder_of(root, kind), True))
+    return jobs
+
+
+def run_once(args, root, keys, oses, formats, sides):
+    """Check and update everything in run_jobs() (the arguments are the same; see there)."""
+    if not args.check:
+        LOG.info(f"run started: {len(keys)} emulator(s), "
+                 + "".join(f"{len(sides.get(kind) or {})} {side['one']}(s), " for kind, side in SIDE_LISTS.items())
+                 + ", ".join(oses) + (" (nightly)" if args.nightly else ""))
+    jobs = run_jobs(args, root, keys, sides)
     counts = {}
     for job in jobs:
         if isinstance(job, str):
@@ -4848,6 +5087,9 @@ def main():
                     help="what to do with older versions when an update arrives "
                          "(default: ask; non-interactive runs archive)")
     ap.add_argument("--prune", action="store_true", help="shortcut for --old-versions delete")
+    ap.add_argument("--explain", action="store_true",
+                    help="show how each file of the latest release is sorted and whether it would be "
+                         "downloaded, and why; downloads nothing")
     ap.add_argument("--this-pc", action="store_true",
                     help="download only the one build of each emulator that fits this computer best "
                          "(as 'Get for this PC' in the app)")
@@ -4968,7 +5210,11 @@ def main():
         if not keep:
             sys.exit("--trim: the number of old versions to keep is 'all'. Give one with --keep N "
                      "(or set it with --select / in the app).")
-        n, freed = trim_archives(root, keep, dry_run=args.check)
+        try:
+            with contextlib.nullcontext() if args.check else COLLECTION_LOCK.hold(root):
+                n, freed = trim_archives(root, keep, dry_run=args.check)
+        except FolderBusy as e:
+            sys.exit(f"--trim: {e}")
         if args.check:
             print(f"Would remove {n} old version(s), freeing {human(freed)} (keeping the last {keep} of each).")
         else:
@@ -5029,6 +5275,18 @@ def main():
               f"launcher(s) and {len(sides['tool'])} ROM tool(s), stable + nightly, {', '.join(oses)}"
               + (", with extras" if args.hoard else ", no extras"))
 
+    if args.explain:                  # look only: no lock needed, nothing is written
+        for job in run_jobs(args, root, keys, sides):
+            if isinstance(job, str):
+                print(f"\n---- {job} ----")
+                continue
+            cfg, _base, nightly = job
+            try:
+                explain(cfg, nightly, oses, formats)
+            except Exception as e:
+                print(f"  !! {cfg['name']}: {e}")
+        return
+
     while True:
         print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] Checking {len(keys)} emulator(s)"
               + "".join(f", {len(sides[kind])} {side['one']}(s)" for kind, side in SIDE_LISTS.items()
@@ -5038,7 +5296,14 @@ def main():
               f"GitHub token: none - GitHub allows 60 checks an hour (paste one into {token_file()})")
         if not args.check:
             LOG.info(f"GitHub token: {'found' if token_source else 'none'}")
-        run_once(args, root, keys, oses, formats, sides)
+        try:
+            with contextlib.nullcontext() if args.check else COLLECTION_LOCK.hold(root):
+                run_once(args, root, keys, oses, formats, sides)
+        except FolderBusy as e:
+            print(f"Skipped this run: {e}.")
+            LOG.warning(f"run skipped: {e}")
+            if not args.watch:
+                sys.exit(1)
         write_reference_files(root, selected, sel)
         if not args.watch:
             break
