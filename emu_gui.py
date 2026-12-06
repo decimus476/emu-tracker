@@ -254,19 +254,8 @@ def pick_json_file(parent, title, start, save=False):
 # Where the GUI keeps its own files
 # --------------------------------------------------------------------------
 def config_dirs():
-    """(settings folder, cache folder) in each OS's usual place:
-    Linux    ~/.config/emu-tracker            ~/.cache/emu-tracker      (XDG_* respected)
-    Windows  %APPDATA%\\Emu Tracker           %LOCALAPPDATA%\\Emu Tracker\\cache
-    macOS    ~/Library/Application Support/Emu Tracker   ~/Library/Caches/Emu Tracker"""
-    home = Path.home()
-    if sys.platform == "win32":
-        roaming = Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming")
-        local = Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
-        return roaming / APP_NAME, local / APP_NAME / "cache"
-    if sys.platform == "darwin":
-        return home / "Library" / "Application Support" / APP_NAME, home / "Library" / "Caches" / APP_NAME
-    return (Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / APP_ID,
-            Path(os.environ.get("XDG_CACHE_HOME") or home / ".cache") / APP_ID)
+    """(settings folder, cache folder): see emu_tracker.app_dirs (the CLI reads them too)."""
+    return T.app_dirs()
 
 
 CONFIG_DIR, CACHE_DIR = config_dirs()
@@ -2643,7 +2632,7 @@ class MainWindow(QMainWindow):
         # this constructor does (the signal is queued and handled once the window runs)
         self.bridge.icon_ready.connect(self.on_icon)
         self.load_cached_definitions()
-        self.bootstrap_root()
+        self.sync_token_file()
         self.apply_backend()
 
         central = QWidget()
@@ -2743,14 +2732,19 @@ class MainWindow(QMainWindow):
         self._health = T.load_status(self.cfg.root) if self.cfg.root else {}
 
     # -- settings --
-    def bootstrap_root(self):
-        """Import a token from the download folder's github_token.txt if the GUI has none."""
-        root = self.cfg.root
-        if root and not self.cfg["token"]:
-            tok = T._read_token_file(root / T.TOKEN_FILE)
-            if tok:
+    def sync_token_file(self):
+        """The token is shared with the command line through T.token_file() (in the settings
+        folder, never the download folder). A token put there - e.g. by the command line -
+        wins; otherwise the app's own token is written there."""
+        try:
+            tok = T._read_token_file(T.token_file())
+            if tok and tok != self.cfg["token"]:
                 self.cfg["token"] = tok
                 self.cfg.save()
+            elif self.cfg["token"] and not tok:
+                T.save_github_token(self.cfg["token"])
+        except OSError as e:
+            print(f"!! couldn't update {T.token_file()}: {e}")
 
     def apply_backend(self):
         cfg, root = self.cfg, self.cfg.root
@@ -2842,14 +2836,10 @@ class MainWindow(QMainWindow):
         self.cfg["token"] = token
         self.cfg.save()
         self.apply_backend()
-        root = self.cfg.root
-        if root and root.exists():          # the command-line script reads it from here
-            p = root / T.TOKEN_FILE
-            try:
-                p.write_text(T.TOKEN_TEMPLATE + (token + "\n" if token else ""), encoding="utf-8")
-                os.chmod(p, 0o600)
-            except OSError as e:
-                print(f"!! couldn't write {p}: {e}")
+        try:
+            T.save_github_token(token)      # shared with the command line
+        except OSError as e:
+            print(f"!! couldn't write {T.token_file()}: {e}")
         self.update_status()
 
     def set_root(self, path):
@@ -2864,11 +2854,7 @@ class MainWindow(QMainWindow):
                 return
         self.cfg["root"] = path
         self.cfg.save()
-        self.bootstrap_root()
         self.apply_backend()
-        if self.cfg["token"] and self.cfg.root and not T._read_token_file(self.cfg.root / T.TOKEN_FILE):
-            tok, self.cfg["token"] = self.cfg["token"], ""
-            self.set_token(tok)
         self.settings_page.root_edit.setText(path)
         self.settings_page.token_edit.setText(self.cfg["token"])
         self.settings_page.unpack.blockSignals(True)       # may differ per download folder

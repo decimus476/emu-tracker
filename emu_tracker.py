@@ -501,6 +501,31 @@ def http_open(url, retries=2, timeout=20, plain_ua=False, extra_headers=None):
     raise last
 
 
+def app_dirs():
+    """(settings folder, cache folder) of the desktop app, in each OS's usual place:
+    Linux    ~/.config/emu-tracker            ~/.cache/emu-tracker      (XDG_* respected)
+    Windows  %APPDATA%\\Emu Tracker           %LOCALAPPDATA%\\Emu Tracker\\cache
+    macOS    ~/Library/Application Support/Emu Tracker   ~/Library/Caches/Emu Tracker"""
+    home = Path.home()
+    if sys.platform == "win32":
+        roaming = Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming")
+        local = Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
+        return roaming / "Emu Tracker", local / "Emu Tracker" / "cache"
+    if sys.platform == "darwin":
+        return home / "Library" / "Application Support" / "Emu Tracker", home / "Library" / "Caches" / "Emu Tracker"
+    return (Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "emu-tracker",
+            Path(os.environ.get("XDG_CACHE_HOME") or home / ".cache") / "emu-tracker")
+
+
+def app_download_folder():
+    """The download folder chosen in the desktop app (its gui.json), or None if it has none."""
+    try:
+        root = json.loads((app_dirs()[0] / "gui.json").read_text(encoding="utf-8")).get("root")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return Path(root).expanduser() if isinstance(root, str) and root.strip() else None
+
+
 def _read_token_file(path):
     """The token in a github_token.txt: the first line that isn't blank or a # comment."""
     try:
@@ -510,7 +535,7 @@ def _read_token_file(path):
     return next((l.strip() for l in lines if l.strip() and not l.strip().startswith("#")), "")
 
 
-TOKEN_TEMPLATE = """# GitHub token for emu_tracker.py (optional)
+TOKEN_TEMPLATE = """# GitHub token for Emu Tracker - the app and the command line (optional)
 #
 # Without a token GitHub allows 60 checks an hour - not enough for a full run.
 # With one it allows 5,000.
@@ -525,15 +550,36 @@ TOKEN_TEMPLATE = """# GitHub token for emu_tracker.py (optional)
 """
 
 
-def load_github_token(root):
-    """Read the GitHub token from <root>/github_token.txt, creating the file (with
-    instructions, no token) if it doesn't exist. Returns the file path, or "" if no
-    token is in it."""
-    path = root / TOKEN_FILE
+def token_file():
+    """Where the GitHub token is kept: github_token.txt in the app's settings folder
+    (e.g. ~/.config/emu-tracker/), shared by the app and the command line. Never in the
+    download folder, which may be on a shared drive."""
+    return app_dirs()[0] / TOKEN_FILE
+
+
+def _write_private(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    try:
+        os.chmod(tmp, 0o600)             # no effect on Windows
+    except OSError:
+        pass
+    tmp.replace(path)
+
+
+def save_github_token(token):
+    """Write the token (or none) to token_file(), with the instructions above it."""
+    _write_private(token_file(), TOKEN_TEMPLATE + (token + "\n" if token else ""))
+
+
+def load_github_token():
+    """Read the GitHub token from token_file(), creating the file (with instructions,
+    no token) if it doesn't exist. Returns the file path, or "" if no token is in it."""
+    path = token_file()
     if not path.exists():
         try:
-            root.mkdir(parents=True, exist_ok=True)
-            path.write_text(TOKEN_TEMPLATE, encoding="utf-8")
+            _write_private(path, TOKEN_TEMPLATE)
         except OSError:
             pass
     token = _read_token_file(path)
@@ -568,7 +614,7 @@ _TOKEN_NEVER = {"set": False}
 def ask_for_github_token(root, sel):
     """No token yet and someone is at the keyboard: wait while they paste one into
     github_token.txt, then check it. Returns the token's source ("" if none)."""
-    path = root / TOKEN_FILE
+    path = token_file()
     print("\nNo GitHub token found. Without one, GitHub allows only 60 checks an hour, which")
     print("isn't enough to check every emulator and launcher. A token raises it to 5,000.")
     print("\n  1. Make a token: github.com > Settings > Developer settings > Personal access")
@@ -588,19 +634,19 @@ def ask_for_github_token(root, sel):
                 save_selection(root, sel)
             else:                        # first run: saved once your selection is made
                 _TOKEN_NEVER["set"] = True
-            print(f"  OK, I won't ask again. You can still paste a token into {TOKEN_FILE} any time.")
+            print(f"  OK, I won't ask again. You can still paste a token into {path} any time.")
             return ""
         if answer:
             print("  Please press Enter, or type s or n.")
             continue
-        source = load_github_token(root)
+        source = load_github_token()
         if not source:
             print(f"  No token in {path} yet - is the file saved? (Lines starting with # are ignored.)")
             continue
         ok, message = check_github_token()
         print(f"  {message}")
         if ok is False:
-            print(f"  Fix the token in {TOKEN_FILE}, save it, then press Enter again.")
+            print(f"  Fix the token in {path}, save it, then press Enter again.")
             GITHUB.update(token="", source="")
             continue
         return source
@@ -3667,7 +3713,8 @@ RUNNING ON A SCHEDULE
 OTHER OPTIONS
 -------------
   --dir <folder>
-      Use a different download folder (default: ./Emulators).
+      Use a different download folder. Without it, the folder chosen in the app
+      (Settings > Download location) is used, or ./Emulators if none is set.
 
   GitHub token
       Without one, GitHub allows 60 checks an hour - not enough for a full run.
@@ -3675,15 +3722,16 @@ OTHER OPTIONS
       settings > Personal access tokens > Fine-grained tokens > Generate new token.
       Repository access: "Public repositories (read-only)"; no permissions needed.
 
-      Paste the token into {TOKEN_FILE} in this folder, on its own line (the
-      script creates the file with these instructions; lines starting with # are
-      ignored). While there is no token, the script waits at the start of each run
+      Paste the token into {token_file()}
+      on its own line (the script creates the file with these instructions; lines
+      starting with # are ignored). The app's Settings > GitHub API token uses the
+      same file. It is never kept in the download folder, which may be shared. While there is no token, the script waits at the start of each run
       for you to paste one, then checks it with GitHub before downloading anything.
       This is the first question the script asks. Answer s to skip that run, or n
       to stop being asked (saved in {SELECTION_FILE}).
       Scheduled runs never wait. Each run says whether a token was found (never
       the token itself).
-      Keep {TOKEN_FILE} private. If the token is ever shared, revoke it on
+      Keep that file private. If the token is ever shared, revoke it on
       GitHub and make a new one.
 
 
@@ -3700,7 +3748,6 @@ FILES IN THIS FOLDER
   {SYSTEMS_FILE:<16} your emulators, their versions, and which systems each one covers
   {README_FILE:<16} this file
   {SELECTION_FILE:<16} your saved selection (change it with --select)
-  {TOKEN_FILE:<16} your GitHub token (optional, see OTHER OPTIONS)
   {LOG_FILE:<16} what each run downloaded, archived, deleted or failed on
                    (older logs: {LOG_FILE}.1, .2, .3)
   {STATUS_FILE:<16} when each download source last worked, and how many runs
@@ -3805,7 +3852,8 @@ def main():
     selected emulator and launcher - once, or every N hours with --watch.
     """
     ap = argparse.ArgumentParser(description="Download and update emulators.")
-    ap.add_argument("--dir", default="Emulators", help="root download folder (default: ./Emulators)")
+    ap.add_argument("--dir", help="root download folder (default: the one set in the app, "
+                                   "else ./Emulators)")
     ap.add_argument("--select", action="store_true",
                     help="change your saved choices (emulators, OSes, Linux formats, CPU types, "
                          "archive limit, unpacking, extras, launchers)")
@@ -3853,12 +3901,24 @@ def main():
     args = ap.parse_args()
 
     POLICY["mode"] = "delete" if args.prune else args.old_versions
-    root = Path(args.dir).resolve()
+    if args.dir:
+        root = Path(args.dir).expanduser().resolve()
+    elif (app_root := app_download_folder()):
+        if not app_root.is_dir():                    # e.g. a drive that isn't mounted
+            ap.error(f"the app's download folder {app_root} isn't there (is the drive connected?). "
+                     f"Connect it, or choose a folder with --dir.")
+        root = app_root.resolve()
+        print(f"Download folder: {root} (set in the app; use --dir for another)")
+    else:
+        root = Path("Emulators").resolve()
     interactive = sys.stdin.isatty()
     setup_log(root)
     move_launchers_folder(root)
     load_custom_emulators(root)
-    token_source = load_github_token(root)
+    token_source = load_github_token()
+    if (root / TOKEN_FILE).exists():
+        print(f"Note: {root / TOKEN_FILE} is no longer used. The GitHub token is now kept in\n"
+              f"      {token_file()} (private to you). Move it there and delete the old file.")
 
     sel = load_selection(root)
     if args.select and not interactive:
@@ -3937,10 +3997,10 @@ def main():
         print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] Checking {len(keys)} emulator(s)"
               + (f" and {len(launchers)} launcher(s)" if launchers else "")
               + f" for {', '.join(oses)} -> {root}")
-        print(f"GitHub token: found in {TOKEN_FILE}" if token_source else
-              f"GitHub token: none - GitHub allows 60 checks an hour (paste one into {TOKEN_FILE})")
+        print(f"GitHub token: found in {token_source}" if token_source else
+              f"GitHub token: none - GitHub allows 60 checks an hour (paste one into {token_file()})")
         if not args.check:
-            LOG.info(f"GitHub token: {'found in ' + TOKEN_FILE if token_source else 'none'}")
+            LOG.info(f"GitHub token: {'found' if token_source else 'none'}")
         run_once(args, root, keys, oses, formats, launchers)
         write_reference_files(root, selected, sel)
         if not args.watch:

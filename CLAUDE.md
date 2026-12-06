@@ -80,6 +80,12 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
   Flatpak, archive; never another distro's packages.
 - **.7z checks**: 7-Zip (`7zz`, 23+) first, then py7zr. A compression method neither can read is
   noted, not failed (e.g. the ARM64 filter in Windows-on-ARM builds).
+- **CLI and app share a folder**: without `--dir`, the CLI uses the download folder from the app's
+  `gui.json` (`T.app_download_folder()`; `T.app_dirs()` is the one place that knows where the app's
+  settings live), else `./Emulators`. If that folder is missing (drive not connected), it stops.
+- **GitHub token**: only in `T.token_file()` = `<settings folder>/github_token.txt` (0600), shared by
+  app and CLI; never in the download folder (often a network share where chmod does nothing). The
+  app also keeps it in `gui.json`; at start-up a token in the file wins (`sync_token_file`).
 - **Networking**: the GUI sorts IPv4 addresses first (`_prefer_ipv4`) – Python otherwise stalls on
   networks with a broken IPv6 route. The CLI doesn't do this yet.
 - **Bundled builds** (PyInstaller): `_use_bundled_certs` points `SSL_CERT_FILE` at certifi; the AppImage

@@ -343,20 +343,24 @@ Linux package types and CPU types you choose. It's ideal for scheduled runs. Run
 `python emu_tracker.py` from source, or as `emu-tracker cli` when installed:
 
 ```sh
-emu-tracker cli --dir ~/Emulators            # first run: choose emulators, OSes etc., then download
-emu-tracker cli --dir ~/Emulators            # later runs: download anything new
-emu-tracker cli --dir ~/Emulators --select   # change your choices
-emu-tracker cli --dir ~/Emulators --check    # dry run: show what's new, download nothing
-emu-tracker cli --dir ~/Emulators --list     # show what you have
-emu-tracker cli --dir ~/Emulators --verify   # check every file against its checksum
+emu-tracker cli              # first run: choose emulators, OSes etc., then download
+emu-tracker cli              # later runs: download anything new
+emu-tracker cli --select     # change your choices
+emu-tracker cli --check      # dry run: show what's new, download nothing
+emu-tracker cli --list       # show what you have
+emu-tracker cli --verify     # check every file against its checksum
 ```
+
+It uses the download folder chosen in the app (**Settings > Download location**) and the app's
+GitHub token, so the app and the command line share one collection. If the app has no
+folder set, it uses `./Emulators`; `--dir ~/somewhere` picks any other folder.
 
 Your choices are saved in `selection.json` in the download folder. The most useful options
 (`--help` lists them all):
 
 | Option | Effect (this run only, unless noted) |
 |---|---|
-| `--dir DIR` | the download folder (default `./Emulators`) |
+| `--dir DIR` | the download folder (default: the one set in the app, else `./Emulators`) |
 | `--select` | change your saved choices (saved) |
 | `--only dolphin pcsx2 …` | limit to these emulators / launchers |
 | `--os windows linux …` | limit to these operating systems |
@@ -398,8 +402,10 @@ hour**, which is not enough to check every emulator more than once. With a token
 To make one: github.com → **Settings → Developer settings → Personal access tokens →
 Fine-grained tokens → Generate new token**. Set **Repository access** to **"Public repositories
 (read-only)"**. No permissions are needed. Give it an expiry date. Paste it into
-**Settings → GitHub API token** in the app, or into `github_token.txt` in the download folder
-for the command-line tool. The app writes it there for you too.
+**Settings → GitHub API token** in the app, or into `github_token.txt` in the app settings folder
+(see [Where files are kept](#where-files-are-kept); on Linux `~/.config/emu-tracker/github_token.txt`).
+The app and the command-line tool both use that file. The token is never kept in the download
+folder, which may be on a shared drive.
 
 ---
 
