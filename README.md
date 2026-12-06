@@ -126,10 +126,11 @@ GitHub (set by `APP_REPO` in `emu_gui.py`).
 |---|---|---|
 | NixOS / Nix | flake | ✅ tested |
 | Debian 13+, Ubuntu 24.10+ | `.deb` | ✅ tested on Debian 13 |
+| Fedora 39+, openSUSE Tumbleweed / Leap 16 | `.rpm` | ✅ tested on Fedora 45 and openSUSE Tumbleweed |
 | Arch Linux and derivatives | `PKGBUILD` / `.pkg.tar.zst` | ✅ tested on Arch |
 | Most Linux distributions | AppImage | ✅ tested on Debian 12 and Arch |
-| Windows 10 / 11 | – | run from source; packaged build not available yet |
-| macOS | – | run from source; packaged build not available yet |
+| Windows 10 / 11 (x64) | `.zip` | built and start-up tested automatically; not yet tried on a real PC |
+| macOS (Apple Silicon) | `.dmg` | built and start-up tested automatically; not yet tried on a real Mac |
 
 After installing, start **Emu Tracker** from your applications menu, or run `emu-tracker` in a
 terminal.
@@ -172,8 +173,8 @@ in their repositories. On older versions, use the [AppImage](#any-linux-distribu
 sudo apt install ./emu-tracker_1.0.0_all.deb
 ```
 
-`apt` installs the dependencies (Python and PySide6) for you. The package is tiny (about
-115 KB) because it uses your system's Qt. To remove it: `sudo apt remove emu-tracker`.
+`apt` installs the dependencies (Python and PySide6) for you. The package is small (about
+600 KB) because it uses your system's Qt. To remove it: `sudo apt remove emu-tracker`.
 
 ### Fedora and openSUSE (.rpm)
 
@@ -227,11 +228,40 @@ one.
 
 ### Windows and macOS
 
-Packaged builds (a Windows `.zip` with `emu-tracker.exe`, a macOS `.dmg`) are prepared in
-`packaging/windows` and `packaging/macos` but haven't been built and tested yet. Until then, run
-Emu Tracker [from source](#from-source-any-operating-system). The app is written to work on
-both, using the usual settings folders on each, but this hasn't been tested on a real Windows
-or Mac machine yet.
+Download them from the [Releases page](https://github.com/decimus476/emu-tracker/releases)
+(under **Assets** of the latest release). They include Python and Qt, so nothing else is needed.
+Each build is checked automatically that it starts, but neither has been tried on a real Windows
+PC or Mac yet, so please report anything that doesn't work.
+
+The builds aren't signed (that needs paid certificates from Microsoft and Apple), so both systems
+warn the first time you open the app. This is expected:
+
+**Windows 10 / 11 (64-bit):**
+
+1. Download `Emu_Tracker-<version>-windows-x64.zip` and unzip it anywhere, e.g. in your
+   Documents folder. Keep the files of the `emu-tracker` folder together.
+2. Open `emu-tracker.exe` in that folder.
+3. If Windows shows **"Windows protected your PC"**, click **More info**, then **Run anyway**.
+   It only asks the first time.
+
+**macOS (Apple Silicon: M1 or newer):**
+
+1. Download `Emu_Tracker-<version>-macos-arm64.dmg`, open it, and drag **Emu Tracker** into
+   **Applications**.
+2. Open it. macOS says it can't verify the app; click **Done** (not *Move to Trash*).
+3. Open **System Settings → Privacy & Security**, scroll down to the message about Emu Tracker
+   and click **Open Anyway**, then confirm. (On macOS 14 or older you can instead Control-click
+   the app, choose **Open**, then **Open** again.) It only asks the first time.
+
+If macOS says the app **"is damaged and can't be opened"**, run this once in Terminal, then open
+it again:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/Emu Tracker.app"
+```
+
+Intel Macs: there's no build for them yet; run Emu Tracker
+[from source](#from-source-any-operating-system).
 
 ### From source (any operating system)
 
@@ -435,13 +465,14 @@ Everything needed to build the packages is in `packaging/`. Build output goes to
 |---|---|
 | Nix | `nix build` |
 | `.deb` | `packaging/deb/build.sh` (needs `dpkg-deb`) |
+| `.rpm` | `packaging/rpm/build.sh` (needs podman or docker; builds inside Fedora) |
 | Arch | `packaging/arch/build.sh` (on Arch) |
 | AppImage | `packaging/appimage/build.sh` (needs podman or docker; builds inside Ubuntu 22.04) |
 | Windows | `packaging\windows\build.ps1` (on Windows) |
 | macOS | `packaging/macos/build.sh` (on a Mac) |
 
-[`packaging/README.md`](packaging/README.md) has the details, including how to publish releases
-so the app's update check and online emulator list work.
+[`packaging/README.md`](packaging/README.md) has the details, including how to make a release
+and update the online emulator list.
 
 The version number is `__version__` in `emu_gui.py`. Raise it for every release, so package
 managers treat a new build as an upgrade.

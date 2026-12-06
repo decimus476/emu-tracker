@@ -29,7 +29,8 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
     `deleteLater()` doesn't run under `processEvents()`, so widgets being removed are also hidden
     and unparented (see `clear_layout`, `BottomPanel.remove_row`).
   - Packages are tested by installing them in clean containers (`podman`/`docker`:
-    `debian:trixie`, `archlinux:latest`, `debian:12` for the AppImage).
+    `debian:trixie`, `archlinux:latest`, `fedora:latest` and `opensuse/tumbleweed` for the `.rpm`,
+    `debian:12` for the AppImage).
 - Syntax check: `python3 -c "import ast; ast.parse(open('emu_gui.py').read())"`.
   The AppImage is built with **Python 3.10** (Ubuntu 22.04), so newer syntax breaks only that build –
   e.g. reusing the f-string's own quotes inside `{}` (`f"{C["x"]}"`, 3.12+). Check with:
@@ -125,8 +126,6 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
 
 ## Ideas not done yet
 
-- README: point the Windows/macOS install sections at the Releases page, with first-launch steps for
-  unsigned apps (Windows SmartScreen "More info → Run anyway"; macOS right-click → Open).
 - Workflow: if a release for the tag already exists, attach the packages instead of failing.
 - CLI parity with the app: `--this-pc` (best build per emulator), IPv4-first networking, the online
   emulator list, an app-update notice, `--add-github NAME owner/repo` / `--add-link NAME URL`.

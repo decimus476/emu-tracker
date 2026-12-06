@@ -9,12 +9,14 @@ All build output goes to `dist/`. The version comes from `__version__` in `emu_g
 | `.rpm` (native) | `packaging/rpm/build.sh` (needs podman or `CONTAINER=docker`; builds in a Fedora container) | any Linux with podman/docker | Fedora 39+, openSUSE Tumbleweed / Leap 16 | ✅ Fedora 45, Tumbleweed |
 | Arch (native) | `packaging/arch/build.sh`, then `sudo pacman -U dist/emu-tracker-*-any.pkg.tar.zst` | Arch | Arch and derivatives | ✅ Arch |
 | AppImage | `packaging/appimage/build.sh` (needs podman or `CONTAINER=docker`) | any Linux with podman/docker | most distros from ~2022 on (glibc 2.35+) | ✅ Debian 12, Arch |
-| Windows | `packaging\windows\build.ps1` | Windows | Windows 10/11 | ❌ not yet |
-| macOS | `packaging/macos/build.sh` | macOS | macOS (the Mac's own CPU type) | ❌ not yet |
+| Windows | `packaging\windows\build.ps1` | Windows | Windows 10/11 | CI: starts and runs; not on a real PC yet |
+| macOS | `packaging/macos/build.sh` | macOS | macOS (the Mac's own CPU type; CI builds Apple Silicon) | CI: starts and runs; not on a real Mac yet |
 
 Notes
 - The native `.deb`, `.rpm` and Arch packages are pure Python and use the distro's own PySide6, so they
-  are tiny (~130 KB). The AppImage, Windows and macOS builds bundle Python + Qt (~50 MB).
+  are small (about 600 KB, mostly the icon). The AppImage, Windows and macOS builds bundle Python + Qt (~50 MB).
+- The `.rpm` is built in a Fedora container and depends on `python3dist(pyside6)`, which both
+  Fedora (`python3-pyside6`) and openSUSE (`python3xx-pyside6`) provide, so one package fits both.
 - The AppImage is built in an Ubuntu 22.04 container: an AppImage only runs on systems with a
   glibc at least as new as the one it was built against, so it is built on an old one.
 - Bundled builds can run the command-line tracker as `emu-tracker cli [options]`
@@ -23,14 +25,36 @@ Notes
 - Bundled builds include Qt / PySide6 (LGPL-3.0); their licence files are copied into the
   AppImage (`usr/share/licenses/emu-tracker`).
 
-## Publishing on GitHub (switches on app updates and the online emulator list)
+## Releases and the online emulator list
 
-1. Set `APP_REPO = "owner/repo"` near the top of `emu_gui.py`.
-2. App update check: publish releases with tags like `v1.1.0`. The app compares the latest
-   release's tag with `__version__` once a day (or via Settings > About) and shows a
-   "new version available" button linking to the release page.
-3. Emulator list: `definitions/emulators.json` on the `main` branch is downloaded once a day.
-   Regenerate it after changing `EMULATORS` / `LAUNCHERS` in `emu_tracker.py`:
-   `python3 packaging/export_definitions.py`. It is plain JSON, checked entry by entry
-   (known keys and sources only, https links only); it can add or change entries, not
-   remove them. Set `min_app_version` in it if a change needs a newer app.
+The app checks this GitHub repository (`APP_REPO` near the top of `emu_gui.py`) for two things.
+
+**Making a release.** Raise `__version__` in `emu_gui.py`, commit and push. Then tag the commit
+and push the tag:
+
+```sh
+git tag v1.1.0 && git push origin v1.1.0
+```
+
+The tag must match `__version__` (with a `v` in front), or the release job stops. The workflow
+(`.github/workflows/build.yml`) builds every package and publishes the GitHub Release with them
+attached. Don't use GitHub's "Create a new release" button: the workflow creates the release
+itself and fails if one already exists.
+
+**App update check.** Once a day (or via Settings > About > Check for app updates) the app
+compares the latest release's tag with its own `__version__`, and shows a "new version
+available" button linking to the release page when there's a newer one.
+
+**Online emulator list.** `definitions/emulators.json` on the `main` branch is downloaded once
+a day, so emulator entries can be added or fixed without a new release. Regenerate it after
+changing `EMULATORS` / `LAUNCHERS` in `emu_tracker.py`, and commit it:
+
+```sh
+python3 packaging/export_definitions.py
+```
+
+It is plain JSON, checked entry by entry (known keys and sources only, https links only); it can
+add or change entries, not remove them. Set `min_app_version` in it if a change needs a newer app.
+
+**Forks:** set `APP_REPO = "owner/repo"` to your own repository, so update checks and the
+emulator list come from there.
