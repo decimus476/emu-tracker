@@ -361,8 +361,9 @@ Click an entry to expand it:
 
 The toolbar has search, filters (**★ Favourites**, **Installed**, **Updates**,
 **Show hidden**), **Check for updates**, **Update all**, **+ Custom** (add your own emulator,
-launcher or ROM tool from a GitHub repository or download links, on each tab) and, on the
-Emulators tab, **Verify files**.
+launcher or ROM tool from a GitHub repository or download links, on each tab) and **Verify
+files** (checks that tab's downloaded and archived files against their checksums;
+`--verify` on the command line checks all three folders).
 
 **Downloads panel.** At the bottom, every download shows its progress, with **Pause** (the
 partial file is kept and **Resume** carries on from there) and **Cancel** (the partial file is

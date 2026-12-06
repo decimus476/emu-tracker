@@ -535,7 +535,7 @@ class Bridge(QObject):
     file_status = Signal(int, str, str)
     file_finish = Signal(int, str, bool)
     entry_changed = Signal(str)
-    verify_done = Signal(bool)
+    verify_done = Signal(str, bool)                   # kind, all OK?
     token_checked = Signal(object, str)
     app_update = Signal(str, str, str)                # latest version, page url, error
     definitions = Signal(object, str)                 # data, error
@@ -908,15 +908,17 @@ class Worker:
         return out
 
     # -- verify / token --
-    def verify(self):
+    def verify(self, kind):
+        """Check one tab's downloaded and archived files against their checksums (kind:
+        "emulator", "launcher" or "tool"), in the background."""
         def run():
             root = self.cfg.root
             ok = False
             try:
-                ok = T.verify_all(root)
+                ok = T.verify_all(root, [kind])
             except Exception as e:
                 print(f"!! verify failed: {e}")
-            self.bridge.verify_done.emit(ok)
+            self.bridge.verify_done.emit(kind, ok)
         self.fetch_pool.submit(run)
 
     def check_app_update(self, repo):
@@ -2096,11 +2098,11 @@ class ListPage(QWidget):
         add.setToolTip(f"Add your own {T.CUSTOM_WHAT[kind]} from a GitHub repository or a download link")
         add.clicked.connect(lambda: self.app.add_custom(kind))
         bar.addWidget(add)
-        if kind == "emulator":
-            verify = face(QPushButton("Verify files"), "y")
-            verify.setToolTip("Check every downloaded and archived file against its recorded checksum")
-            verify.clicked.connect(self.app.verify)
-            bar.addWidget(verify)
+        verify = face(QPushButton("Verify files"), "y")
+        verify.setToolTip(f"Check every downloaded and archived {T.CUSTOM_WHAT[kind]} file on this tab "
+                          "against its recorded checksum")
+        verify.clicked.connect(lambda: self.app.verify(kind))
+        bar.addWidget(verify)
         lay.addLayout(bar)
         self.count_lab = QLabel()
         self.count_lab.setObjectName("muted")
@@ -3818,20 +3820,22 @@ class MainWindow(QMainWindow):
         for e, n in todo:
             self.worker.enqueue(e, n, None, "update to latest" + (f" ({e.nightly_label})" if n else ""))
 
-    def verify(self):
-        if not self.cfg.root or not self.cfg.root.exists():
-            QMessageBox.information(self, APP_NAME, "No download folder yet - nothing to verify.")
+    def verify(self, kind="emulator"):
+        """A tab's Verify files button: check that tab's files (see Worker.verify)."""
+        what = FOLDER_WHAT[kind]
+        if not self.cfg.root or not T.folder_of(self.cfg.root, kind).is_dir():
+            QMessageBox.information(self, APP_NAME, f"No {what} downloaded yet - nothing to verify.")
             return
         self.bottom.setCurrentIndex(1)
-        self.statusBar().showMessage("Verifying files... (see the Activity log)")
-        self.worker.verify()
+        self.statusBar().showMessage(f"Verifying the {what}... (see the Activity log)")
+        self.worker.verify(kind)
 
-    def on_verify_done(self, ok):
+    def on_verify_done(self, kind, ok):
         self.update_status()
         if ok:
-            QMessageBox.information(self, APP_NAME, "All files checked out OK.")
+            QMessageBox.information(self, APP_NAME, f"All {T.CUSTOM_WHAT[kind]} files checked out OK.")
         else:
-            QMessageBox.warning(self, APP_NAME, "Some files are missing or changed - "
+            QMessageBox.warning(self, APP_NAME, f"Some {T.CUSTOM_WHAT[kind]} files are missing or changed - "
                                                 "the Activity log lists them.")
 
     def auto_check(self):

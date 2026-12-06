@@ -3562,18 +3562,30 @@ def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=No
 # --------------------------------------------------------------------------
 # --verify: check every downloaded and archived file against its recorded SHA-256
 # --------------------------------------------------------------------------
-def verify_all(root):
+def verify_all(root, kinds=None):
     """Check every file the script has downloaded - current versions (checksums kept in
     each manifest.json) and archived ones (_archive/checksums.sha256) - and report
     files that are missing or whose contents changed. Files with no checksum yet
     (downloaded by older versions of this script, or placed in _archive by hand) get
-    one recorded now, so later checks cover them. Returns True if nothing is wrong."""
+    one recorded now, so later checks cover them. kinds: only these ("emulator",
+    "launcher", "tool" - the app's per-tab button); None = all of them.
+    Returns True if nothing is wrong."""
     ok = changed = missing = recorded = 0
     problems = []
-    # each manifest, with the folder its names are shown from (emulators/PCSX2, launchers/ES-DE)
-    manifests = [(m, base.parent) for base in all_folders(root, outermost=True)
-                 for m in sorted(base.rglob("manifest.json"))]
-    print(f"Verifying files in {len(manifests)} emulator / launcher / ROM tool folder(s)\n")
+    if kinds is None:
+        bases, skip = all_folders(root, outermost=True), []
+    else:
+        # the chosen kinds' folders; another kind's folder inside one of them is left out
+        bases = [f for f in dict.fromkeys(folder_of(root, k) for k in kinds) if f.is_dir()]
+        skip = [folder_of(root, k) for k in ["emulator", *SIDE_LISTS] if k not in kinds]
+        skip = [f for f in skip if f not in bases]
+    # each manifest, with the folder its names are shown from (emulators/PCSX2, launchers/ES-DE);
+    # not those in a skipped folder that sits inside the folder being searched
+    manifests = [(m, base.parent) for base in bases for m in sorted(base.rglob("manifest.json"))
+                 if not any(base in f.parents and f in m.parents for f in skip)]
+    what = "emulator / launcher / ROM tool" if kinds is None else \
+        " / ".join({"emulator": "emulator", "launcher": "launcher", "tool": "ROM tool"}[k] for k in kinds)
+    print(f"Verifying files in {len(manifests)} {what} folder(s)\n")
     for mpath, top in manifests:
         emu_dir = mpath.parent
         label = emu_dir.relative_to(top).as_posix()
