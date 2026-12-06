@@ -592,6 +592,7 @@
     },
     "bizhawk": {
       "name": "BizHawk",
+      "icon": "https://raw.githubusercontent.com/TASEmulators/BizHawk/HEAD/src/BizHawk.Client.EmuHawk/images/corphawk.png",
       "source": "github",
       "repo": "TASEmulators/BizHawk",
       "systems": [

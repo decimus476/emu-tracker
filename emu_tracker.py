@@ -325,7 +325,7 @@ EMULATORS = {
                     "default_os": "Windows",       # "latest" is a rolling nightly build
                     "systems": [ARCADE, CPS, NEOGEO, MD, PCE, SGX, SMS, GG, SG1000, NES, COLECO, MSX, ZX]},
     # --- Multi-system ---
-    "bizhawk":     {"name": "BizHawk",     "source": "github", "repo": "TASEmulators/BizHawk",
+    "bizhawk":     {"name": "BizHawk", "icon": "https://raw.githubusercontent.com/TASEmulators/BizHawk/HEAD/src/BizHawk.Client.EmuHawk/images/corphawk.png", "source": "github", "repo": "TASEmulators/BizHawk",
                     "systems": [NES, SNES, N64, GB, GBC, GBA, NDS, VB, PS1, SAT, MD, SCD, S32X, SMS, GG,
                                 SG1000, PCE, PCECD, ATARI2600, ATARI7800, LYNX, JAG, COLECO, INTV,
                                 NGP, NGPC, WS, WSC, C64, ZX, MSX, APPLE2],
