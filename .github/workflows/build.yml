@@ -22,7 +22,7 @@ jobs:
     name: Linux (AppImage, .deb, Arch, source)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Source tarball
         run: packaging/source-tarball.sh
@@ -52,7 +52,7 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN=1 "$app" --version
           APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=offscreen timeout 15 "$app" || [ $? -eq 124 ]
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux
           path: |
@@ -66,8 +66,8 @@ jobs:
     name: Windows (x64 .zip)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -85,7 +85,7 @@ jobs:
           Stop-Process -Id $p.Id
           Write-Host "emu-tracker.exe started and ran for 20 seconds"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: dist/*.zip
@@ -95,8 +95,8 @@ jobs:
     name: macOS (Apple Silicon .dmg)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -113,7 +113,7 @@ jobs:
           kill "$pid"
           echo "the app started and ran for 20 seconds"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos
           path: dist/*.dmg
@@ -127,9 +127,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
