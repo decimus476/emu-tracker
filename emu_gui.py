@@ -102,6 +102,155 @@ _prefer_ipv4()
 
 
 # --------------------------------------------------------------------------
+# File dialogs: the desktop's own where possible
+# --------------------------------------------------------------------------
+# Platform-theme plugins whose file dialogs are the desktop's own.
+NATIVE_DIALOG_THEMES = {"xdgdesktopportal", "flatpak", "snap", "kde", "gtk3", "gnome"}
+GTK_DESKTOPS = {"GNOME", "XFCE", "CINNAMON", "MATE", "UNITY", "BUDGIE", "PANTHEON", "LXDE"}
+_native_dialogs = True      # set by choose_platform_theme(); False = try kdialog / zenity
+
+
+def _theme_keys():
+    """Names of the platform-theme plugins this Qt can actually load (e.g. kde, gtk3,
+    xdgdesktopportal). A Qt 5 plugin such as qt5ct isn't loadable by Qt 6, so isn't listed."""
+    from PySide6.QtCore import QLibraryInfo, QPluginLoader
+    dirs = [QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath)]
+    dirs += [d for d in os.environ.get("QT_PLUGIN_PATH", "").split(os.pathsep) if d]
+    keys = set()
+    for d in dirs:
+        folder = Path(d) / "platformthemes"
+        if not folder.is_dir():
+            continue
+        for f in folder.iterdir():
+            meta = QPluginLoader(str(f)).metaData().get("MetaData", {})
+            keys.update(str(k).lower() for k in meta.get("Keys", []))
+    return keys
+
+
+def _portal_has_file_chooser():
+    """True if xdg-desktop-portal is running (or startable) with a backend that shows file
+    dialogs. Without one, Qt's portal theme falls back to its own dialog."""
+    if not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        return False
+    try:
+        from PySide6.QtDBus import QDBusConnection, QDBusInterface
+        bus = QDBusConnection.sessionBus()
+        if not bus.isConnected():
+            return False
+        iface = QDBusInterface("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                               "org.freedesktop.DBus.Introspectable", bus)
+        iface.setTimeout(3000)
+        args = iface.call("Introspect").arguments()
+        return bool(args) and "org.freedesktop.portal.FileChooser" in str(args[0])
+    except Exception:
+        return False
+
+
+def choose_platform_theme():
+    """Linux: pick a Qt platform theme that gives the desktop's own file dialogs. Must run
+    before QApplication is created. A theme the user set in QT_QPA_PLATFORMTHEME is kept if
+    Qt can load it; one it can't (e.g. qt5ct, a Qt 5 plugin) is replaced, since Qt would
+    otherwise silently use its own dialogs."""
+    global _native_dialogs
+    if not sys.platform.startswith("linux"):
+        return
+    keys = _theme_keys()
+    wanted = os.environ.get("QT_QPA_PLATFORMTHEME", "").strip()
+    if wanted:
+        names = [n.lower() for n in re.split(r"[;:]", wanted) if n.strip()]
+        usable = [n for n in names if n in keys]
+        if usable:
+            _native_dialogs = usable[0] in NATIVE_DIALOG_THEMES
+            return
+        print(f"QT_QPA_PLATFORMTHEME={wanted} isn't available to Qt 6; choosing another theme.",
+              file=sys.stderr)
+        del os.environ["QT_QPA_PLATFORMTHEME"]
+    desktops = {d.upper() for d in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":")}
+    if "xdgdesktopportal" in keys and _portal_has_file_chooser():
+        os.environ["QT_QPA_PLATFORMTHEME"] = "xdgdesktopportal"
+    elif "kde" in keys and "KDE" in desktops:
+        os.environ["QT_QPA_PLATFORMTHEME"] = "kde"
+    elif "gtk3" in keys and desktops & GTK_DESKTOPS:
+        os.environ["QT_QPA_PLATFORMTHEME"] = "gtk3"
+    else:
+        _native_dialogs = False
+
+
+def _dialog_tool():
+    """kdialog or zenity, whichever suits this desktop and is installed; None if neither."""
+    import shutil
+    kde = "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
+    for tool in (("kdialog", "zenity") if kde else ("zenity", "kdialog")):
+        if shutil.which(tool):
+            return tool
+    return None
+
+
+def _run_dialog_tool(parent, args):
+    """Run kdialog / zenity without freezing the window. Returns the chosen path, "" if the
+    user cancelled, or None if the tool didn't work (then Qt's own dialog is used)."""
+    from PySide6.QtCore import QEventLoop, QProcess
+    proc = QProcess()
+    loop = QEventLoop()
+    proc.finished.connect(loop.quit)
+    proc.errorOccurred.connect(lambda _e: loop.quit())
+    win = parent.window() if parent else None
+    if win:
+        win.setEnabled(False)               # the external dialog isn't modal to our window
+    try:
+        proc.start(args[0], args[1:])
+        if proc.waitForStarted(5000):
+            loop.exec()
+    finally:
+        if win:
+            win.setEnabled(True)
+    if proc.state() != QProcess.ProcessState.NotRunning or proc.exitStatus() != QProcess.ExitStatus.NormalExit:
+        proc.kill()
+        return None
+    if proc.exitCode() == 1:                # both tools: 1 = cancelled
+        return ""
+    if proc.exitCode() != 0:
+        return None
+    return bytes(proc.readAllStandardOutput()).decode(errors="replace").strip()
+
+
+def pick_directory(parent, title, start):
+    tool = None if _native_dialogs else _dialog_tool()
+    if tool:
+        args = ([tool, "--title", title, "--getexistingdirectory", start] if tool == "kdialog" else
+                [tool, "--file-selection", "--directory", f"--title={title}",
+                 f"--filename={start.rstrip('/')}/"])
+        got = _run_dialog_tool(parent, args)
+        if got is not None:
+            return got
+    return QFileDialog.getExistingDirectory(parent, title, start)
+
+
+def pick_json_file(parent, title, start, save=False):
+    """Open/save dialog for a .json file. Returns the path, or "" if cancelled."""
+    tool = None if _native_dialogs else _dialog_tool()
+    if tool:
+        if tool == "kdialog":
+            args = [tool, "--title", title, "--getsavefilename" if save else "--getopenfilename",
+                    start, "*.json|JSON files"]
+        else:
+            args = [tool, "--file-selection", f"--title={title}", f"--filename={start}",
+                    "--file-filter=JSON files | *.json", "--file-filter=All files | *"]
+            if save:
+                args.append("--save")
+        got = _run_dialog_tool(parent, args)
+        if got is not None:
+            if got and save and tool == "zenity" and Path(got).exists():   # older zenity doesn't ask
+                ok = QMessageBox.question(parent, APP_NAME, f"{got} already exists. Replace it?")
+                if ok != QMessageBox.StandardButton.Yes:
+                    return ""
+            return got
+    if save:
+        return QFileDialog.getSaveFileName(parent, title, start, "JSON files (*.json)")[0]
+    return QFileDialog.getOpenFileName(parent, title, start, "JSON files (*.json)")[0]
+
+
+# --------------------------------------------------------------------------
 # Where the GUI keeps its own files
 # --------------------------------------------------------------------------
 def config_dirs():
@@ -970,6 +1119,26 @@ def stylesheet(head, body):
     QHeaderView::section {{ background: {c['shell']}; border: none; padding: 4px; font-weight: bold; }}
     """ + arrows
 
+
+
+def light_palette():
+    """The app's light colours as a full palette. The stylesheet only styles the app's own
+    widgets; anything else (e.g. KDE's or Qt's file dialog, which run inside the app) would
+    otherwise take its backgrounds from the system colour scheme, and a dark scheme gives
+    dark text on black."""
+    from PySide6.QtGui import QPalette
+    c, R = C, QPalette.ColorRole
+    pal = QPalette()
+    for role, col in ((R.Window, c["body"]), (R.WindowText, c["ink"]), (R.Base, c["field"]),
+                      (R.AlternateBase, c["panel"]), (R.Text, c["ink"]), (R.Button, c["shell"]),
+                      (R.ButtonText, c["ink"]), (R.Highlight, c["purple"]), (R.HighlightedText, "#ffffff"),
+                      (R.ToolTipBase, c["dpad"]), (R.ToolTipText, "#ececf2"), (R.PlaceholderText, "#6e6e7a"),
+                      (R.Link, c["blue"]), (R.BrightText, "#ffffff"), (R.Light, "#ffffff"),
+                      (R.Midlight, c["panel"]), (R.Mid, c["edge"]), (R.Dark, c["edge"]), (R.Shadow, c["dpad"])):
+        pal.setColor(role, QColor(col))
+    for role in (R.WindowText, R.Text, R.ButtonText):
+        pal.setColor(QPalette.ColorGroup.Disabled, role, QColor("#8a8a96"))
+    return pal
 
 def face(btn, which):
     btn.setProperty("face", which)
@@ -1997,8 +2166,7 @@ class SettingsPage(QWidget):
             self.sel_note.setText("Files are saved in OS folders, e.g. Dolphin/Windows/...")
 
     def browse(self):
-        d = QFileDialog.getExistingDirectory(self, "Choose where to save emulators",
-                                             self.root_edit.text() or str(Path.home()))
+        d = pick_directory(self, "Choose where to save emulators", self.root_edit.text() or str(Path.home()))
         if d:
             self.root_edit.setText(d)
             self.app.set_root(d)
@@ -2586,7 +2754,7 @@ class MainWindow(QMainWindow):
             return True
         QMessageBox.information(self, APP_NAME, "First, choose the folder downloads are saved in.\n"
                                                 "(You can change it later under Settings.)")
-        d = QFileDialog.getExistingDirectory(self, "Choose where to save emulators", str(Path.home()))
+        d = pick_directory(self, "Choose where to save emulators", str(Path.home()))
         if not d:
             return False
         self.set_root(d)
@@ -2641,8 +2809,7 @@ class MainWindow(QMainWindow):
                    "hidden": list}
 
     def export_settings(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Export settings", str(Path.home() / "emu-tracker-settings.json"),
-                                              "JSON files (*.json)")
+        path = pick_json_file(self, "Export settings", str(Path.home() / "emu-tracker-settings.json"), save=True)
         if not path:
             return
         data = {"app": APP_ID, "format": 1, "app_version": __version__,
@@ -2663,7 +2830,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Settings exported to {path}", 8000)
 
     def import_settings(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Import settings", str(Path.home()), "JSON files (*.json)")
+        path = pick_json_file(self, "Import settings", str(Path.home()))
         if not path:
             return
         try:
@@ -3011,11 +3178,8 @@ def main():
         except KeyboardInterrupt:
             sys.exit(130)
         return
-    # Use the desktop's own file dialogs (KDE / GNOME, via xdg-desktop-portal) instead of
-    # Qt's built-in one, unless the user already chose a platform theme.
-    if sys.platform.startswith("linux") and not os.environ.get("QT_QPA_PLATFORMTHEME") \
-            and os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
-        os.environ["QT_QPA_PLATFORMTHEME"] = "xdgdesktopportal"
+    # Use the desktop's own file dialogs instead of Qt's built-in one (see choose_platform_theme).
+    choose_platform_theme()
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(__version__)
@@ -3024,6 +3188,7 @@ def main():
     if icon:
         app.setWindowIcon(QIcon(str(icon)))
     app.setStyle("Fusion")
+    app.setPalette(light_palette())         # keep everything light, even under a dark system theme
     head, body = pick_font()
     app.setStyleSheet(stylesheet(head, body))
     win = MainWindow(QFont(head))

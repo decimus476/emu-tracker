@@ -81,8 +81,16 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
   networks with a broken IPv6 route. The CLI doesn't do this yet.
 - **Bundled builds** (PyInstaller): `_use_bundled_certs` points `SSL_CERT_FILE` at certifi; the AppImage
   leaves fontconfig/freetype to the system (a bundled older fontconfig can't read newer configs).
-- **File dialogs**: on Linux, `main()` sets `QT_QPA_PLATFORMTHEME=xdgdesktopportal` (when a D-Bus
-  session exists and no theme was chosen) so dialogs come from the desktop's portal.
+- **File dialogs**: on Linux, `choose_platform_theme()` (called in `main()` before `QApplication`)
+  picks a Qt platform theme that gives the desktop's own dialogs. A `QT_QPA_PLATFORMTHEME` the user
+  set is kept only if Qt 6 can load it (`_theme_keys()` reads the plugins' keys; e.g. `qt5ct` is a
+  Qt 5 plugin and isn't loadable). Otherwise: `xdgdesktopportal` if the portal has a FileChooser
+  (`_portal_has_file_chooser()`, QtDBus), else `kde` on KDE, else `gtk3` on GTK desktops. If none
+  fits, `pick_directory` / `pick_json_file` use `kdialog` or `zenity`, then Qt's own dialog.
+  The bundled builds have only the portal and gtk3 theme plugins (no `kde`).
+- **Colours**: the stylesheet only styles the app's own widgets, so `main()` also sets
+  `light_palette()`. Without it, dialogs that run inside the app (KDE's or Qt's file dialog,
+  message boxes) take backgrounds from a dark system scheme and show dark text on black.
 
 ## Open issues (as of v1.0.0)
 
@@ -93,16 +101,9 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
    3.14+). Possible fixes: bundle an official 7-Zip 23+ `7zz` in the AppDir and put it on PATH in
    `AppRun`; newer py7zr; a newer Python in the build container. Check whether failures are real
    download errors or archive-check failures before changing anything.
-2. **File picker isn't the desktop's own on Arch (both the AppImage and the Arch package).** Likely
-   cause: no xdg-desktop-portal backend with a FileChooser (e.g. Hyprland/Sway/i3 without
-   `xdg-desktop-portal-gtk`), so Qt falls back to its own dialog; also, forcing the portal theme
-   overrides Arch's native KDE platform theme for the Arch package. Diagnose with:
-   `echo $XDG_CURRENT_DESKTOP $XDG_SESSION_TYPE`,
-   `pacman -Q xdg-desktop-portal xdg-desktop-portal-kde xdg-desktop-portal-gtk xdg-desktop-portal-gnome kdialog zenity`,
-   `busctl --user introspect org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop | grep FileChooser`.
-   Planned fix: only force the portal theme when a portal FileChooser exists (check via QtDBus);
-   otherwise keep the system's Qt theme, and for Browse fall back to `kdialog --getexistingdirectory`
-   or `zenity --file-selection --directory` before Qt's own dialog.
+2. **File picker isn't the desktop's own on Arch** – fixed after v1.0.0 (see *File dialogs* above).
+   Cause found on the maintainer's KDE/Wayland PC: `~/.profile` sets `QT_QPA_PLATFORMTHEME=qt5ct`;
+   the old code kept it, Qt 6 can't load it, and the AppImage has no `kde` plugin to fall back on.
 
 ## Ideas not done yet
 
