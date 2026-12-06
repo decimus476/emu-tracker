@@ -107,19 +107,20 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
   new that bakes in a `C[...]` colour needs handling there too. Arrow images are per theme
   (`up_<theme>.png`) because Qt caches images by file name. Optional keys: `on_yellow` (text
   on yellow buttons/badges, needed by dark themes), `bottom_accent` (Downloads/Activity log tabs).
+- **Other programs** (7-Zip, kdialog/zenity, xdg-open): a bundled build points `LD_LIBRARY_PATH`,
+  `QT_PLUGIN_PATH`, `SSL_CERT_FILE`... at its own folder, and the system's programs then fail to load.
+  Start them with `env=T.child_env()` (subprocess) or `_clean_process_env(proc)` (QProcess); open
+  links and folders with `open_url()`, not `QDesktopServices.openUrl` directly.
 - **Colours**: the stylesheet only styles the app's own widgets, so `main()` also sets
   `light_palette()`. Without it, dialogs that run inside the app (KDE's or Qt's file dialog,
   message boxes) take backgrounds from a dark system scheme and show dark text on black.
 
-## Open issues (as of v1.1.0)
+## Open issues
 
-1. **AppImage: downloads fail more often than with the Arch package.** Not yet diagnosed – first
-   get the actual errors (`grep -iE "failed|error|!!" <download folder>/emu_tracker.log`, or the
-   Activity log tab). Differences to suspect: the AppImage bundles Python 3.10 (Ubuntu 22.04 build
-   container) and py7zr 0.22, has no 7-Zip of its own, and can't test `.tar.zst` (needs Python
-   3.14+). Possible fixes: bundle an official 7-Zip 23+ `7zz` in the AppDir and put it on PATH in
-   `AppRun`; newer py7zr; a newer Python in the build container. Check whether failures are real
-   download errors or archive-check failures before changing anything.
+1. **AppImage: .7z downloads marked failed** – fixed in v1.1.1 (see *Other programs* above).
+   Cause: PyInstaller sets `LD_LIBRARY_PATH` to the bundle, so the system's 7-Zip (newer than the
+   bundle's Ubuntu 22.04 `libstdc++`) didn't start: `CXXABI_1.3.15 not found`. The downloads were
+   fine; only the check failed. Without 7-Zip, py7zr checks them (some methods only get a note).
 2. **File picker isn't the desktop's own on Arch** – fixed in v1.1.0 (see *File dialogs* above).
    Cause found on the maintainer's KDE/Wayland PC: `~/.profile` sets `QT_QPA_PLATFORMTHEME=qt5ct`;
    the old code kept it, Qt 6 can't load it, and the AppImage has no `kde` plugin to fall back on.

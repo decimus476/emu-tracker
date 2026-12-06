@@ -2219,7 +2219,8 @@ def _test_7z(path, name):
     exe = _find_7z()
     if exe:
         # 7-Zip picks the format from the content, so the .part name is fine
-        r = subprocess.run([exe, "t", "-t7z", str(path)], capture_output=True, text=True)
+        r = subprocess.run([exe, "t", "-t7z", str(path)], capture_output=True, text=True,
+                           env=child_env())
         if r.returncode == 0:
             return
         out = (r.stderr.strip() or r.stdout.strip())
@@ -2257,6 +2258,29 @@ def archive_stem(name):
         if n.endswith(ext):
             return name[:-len(ext)]
     return None
+
+
+def child_env():
+    """The environment for other programs this app starts (7-Zip, kdialog/zenity, the file
+    manager). A bundled build (PyInstaller: AppImage, Windows, macOS) points LD_LIBRARY_PATH,
+    QT_PLUGIN_PATH, SSL_CERT_FILE... at its own folder. The system's programs then load the
+    bundle's older libraries and don't start at all (Arch's 7-Zip: "CXXABI_1.3.15 not found"),
+    so every .7z check failed in the AppImage. Here each such setting goes back to what it
+    was before the bundle changed it (PyInstaller keeps that in <name>_ORIG), or is removed.
+    Returns None (= use the normal environment) when not running as a bundle."""
+    bundle = getattr(sys, "_MEIPASS", None)
+    if not getattr(sys, "frozen", False) or not bundle:
+        return None
+    env = {}
+    for name, value in os.environ.items():
+        if name.startswith("_PYI_") or name.endswith("_ORIG"):
+            continue
+        if bundle in value:
+            value = os.environ.get(name + "_ORIG")
+            if not value:
+                continue
+        env[name] = value
+    return env
 
 
 def _find_7z():
@@ -2322,7 +2346,8 @@ def extract_archive(file, dest):
         if done:
             pass
         elif exe:
-            r = subprocess.run([exe, "x", "-y", f"-o{dest}", str(file)], capture_output=True, text=True)
+            r = subprocess.run([exe, "x", "-y", f"-o{dest}", str(file)], capture_output=True, text=True,
+                               env=child_env())
             if r.returncode:
                 raise RuntimeError("7-Zip failed: " + (r.stderr.strip() or r.stdout.strip())[-300:])
         else:

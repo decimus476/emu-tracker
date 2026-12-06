@@ -186,11 +186,40 @@ def _dialog_tool():
     return None
 
 
+def _clean_process_env(proc):
+    """Give a QProcess the environment without the bundle's library paths (T.child_env)."""
+    env = T.child_env()
+    if env is None:
+        return
+    from PySide6.QtCore import QProcessEnvironment
+    penv = QProcessEnvironment()
+    for name, value in env.items():
+        penv.insert(name, value)
+    proc.setProcessEnvironment(penv)
+
+
+def open_url(url):
+    """Open a web page or folder in the user's browser / file manager. In a bundled Linux
+    build, Qt would start xdg-open with the bundle's library paths, and the file manager
+    (Dolphin, kde-open, gio...) fails to load. So start xdg-open with a clean environment."""
+    if T.child_env() is not None and sys.platform.startswith("linux"):
+        from PySide6.QtCore import QProcess
+        proc = QProcess()
+        proc.setProgram("xdg-open")
+        proc.setArguments([url.toLocalFile() if url.isLocalFile() else url.toString()])
+        _clean_process_env(proc)
+        started = proc.startDetached()          # True/False, or (ok, pid) in some PySide6 versions
+        if started[0] if isinstance(started, tuple) else started:
+            return
+    QDesktopServices.openUrl(url)
+
+
 def _run_dialog_tool(parent, args):
     """Run kdialog / zenity without freezing the window. Returns the chosen path, "" if the
     user cancelled, or None if the tool didn't work (then Qt's own dialog is used)."""
     from PySide6.QtCore import QEventLoop, QProcess
     proc = QProcess()
+    _clean_process_env(proc)
     loop = QEventLoop()
     proc.finished.connect(loop.quit)
     proc.errorOccurred.connect(lambda _e: loop.quit())
@@ -1554,7 +1583,7 @@ class Card(QFrame):
         page = T.release_page(entry.cfg)
         self.notes_btn.setToolTip(f"Release notes / downloads page\n{page}" if page else "No release page known")
         self.notes_btn.setEnabled(bool(page))
-        self.notes_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(page)))
+        self.notes_btn.clicked.connect(lambda: open_url(QUrl(page)))
 
         hl.addWidget(self.arrow)
         hl.addWidget(self.star)
@@ -1649,7 +1678,7 @@ class Card(QFrame):
         if not root:
             return
         target = self.entry.folder(root)
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(target if target.exists() else self.entry.base(root))))
+        open_url(QUrl.fromLocalFile(str(target if target.exists() else self.entry.base(root))))
 
     def channel_name(self, nightly):
         return self.entry.nightly_label.capitalize() if nightly else "Stable"
@@ -2714,7 +2743,7 @@ class MainWindow(QMainWindow):
         self.statusBar().addPermanentWidget(self.app_update_btn)   # not hidden by status messages
         self._manual_check = False
         self._app_update_url = ""
-        self.app_update_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(self._app_update_url)))
+        self.app_update_btn.clicked.connect(lambda: open_url(QUrl(self._app_update_url)))
 
         self.reload_custom()
         self.update_status()
