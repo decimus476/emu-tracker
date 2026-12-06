@@ -491,10 +491,21 @@ def folder_of(root, kind):
         return root
     new = _side_folder(root, kind)
     if kind == "launcher" and not FOLDERS.get(kind) and not new.exists():
-        for name in OLD_LAUNCHERS_DIRS:
+        for name in _exact_names(root, OLD_LAUNCHERS_DIRS):
             if (root / name).is_dir():
                 return root / name
     return new
+
+
+def _exact_names(folder, names):
+    """Which of `names` are in `folder`, spelt exactly so. Path.exists() isn't enough: on
+    Windows, macOS and network shares (SMB) names ignore case, so asking for "Launchers"
+    finds "launchers" too."""
+    try:
+        present = set(os.listdir(folder))
+    except OSError:
+        return []
+    return [n for n in names if n in present]
 
 
 def _side_folder(root, kind):
@@ -4626,11 +4637,14 @@ ROM TOOL NAMES FOR --only
 def is_emulators_folder(folder):
     """True if `folder` is itself an emulators folder: it holds this script's own files.
     Versions before 1.3.0 had you choose the emulators folder itself, so a folder chosen
-    then (or chosen by mistake now) is recognised and used as it is."""
+    then (or chosen by mistake now) is recognised and used as it is. A folder that holds
+    an emulators/ folder is a main folder, whatever else is in it. Names are matched
+    exactly (_exact_names), so a main folder's launchers/ is never taken for Launchers/."""
     folder = Path(folder)
-    return any((folder / name).exists()
-               for name in (SELECTION_FILE, STATUS_FILE, SYSTEMS_FILE, OLD_SYSTEMS_FILE, LOG_FILE,
-                            *OLD_LAUNCHERS_DIRS))
+    if _exact_names(folder, [EMULATORS_DIR]):  # it holds an emulators folder: it's a main folder
+        return False
+    return bool(_exact_names(folder, [SELECTION_FILE, STATUS_FILE, SYSTEMS_FILE, OLD_SYSTEMS_FILE,
+                                      LOG_FILE, *OLD_LAUNCHERS_DIRS]))
 
 
 def emulators_folder(chosen):
