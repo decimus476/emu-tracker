@@ -3,7 +3,7 @@
     python3 packaging/export_definitions.py
 
 Run it after changing EMULATORS / LAUNCHERS and commit the result. Once the project is on
-GitHub, the app downloads this file (see APP_REPO in emu_gui.py), so fixes to it reach
+GitHub, the app downloads this file (see APP_REPO in emu_tracker.py), so fixes to it reach
 everyone without a new release. You can also edit the JSON directly for a quick fix -
 but copy the change into emu_tracker.py too, or the next export overwrites it."""
 import json

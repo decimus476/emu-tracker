@@ -47,7 +47,9 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
   (used where the GitHub owner's avatar is a personal photo). Users can override icons in
   `<config dir>/icons/<kind>_<key>.png`.
 - Trivia (`assets/trivia.txt`): only facts you're confident are accurate; one per line, ≤ ~130 chars.
-- The version is `__version__` in `emu_gui.py` (everything else reads it). Raise it for a release.
+- The version is `__version__` in `emu_gui.py` (everything else reads it: the CLI through
+  `T.app_version()`, which emu_gui sets via `T.APP_VERSION`, else reads emu_gui.py). Raise it for a
+  release. `APP_REPO` lives in `emu_tracker.py`.
 - Source files carry `SPDX-License-Identifier: GPL-3.0-or-later`; licence is GPL-3.0-or-later.
 - Text style in the app and docs: plain, friendly English, British spelling ("colour", "licence").
 
@@ -87,8 +89,34 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
 - **GitHub token**: only in `T.token_file()` = `<settings folder>/github_token.txt` (0600), shared by
   app and CLI; never in the download folder (often a network share where chmod does nothing). The
   app also keeps it in `gui.json`; at start-up a token in the file wins (`sync_token_file`).
-- **Networking**: the GUI sorts IPv4 addresses first (`_prefer_ipv4`) – Python otherwise stalls on
-  networks with a broken IPv6 route. The CLI doesn't do this yet.
+- **Networking**: `T.prefer_ipv4()` (app at import, CLI in `main()`) sorts IPv4 addresses first –
+  Python otherwise stalls on networks with a broken IPv6 route.
+- **Shared by app and CLI** (in `emu_tracker.py`): `best_for_this_pc` / `linux_distro` /
+  `HOST_OS` (`--this-pc`), `add_custom_emulator` / `github_repo` (`--add-github`, `--add-link`),
+  the online list (`check_online`, daily, cached in the app's cache folder; `--offline` skips).
+  `--only` keys are checked after custom emulators load (`--list-keys` lists them).
+- **Release notes**: GitHub / Forgejo / GitLab fetchers fill `Release.notes` (cut at
+  `NOTES_LIMIT`), `.date` and `.url`; other sources leave them empty. `NotesDialog` shows them
+  (`notes_markdown` keeps GitHub-style single line breaks and turns HTML into Markdown – Qt's
+  Markdown reader drops most of a document containing raw HTML, e.g. gopher64's itch.io badge;
+  `scroll_to_changelog` opens at a later "What's Changed" heading); without notes, **Notes** opens the page.
+  A GitHub release's date is the newest of publish date and file uploads (rolling tags).
+- **Disk use / old versions**: `T.folder_usage` (current vs. `_archive`), measured in the
+  background (`Worker.measure`) at start, per entry after changes, after **Trim now**.
+  `prune_archive(arch, keep, dry_run)` returns what it removes; `trim_archives` applies it to
+  every `_archive` folder (`--trim`, Settings **Trim now**).
+- **Project status**: `QUIET nY+` badge when the newest release date is over `T.INACTIVE_DAYS`;
+  `ARCHIVED` from `T.project_archived` (GitHub / Forgejo / GitLab API), checked at most weekly per
+  entry and cached in `<cache>/projects.json`.
+- **Checksum lists**: `save_manifest` also writes `<emulator folder>/checksums.sha256` (current
+  files, `sha256sum -c` format, paths from that folder); **Verify** writes it for older
+  collections. `_archive` folders have their own. Host checksums (GitHub digests, SourceForge)
+  are checked during download; projects' own SHA256SUMS files aren't used (rare, and only where
+  GitHub digests already exist).
+- **BIOS checker**: `T.bios_database()` = libretro's System.dat (weekly, cached as
+  `<cache>/bios_system.dat`), `T.check_bios(folder, roms)` → per system: ok / renamed / wrong /
+  alias / missing. Only files of a known size or name are hashed. Nothing but the list is
+  downloaded. App: Settings > BIOS files → `BiosDialog`; CLI: `--bios FOLDER [--all]`.
 - **Bundled builds** (PyInstaller): `_use_bundled_certs` points `SSL_CERT_FILE` at certifi; the AppImage
   leaves fontconfig/freetype to the system (a bundled older fontconfig can't read newer configs).
 - **File dialogs**: on Linux, `choose_platform_theme()` (called in `main()` before `QApplication`)
@@ -128,6 +156,4 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
 ## Ideas not done yet
 
 - Workflow: if a release for the tag already exists, attach the packages instead of failing.
-- CLI parity with the app: `--this-pc` (best build per emulator), IPv4-first networking, the online
-  emulator list, an app-update notice, `--add-github NAME owner/repo` / `--add-link NAME URL`.
 - macOS builds are Apple Silicon only; Windows/macOS builds are unsigned.

@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import json
 import os
-import platform
 import re
 import sys
 import threading
@@ -42,7 +41,8 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow,
                                QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
                                QRadioButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
-                               QStackedWidget, QTableWidget, QTabWidget, QVBoxLayout, QWidget)
+                               QStackedWidget, QTableWidget, QTabWidget, QTextBrowser, QTreeWidget,
+                               QTreeWidgetItem, QVBoxLayout, QWidget)
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -51,10 +51,11 @@ import emu_tracker as T  # noqa: E402
 APP_NAME = "Emu Tracker"
 APP_ID = "emu-tracker"
 __version__ = "1.1.1"
+T.APP_VERSION = __version__     # so the command line (run through the app) knows it
 # The project's GitHub repository ("owner/repo"). Set this when the project is published:
 # it switches on the app-update check and downloading the emulator list from
 # definitions/emulators.json. EMU_TRACKER_REPO overrides it (for testing).
-APP_REPO = "decimus476/emu-tracker"
+APP_REPO = T.APP_REPO
 FROZEN = getattr(sys, "frozen", False)      # running from a PyInstaller build
 
 
@@ -85,20 +86,7 @@ def _use_bundled_certs():
 _use_bundled_certs()
 
 
-def _prefer_ipv4():
-    """Try IPv4 addresses before IPv6. Python (unlike browsers / curl) waits for each IPv6
-    connection to time out before trying IPv4, so on networks that hand out an IPv6 route
-    that doesn't actually work, every request stalls. IPv6 stays as the fallback."""
-    import socket
-    real = socket.getaddrinfo
-
-    def getaddrinfo(*args, **kwargs):
-        res = real(*args, **kwargs)
-        return sorted(res, key=lambda r: r[0] != socket.AF_INET)
-    socket.getaddrinfo = getaddrinfo
-
-
-_prefer_ipv4()
+T.prefer_ipv4()
 
 
 # --------------------------------------------------------------------------
@@ -290,6 +278,8 @@ def config_dirs():
 CONFIG_DIR, CACHE_DIR = config_dirs()
 CONFIG_FILE = CONFIG_DIR / "gui.json"
 RELEASE_CACHE = CACHE_DIR / "releases.json"
+PROJECT_CACHE = CACHE_DIR / "projects.json"        # {entry id: {"archived": bool, "checked": time}}
+PROJECT_RECHECK = 7 * 86400                        # ask again whether a repository is archived weekly
 DEFS_CACHE = CACHE_DIR / "definitions.json"      # last emulator list downloaded from APP_REPO
 REMOTE_CHECK_EVERY = 24 * 3600                   # app update + emulator list: once a day
 ICON_DIR = CACHE_DIR / "icons"
@@ -303,7 +293,8 @@ DEFAULTS = {"root": "", "token": "", "keep_archived": 3, "old_versions": "archiv
             "favorites": [], "hidden": [], "last_remote_check": 0,
             "collection": "normal",      # normal / hoard_lite / hoard - what Download all / Update all cover
             "show_trivia": True,         # retro trivia in the banner
-            "theme": "snes"}             # colour theme (THEMES), used from the next start
+            "theme": "snes",             # colour theme (THEMES)
+            "bios_folder": ""}           # folder the BIOS checker looks at
 COLLECTIONS = {
     "normal": ("Normal", "Download all",
                "Download all / Update all cover the stable builds of the emulators on the current tab, "
@@ -315,109 +306,11 @@ COLLECTIONS = {
               "Download all / Update all cover every emulator and launcher, stable and nightly builds, "
               "PLUS extra files (source code, debug symbols, checksums, libretro cores, servers...)."),
 }
-DEB_DISTROS = {"debian", "ubuntu", "linuxmint", "pop", "elementary", "zorin", "raspbian", "kali", "neon",
-               "deepin", "mx", "devuan", "pureos"}
-RPM_DISTROS = {"fedora", "rhel", "centos", "rocky", "almalinux", "nobara", "ultramarine", "suse", "opensuse",
-               "opensuse-leap", "opensuse-tumbleweed", "sles", "mageia", "openmandriva", "amzn"}
 
 
-def linux_distro():
-    """(name, native package type or None) from /etc/os-release, e.g. ("Ubuntu", "deb").
-    Distros with no .deb / .rpm packages on release pages (Arch, NixOS...) give None."""
-    info = {}
-    for path in ("/etc/os-release", "/usr/lib/os-release"):
-        try:
-            for line in Path(path).read_text(encoding="utf-8").splitlines():
-                k, _, v = line.partition("=")
-                info[k.strip()] = v.strip().strip('"')
-            break
-        except OSError:
-            continue
-    ids = {info.get("ID", "").lower()} | set(info.get("ID_LIKE", "").lower().split())
-    native = "deb" if ids & DEB_DISTROS else "rpm" if ids & RPM_DISTROS else None
-    return info.get("NAME") or "Linux", native
 
-
-def linux_order():
-    """Linux package types to recommend, best first: your distro's own packages, then
-    AppImage, Flatpak, archive - never another distro's packages (they won't install)."""
-    native = linux_distro()[1]
-    return ([native] if native else []) + ["appimage", "flatpak", "archive"]
-
-
-def app_repo():
-    return (os.environ.get("EMU_TRACKER_REPO") or APP_REPO).strip()
-
-
-def version_tuple(v):
-    return tuple(int(x) for x in re.findall(r"\d+", v or "")[:4])
-
-
-def host_platform():
-    """(OS, CPU type) of this computer, in emu_tracker's terms."""
-    os_name = {"win32": "Windows", "darwin": "macOS"}.get(sys.platform, "Linux")
-    m = platform.machine().lower()
-    if m in ("arm64", "aarch64"):
-        cpu = "arm64"
-    elif m in ("i386", "i686", "x86"):
-        cpu = "x86"
-    elif m.startswith("arm"):
-        cpu = "arm32"
-    else:
-        cpu = "x64"
-    return os_name, cpu
-
-
-HOST_OS, HOST_CPU = host_platform()
-
-
-def best_for_this_pc(rel):
-    """The file of a release that fits this computer best, or None.
-
-    Only builds that run here are considered. Among those, on Linux your distro's own
-    package type comes first (see linux_order), then how well the CPU fits; on Windows
-    portable builds beat installers. Debug / legacy / device-specific variants (Steam Deck...) lose ties."""
-    order = linux_order()
-
-    def cpu_fit(a):
-        """2 = built for this CPU, 1 = probably (no CPU in the name), 0 = runs under
-        emulation, None = won't run here."""
-        cpu = T.detect_cpu(a.name)
-        if HOST_OS == "Linux" and T.linux_format(a.name) == "flatpak":
-            return 2                                     # Flatpak installs the right CPU build itself
-        if cpu == HOST_CPU or (cpu == "universal" and HOST_OS == "macOS"):
-            return 2
-        if cpu is None:
-            return 1                                     # usually the main (x64) build
-        if HOST_OS == "macOS" and HOST_CPU == "arm64" and cpu == "x64":
-            return 0                                     # Rosetta
-        if HOST_OS == "Windows" and HOST_CPU in ("x64", "arm64") and cpu == "x86":
-            return 0
-        return None
-
-    def key(a):
-        fit, n = cpu_fit(a), a.name.lower()
-        if HOST_OS == "Linux":
-            fmt = T.linux_format(a.name)
-            kind = len(order) - order.index(fmt) if fmt in order else None
-        elif HOST_OS == "Windows":
-            kind = 2 if T.archive_stem(a.name) else 1 if n.endswith(".exe") and not re.search(r"setup|install", n) else 0
-        else:
-            kind = 0
-        odd = bool(re.search(r"debug|symbols|legacy|nogui|headless|(?<![a-z])cli(?![a-z])|sse2|qt5|-dev"
-                             r"|steam-?deck|rog-?ally|handheld|(?<![a-z])deck(?![a-z])", n))
-        # On a usual x64 PC a file without a CPU in its name is the x64 build, so your
-        # package preference decides; elsewhere a confirmed CPU match comes first.
-        first, second = (kind, fit) if HOST_CPU == "x64" else (fit, kind)
-        return (first, second, not odd, -len(n))
-
-    def usable(a):
-        if a.os != HOST_OS or a.extra or cpu_fit(a) is None:
-            return False
-        return HOST_OS != "Linux" or T.linux_format(a.name) in order   # e.g. no .rpm on Ubuntu
-    cands = [a for a in rel.assets if usable(a)]
-    return max(cands, key=key) if cands else None
-
+linux_distro, linux_order, app_repo, version_tuple = T.linux_distro, T.linux_order, T.app_repo, T.version_tuple
+HOST_OS, HOST_CPU, best_for_this_pc = T.HOST_OS, T.HOST_CPU, T.best_for_this_pc
 
 
 class Config(dict):
@@ -496,8 +389,12 @@ class ReleaseStore:
         for k, v in raw.items():
             try:
                 r = v.get("rel")
-                rel = T.Release(r["version"], r["key"], [T.Asset(**a) for a in r["assets"]]) if r else None
-                self.data[k] = {"rel": rel, "error": v.get("error", ""), "fetched": v.get("fetched", 0)}
+                rel = T.Release(r["version"], r["key"], [T.Asset(**a) for a in r["assets"]],
+                                notes=r.get("notes", ""), date=r.get("date", ""),
+                                url=r.get("url", "")) if r else None
+                # saved by a version without release notes / dates: check it again at start-up
+                fetched = v.get("fetched", 0) if not r or "notes" in r else 0
+                self.data[k] = {"rel": rel, "error": v.get("error", ""), "fetched": fetched}
             except (KeyError, TypeError):
                 continue
 
@@ -608,6 +505,9 @@ class Bridge(QObject):
     token_checked = Signal(object, str)
     app_update = Signal(str, str, str)                # latest version, page url, error
     definitions = Signal(object, str)                 # data, error
+    usage_ready = Signal(object)                      # {entry id: (current bytes, archived bytes)}
+    trim_done = Signal(int, object)                   # versions removed, bytes freed
+    bios_done = Signal(object, str)                   # check_bios result, error
 
 
 class GuiStream:
@@ -711,6 +611,72 @@ class Worker:
         self.flags = {}          # job id -> "pause" / "cancel"
         self.jobs_info = {}      # job id -> (entry, nightly, names, label, exact), for Resume
         self.part_keys = {}      # job id -> partial-download paths it started
+        self.projects_lock = threading.Lock()
+        try:
+            self.projects = json.loads(PROJECT_CACHE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self.projects = {}
+
+    def project(self, eid):
+        """What's known about a project's repository: {"archived": True/False} or {}."""
+        with self.projects_lock:
+            return dict(self.projects.get(eid) or {})
+
+    def check_project(self, entry):
+        """Find out (at most weekly) whether the repository is archived. Runs in a fetch thread;
+        an error just keeps what was known before."""
+        if self.project(entry.id).get("checked", 0) > time.time() - PROJECT_RECHECK:
+            return
+        try:
+            archived = T.project_archived(entry.cfg)
+        except Exception:
+            return
+        with self.projects_lock:
+            self.projects[entry.id] = {"archived": archived, "checked": time.time()}
+            snapshot = json.dumps(self.projects)
+        try:
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            tmp = PROJECT_CACHE.with_suffix(".tmp")
+            tmp.write_text(snapshot, encoding="utf-8")
+            tmp.replace(PROJECT_CACHE)
+        except OSError:
+            pass
+
+    # -- disk usage --
+    def measure(self, entries):
+        """Work out how much space each emulator's folder uses (in the background - on a
+        network share, walking every folder takes a moment)."""
+        root = self.cfg.root
+        if not root:
+            return
+        def run():
+            out = {}
+            for e in entries:
+                folder = e.folder(root)
+                out[e.id] = T.folder_usage(folder) if folder.is_dir() else (0, 0)
+            self.bridge.usage_ready.emit(out)
+        self.fetch_pool.submit(run)
+
+    def check_bios(self, folder, refresh=False):
+        def run():
+            try:
+                with contextlib_quiet():
+                    roms = T.bios_database(refresh)
+                self.bridge.bios_done.emit(T.check_bios(folder, roms), "")
+            except Exception as e:
+                self.bridge.bios_done.emit(None, str(e))
+        self.fetch_pool.submit(run)
+
+    def trim(self, keep):
+        root = self.cfg.root
+        def run():
+            try:
+                n, freed = T.trim_archives(root, keep)
+            except Exception as e:
+                print(f"  !! trimming old versions: {e}")
+                n, freed = -1, 0
+            self.bridge.trim_done.emit(n, freed)
+        self.job_pool.submit(run)
 
     # -- release checks --
     def fetch(self, entry, nightly):
@@ -748,6 +714,8 @@ class Worker:
                 with self.status_lock:
                     T.record_status(root, cfg, nightly, "failed" if err else "checked", err)
         self.store.put(entry.id, nightly, rel, err)
+        if rel and not nightly:
+            self.check_project(entry)
         return rel, err
 
     # -- downloads --
@@ -1210,7 +1178,7 @@ def stylesheet(head, body):
     QPushButton[small="true"] {{ padding: 2px 10px; font-size: 9pt; border-radius: 8px;
                                 border-bottom-width: 3px; }}
     QPushButton[small="true"]:pressed {{ border-bottom-width: 1px; padding-top: 4px; }}
-    QLineEdit, QSpinBox, QComboBox, QPlainTextEdit, QTableWidget {{
+    QLineEdit, QSpinBox, QComboBox, QPlainTextEdit, QTableWidget, QTextBrowser, QTreeWidget {{
         background: {c['field']}; border: 2px solid {c['edge']}; border-radius: 6px; padding: 4px;
         selection-background-color: {c['purple']}; selection-color: white; }}
     QLineEdit:focus, QSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus {{ border-color: {c['purple']}; }}
@@ -1580,10 +1548,7 @@ class Card(QFrame):
         self.folder_btn.setToolTip("Open this emulator's download folder")
         self.folder_btn.clicked.connect(self.open_folder)
         self.notes_btn = flat(QPushButton("Notes"))
-        page = T.release_page(entry.cfg)
-        self.notes_btn.setToolTip(f"Release notes / downloads page\n{page}" if page else "No release page known")
-        self.notes_btn.setEnabled(bool(page))
-        self.notes_btn.clicked.connect(lambda: open_url(QUrl(page)))
+        self.notes_btn.clicked.connect(self.show_notes)
 
         hl.addWidget(self.arrow)
         hl.addWidget(self.star)
@@ -1592,6 +1557,9 @@ class Card(QFrame):
         hl.addLayout(self.badges)
         hl.addWidget(self.channel)
         hl.addWidget(self.update_btn)
+        self.size_lab = QLabel("")
+        self.size_lab.setObjectName("muted")
+        hl.addWidget(self.size_lab)
         hl.addWidget(self.folder_btn)
         hl.addWidget(self.notes_btn)
         self.hide_btn = flat(QPushButton("Hide"))
@@ -1673,6 +1641,26 @@ class Card(QFrame):
         self.fetch_missing()
         self.refresh()
 
+    def set_usage(self, current, archived):
+        """Show the space this emulator's folder uses (blank when nothing is downloaded)."""
+        total = current + archived
+        self.size_lab.setText(T.human(total) if total else "")
+        self.size_lab.setToolTip(f"Space used: {T.human(total)}\nCurrent files: {T.human(current)}\n"
+                                 f"Old versions (_archive): {T.human(archived)}" if total else "")
+
+    def show_notes(self):
+        """The release notes inside the app (one tab per channel), or the web page if the
+        host gives no notes (download pages, SourceForge...)."""
+        tabs = [(self.channel_name(ch), s["rel"]) for ch, s in self.state.items()
+                if s["rel"] and s["rel"].notes]
+        if tabs:
+            NotesDialog(self.window(), self.entry, tabs).exec()
+            return
+        own = next((s["rel"].url for s in self.state.values() if s["rel"] and s["rel"].url), "")
+        page = own or T.release_page(self.entry.cfg)
+        if page:
+            open_url(QUrl(page))
+
     def open_folder(self):
         root = self.app.cfg.root
         if not root:
@@ -1727,6 +1715,19 @@ class Card(QFrame):
             self.badges.addWidget(chip(f"STABLE + {self.entry.nightly_label.upper()}", C["blue"]))
         elif self.nightly:
             self.badges.addWidget(chip(self.entry.nightly_label.upper(), C["blue"]))
+        if self.app.worker.project(self.entry.id).get("archived"):
+            b = chip("ARCHIVED", C["dpad"])
+            b.setToolTip("The project's repository is archived (read-only): it won't get new releases.\n"
+                         "The files you have still work; look for a successor if you need updates.")
+            self.badges.addWidget(b)
+        else:
+            dates = [s["rel"].date for s in self.state.values() if s["rel"] and s["rel"].date]
+            age = T.days_since(max(dates)) if dates else None
+            if age is not None and age > T.INACTIVE_DAYS:
+                b = chip(f"QUIET {age // 365}Y+", C["muted"])
+                b.setToolTip(f"No new release since {max(dates)} (over {age // 365} years).\n"
+                             "It may be finished, paused or abandoned - check the project page.")
+                self.badges.addWidget(b)
         health = "\n\n".join(h for h in (self.app.health(self.entry, ch) for ch in self.channels) if h)
         if health:
             b = chip("⚠ FAILING", C["yellow"], C["on_yellow"])
@@ -1743,7 +1744,8 @@ class Card(QFrame):
             if s["outdated"]:
                 label = f"NEW {self.entry.nightly_label.upper()} " if both and ch else "NEW "
                 b = chip(label + _short(s["rel"].version, 18), C["red"])
-                b.setToolTip(f"Newer {self.channel_name(ch).lower()} version available: {s['rel'].version}\n"
+                b.setToolTip(f"Newer {self.channel_name(ch).lower()} version available: {s['rel'].version}"
+                             + (f" (released {s['rel'].date})" if s['rel'].date else "") + "\n"
                              + "\n".join(sorted(s["outdated"])))
                 self.badges.addWidget(b)
         if not self.installed:
@@ -1752,6 +1754,14 @@ class Card(QFrame):
                 self.badges.addWidget(chip(_short(rel.version, 22), C["edge"]))
         self.update_btn.setVisible(bool(self.outdated))
         self.folder_btn.setEnabled(bool(root))
+        page = T.release_page(self.entry.cfg)
+        noted = [s["rel"] for s in self.state.values() if s["rel"] and s["rel"].notes]
+        if noted:
+            self.notes_btn.setToolTip("What's new in " + " / ".join(
+                r.version + (f" ({r.date})" if r.date else "") for r in noted))
+        else:
+            self.notes_btn.setToolTip(f"Release notes / downloads page\n{page}" if page else "No release page known")
+        self.notes_btn.setEnabled(bool(noted or page))
         if self.open:
             self.fill_body()
 
@@ -2169,7 +2179,15 @@ class SettingsPage(QWidget):
         self.policy.setCurrentIndex(1 if cfg["old_versions"] == "delete" else 0)
         self.policy.currentIndexChanged.connect(
             lambda i: self.app.set_option("old_versions", "delete" if i else "archive"))
-        form.addRow("Versions to keep in the archive:", self.keep)
+        keep_row = QHBoxLayout()
+        keep_row.addWidget(self.keep)
+        self.trim_btn = small(flat(QPushButton("Trim now")))
+        self.trim_btn.setToolTip("The limit normally applies when another old version is archived.\n"
+                                 "This applies it to every emulator now (it says how much it frees first).")
+        self.trim_btn.clicked.connect(lambda: self.app.trim_archives())
+        keep_row.addWidget(self.trim_btn)
+        keep_row.addStretch()
+        form.addRow("Versions to keep in the archive:", keep_row)
         form.addRow("Replaced versions:", self.policy)
         v.addLayout(form)
 
@@ -2189,6 +2207,26 @@ class SettingsPage(QWidget):
         self.extras.setChecked(bool(cfg["show_extras"]))
         self.extras.toggled.connect(lambda on: self.app.set_option("show_extras", on))
         v.addWidget(self.extras)
+
+        # BIOS files
+        v = section("BIOS FILES",
+                    "Check the BIOS / firmware files in your folder: which are good, which have the "
+                    "wrong name, which have the wrong contents (bad dump or another version) - and "
+                    "what each system can use. Only the list of known files is downloaded (from "
+                    "libretro); your files are just read.")
+        row = QHBoxLayout()
+        self.bios_edit = QLineEdit(cfg["bios_folder"])
+        self.bios_edit.setPlaceholderText("Your BIOS folder")
+        self.bios_edit.editingFinished.connect(
+            lambda: self.app.set_option("bios_folder", self.bios_edit.text().strip()))
+        bios_browse = flat(QPushButton("Browse..."))
+        bios_browse.clicked.connect(self.browse_bios)
+        self.bios_btn = face(QPushButton("Check"), "x")
+        self.bios_btn.clicked.connect(lambda: self.app.check_bios())
+        row.addWidget(self.bios_edit, 1)
+        row.addWidget(bios_browse)
+        row.addWidget(self.bios_btn)
+        v.addLayout(row)
 
         # performance
         v = section("DOWNLOADS")
@@ -2295,7 +2333,7 @@ class SettingsPage(QWidget):
         if not app_repo():
             self.update_check.setEnabled(False)
             self.update_msg.setText("Update checks and emulator-list updates start once the project is "
-                                    "published on GitHub (APP_REPO in emu_gui.py).")
+                                    "published on GitHub (APP_REPO in emu_tracker.py).")
             self.update_msg.setObjectName("muted")
         row.addWidget(self.update_check)
         row.addWidget(self.update_msg, 1)
@@ -2316,6 +2354,12 @@ class SettingsPage(QWidget):
         if d:
             self.root_edit.setText(d)
             self.app.set_root(d)
+
+    def browse_bios(self):
+        d = pick_directory(self, "Choose your BIOS folder", self.bios_edit.text() or str(Path.home()))
+        if d:
+            self.bios_edit.setText(d)
+            self.app.set_option("bios_folder", d)
 
     def save_token(self):
         self.app.set_token(self.token_edit.text().strip())
@@ -2539,6 +2583,185 @@ class BottomPanel(QTabWidget):
 # --------------------------------------------------------------------------
 # Add a custom emulator
 # --------------------------------------------------------------------------
+def _html_to_markdown(line):
+    """HTML inside Markdown notes (badges, <a>, <br>...) as plain Markdown: Qt's Markdown reader
+    drops most of a document that contains raw HTML (gopher64's notes start with an itch.io
+    badge). Links stay links, images go, other tags are removed."""
+    line = re.sub(r"<img\b[^>]*>", "", line, flags=re.I)
+    line = re.sub(r"<br\s*/?>", "  \n", line, flags=re.I)
+
+    def link(m):
+        text = re.sub(r"<[^>]+>", "", m.group(2)).strip()
+        return f"[{text}]({m.group(1)})" if text else ""
+    line = re.sub(r"""<a\b[^>]*?href=["']([^"']+)["'][^>]*>(.*?)</a>""", link, line, flags=re.I | re.S)
+    return re.sub(r"</?[a-zA-Z][^>]*>", "", line)
+
+
+def notes_markdown(text):
+    """Release notes ready for Qt's Markdown view. GitHub-style: a single line break is shown
+    as one (standard Markdown would join the lines into a paragraph), and HTML is turned into
+    Markdown. Code blocks are left alone."""
+    out, fenced = [], False
+    for line in text.split("\n"):
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+            out.append(line)
+            continue
+        if not fenced:
+            line = _html_to_markdown(line)
+        out.append(line if fenced or not line.strip() else line.rstrip() + "  ")
+    return "\n".join(out)
+
+
+CHANGELOG_HEADING = re.compile(r"what'?s\s+(changed|new)|change\s*log|^changes$|release\s+notes", re.I)
+
+
+def scroll_to_changelog(view):
+    """Open release notes at their changelog when it comes after other text (some projects
+    put download instructions first): the first heading like "What's Changed" / "Changelog"."""
+    block = view.document().firstBlock()
+    while block.isValid():
+        if block.blockFormat().headingLevel() and CHANGELOG_HEADING.search(block.text().strip()):
+            if block != view.document().firstBlock():
+                top = view.document().documentLayout().blockBoundingRect(block).top()
+                view.verticalScrollBar().setValue(int(top))
+            return
+        block = block.next()
+
+
+class NotesDialog(QDialog):
+    """Release notes for one emulator: a tab per channel (stable / nightly) when it follows both."""
+
+    def __init__(self, parent, entry, tabs):
+        super().__init__(parent)
+        self.setWindowTitle(f"{entry.name} - release notes")
+        self.resize(760, 620)
+        lay = QVBoxLayout(self)
+        views = QTabWidget() if len(tabs) > 1 else None
+        for label, rel in tabs:
+            page = QWidget()
+            pl = QVBoxLayout(page)
+            pl.setContentsMargins(0, 6, 0, 0) if views else pl.setContentsMargins(0, 0, 0, 0)
+            head = QLabel(f"{entry.name} {rel.version}" + (f"  ·  released {rel.date}" if rel.date else ""))
+            head.setObjectName("h2")
+            pl.addWidget(head)
+            links = self.links(entry, rel)
+            if links:
+                pl.addWidget(links)
+            view = QTextBrowser()
+            view.setOpenLinks(False)            # links open in the browser, not in this box
+            view.anchorClicked.connect(open_url)
+            view.setMarkdown(notes_markdown(rel.notes))
+            QTimer.singleShot(0, lambda v=view: scroll_to_changelog(v))      # once it's laid out
+            pl.addWidget(view, 1)
+            if views:
+                views.addTab(page, label)
+            else:
+                lay.addWidget(page, 1)
+        if views:
+            lay.addWidget(views, 1)
+        bb = QDialogButtonBox(QDialogButtonBox.Close)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+    @staticmethod
+    def links(entry, rel):
+        """Clickable links under the title: the project (repository / website) and this release."""
+        def link(url, text=None):
+            short = text or re.sub(r"^https?://(www\.)?", "", url).rstrip("/")
+            return f"<a href='{_esc(url)}' style='color: {C['purple']};'>{_esc(short)}</a>"
+        parts = []
+        project = T.project_page(entry.cfg)
+        if project:
+            parts.append("Project: " + link(project))
+        release = rel.url or T.release_page(entry.cfg)
+        if release and release != project:
+            parts.append("This release: " + link(release, rel.version if rel.url else None))
+        if not parts:
+            return None
+        lab = QLabel("&nbsp;&nbsp;·&nbsp;&nbsp;".join(parts))
+        lab.setTextFormat(Qt.RichText)
+        lab.setOpenExternalLinks(False)       # opened with open_url (clean environment in bundles)
+        lab.linkActivated.connect(lambda url: open_url(QUrl(url)))
+        lab.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        lab.setToolTip("Opens in your web browser")
+        return lab
+
+
+class BiosDialog(QDialog):
+    """The BIOS check: a row per system (good / to fix / nothing), its files underneath."""
+    LABELS = {"ok": "Good", "renamed": "Right file, other name - rename or copy it to {name}",
+              "wrong": "Wrong contents (bad dump or another version)", "alias": "Same file, another name {name}",
+              "missing": "Missing"}
+
+    def __init__(self, parent, folder, result):
+        super().__init__(parent)
+        self.setWindowTitle("BIOS files")
+        self.resize(900, 640)
+        self.result, self.refresh_wanted = result, False
+        lay = QVBoxLayout(self)
+        counts = [T.bios_summary(files) for files in result.values()]
+        good = sum(1 for g, _r, _w in counts if g)
+        fix_r, fix_w = sum(r for _g, r, _w in counts), sum(w for _g, _r, w in counts)
+        head = QLabel(f"{_esc(folder)}<br><b>{good}</b> system(s) with a good BIOS file"
+                      + (f" · <b>{fix_r}</b> to rename" if fix_r else "")
+                      + (f" · <b>{fix_w}</b> with the wrong contents" if fix_w else ""))
+        head.setWordWrap(True)
+        lay.addWidget(head)
+        self.show_all = QCheckBox("Also show systems with nothing found (and what they can use)")
+        self.show_all.toggled.connect(self.fill)
+        lay.addWidget(self.show_all)
+        self.tree = QTreeWidget()
+        self.tree.setHeaderLabels(["System / file", "Status", "In your folder"])
+        self.tree.setColumnWidth(0, 330)
+        self.tree.setColumnWidth(1, 300)
+        lay.addWidget(self.tree, 1)
+        credit = QLabel(f"List of known files: libretro's <a href='{T.BIOS_DAT_PAGE}'>System.dat</a> "
+                        "(updated weekly). Emulators that aren't libretro cores may want other names or folders.")
+        credit.setObjectName("muted")
+        credit.setWordWrap(True)
+        credit.setOpenExternalLinks(False)
+        credit.linkActivated.connect(lambda url: open_url(QUrl(url)))
+        lay.addWidget(credit)
+        bb = QDialogButtonBox(QDialogButtonBox.Close)
+        again = bb.addButton("Get the latest list and check again", QDialogButtonBox.ActionRole)
+        again.clicked.connect(self.refresh)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+        self.fill()
+
+    def refresh(self):
+        self.refresh_wanted = True
+        self.accept()
+
+    def fill(self):
+        self.tree.clear()
+        colour = {"ok": C["green"], "renamed": C["blue"], "wrong": C["red"], "alias": C["muted"],
+                  "missing": C["muted"]}
+        for system in sorted(self.result):
+            files = self.result[system]
+            good, renamed, wrong = T.bios_summary(files)
+            if not (good or renamed or wrong) and not self.show_all.isChecked():
+                continue
+            parts = ([f"{good} good"] if good else ["nothing good yet"]) + \
+                    ([f"{renamed} to rename"] if renamed else []) + ([f"{wrong} wrong"] if wrong else [])
+            top = QTreeWidgetItem([system, ", ".join(parts), ""])
+            top.setForeground(1, QColor(C["red"] if wrong else C["blue"] if renamed else
+                                        C["green"] if good else C["muted"]))
+            f = top.font(0)
+            f.setBold(True)
+            top.setFont(0, f)
+            order = ("wrong", "renamed", "ok", "alias", "missing")      # what needs doing first
+            for item in sorted(files, key=lambda f: order.index(f["status"])):
+                st = item["status"]
+                child = QTreeWidgetItem([item["name"], self.LABELS[st].format(name=item["name"]), item["path"]])
+                child.setForeground(1, QColor(colour[st]))
+                child.setToolTip(1, child.text(1))
+                top.addChild(child)
+            self.tree.addTopLevelItem(top)
+            top.setExpanded(bool(renamed or wrong))
+
+
 class CustomDialog(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
@@ -2629,13 +2852,11 @@ class CustomDialog(QDialog):
             return
         systems = [s.strip() for s in self.systems.text().split(",") if s.strip()]
         if self.gh.isChecked():
-            text = self.repo.text().strip().removesuffix(".git").rstrip("/")
-            m = re.search(r"(?:github\.com/)?([\w.-]+/[\w.-]+)$", text) or \
-                re.search(r"github\.com/([\w.-]+/[\w.-]+)", text)
-            if not m:
+            repo = T.github_repo(self.repo.text())
+            if not repo:
                 self.error.setText("Enter the repository as owner/repo or its GitHub link.")
                 return
-            self.result_cfg = {"name": name, "source": "github", "repo": m.group(1), "systems": systems}
+            self.result_cfg = {"name": name, "source": "github", "repo": repo, "systems": systems}
         else:
             urls = []
             for r in range(self.table.rowCount()):
@@ -2733,6 +2954,10 @@ class MainWindow(QMainWindow):
         b.file_status.connect(lambda j, *a: self._job_call(j, "file_status", *a))
         b.file_finish.connect(lambda j, *a: self._job_call(j, "file_finish", *a))
         b.entry_changed.connect(self.on_entry_changed)
+        b.usage_ready.connect(self.on_usage)
+        b.trim_done.connect(self.on_trim_done)
+        b.bios_done.connect(self.on_bios_done)
+        self.usage = {}
         b.verify_done.connect(self.on_verify_done)
         b.token_checked.connect(lambda ok, msg: self.settings_page.token_result(ok, msg))
         b.app_update.connect(self.on_app_update)
@@ -2748,6 +2973,7 @@ class MainWindow(QMainWindow):
         self.reload_custom()
         self.update_status()
         QTimer.singleShot(400, self.auto_check)
+        QTimer.singleShot(800, lambda: self.worker.measure([c.entry for c in self.all_cards()]))
         QTimer.singleShot(1500, self.check_remote)
 
     # -- helpers --
@@ -2931,6 +3157,10 @@ class MainWindow(QMainWindow):
         self.reload_custom()
         for c in self.all_cards():
             c.refresh()
+        self.usage = {}
+        for c in self.all_cards():
+            c.set_usage(0, 0)
+        self.worker.measure([c.entry for c in self.all_cards()])
         self.update_status()
 
     def ensure_root(self):
@@ -2951,7 +3181,12 @@ class MainWindow(QMainWindow):
             self._perm = QLabel()
             self._perm.setObjectName("muted")
             self.statusBar().addPermanentWidget(self._perm)
-        self._perm.setText(f"{tok}   ·   Saving to: {root or 'not set yet'}  ")
+        used, usage = "", getattr(self, "usage", {})
+        if root and usage:
+            cur = sum(c for c, _a in usage.values())
+            arch = sum(a for _c, a in usage.values())
+            used = f"   ·   Using {T.human(cur + arch)}" + (f" ({T.human(arch)} old versions)" if arch else "")
+        self._perm.setText(f"{tok}   ·   Saving to: {root or 'not set yet'}{used}  ")
 
     # -- favourites / hiding --
     def _toggle_in(self, key, entry):
@@ -3156,17 +3391,12 @@ class MainWindow(QMainWindow):
         if dlg.exec() != QDialog.Accepted or not dlg.result_cfg:
             return
         cfg = dlg.result_cfg
-        base = "custom_" + (re.sub(r"\W+", "_", cfg["name"].lower()).strip("_") or "emu")
-        key, n = base, 2
-        while key in T.EMULATORS:
-            key, n = f"{base}_{n}", n + 1
-        clash = [c["name"] for c in T.EMULATORS.values()] + [c["name"] for c in T.LAUNCHERS.values()]
-        if cfg["name"] in clash:
+        try:
+            key = T.add_custom_emulator(self.cfg.root, cfg)
+        except ValueError:
             QMessageBox.warning(self, APP_NAME, f"There is already an entry called {cfg['name']}. "
                                                 "Pick another name (each gets its own folder).")
             return
-        self.custom[key] = dict(cfg, custom=True)
-        T.save_custom_emulators(self.cfg.root, self.custom)
         self.reload_custom()
         card = self.emu_page.cards.get(f"emulator:{key}")
         if card:
@@ -3316,11 +3546,78 @@ class MainWindow(QMainWindow):
         if c:
             c.set_icon(data)
 
+    def on_usage(self, sizes):
+        self.usage.update(sizes)
+        for eid, (cur, arch) in sizes.items():
+            c = self.card(eid)
+            if c:
+                c.set_usage(cur, arch)
+        self.update_status()
+
+    def trim_archives(self):
+        """Apply the keep-last-N limit to every emulator now, after saying what it frees."""
+        if not self.ensure_root():
+            return
+        keep = int(self.cfg["keep_archived"])
+        if not keep:
+            QMessageBox.information(self, APP_NAME, "'Versions to keep' is set to All, so there's nothing "
+                                    "to remove. Set a number first.")
+            return
+        if any(not r.done for r in self.bottom.jobs.values()):
+            QMessageBox.information(self, APP_NAME, "Wait until the downloads have finished, then try again.")
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            n, freed = T.trim_archives(self.cfg.root, keep, dry_run=True)
+        finally:
+            QApplication.restoreOverrideCursor()
+        if not n:
+            QMessageBox.information(self, APP_NAME, f"Every _archive folder already has {keep} old "
+                                    f"version(s) or fewer. Nothing to remove.")
+            return
+        if QMessageBox.question(self, APP_NAME, f"Remove {n} old version(s) from the _archive folders, "
+                                f"freeing {T.human(freed)}?\n\nThe newest {keep} old version(s) of each "
+                                f"emulator are kept. This can't be undone.") != QMessageBox.Yes:
+            return
+        self.settings_page.trim_btn.setEnabled(False)
+        self.worker.trim(keep)
+
+    def check_bios(self, refresh=False):
+        folder = self.settings_page.bios_edit.text().strip()
+        if not folder or not Path(folder).expanduser().is_dir():
+            QMessageBox.information(self, APP_NAME, "Choose your BIOS folder first (Browse...).")
+            return
+        self.set_option("bios_folder", folder)
+        self._bios_folder = str(Path(folder).expanduser())
+        self.settings_page.bios_btn.setEnabled(False)
+        self.settings_page.bios_btn.setText("Checking...")
+        self.worker.check_bios(self._bios_folder, refresh)
+
+    def on_bios_done(self, result, err):
+        self.settings_page.bios_btn.setEnabled(True)
+        self.settings_page.bios_btn.setText("Check")
+        if err:
+            QMessageBox.warning(self, APP_NAME, f"Couldn't check the BIOS files:\n{err}")
+            return
+        dlg = BiosDialog(self, self._bios_folder, result)
+        dlg.exec()
+        if dlg.refresh_wanted:
+            self.check_bios(refresh=True)
+
+    def on_trim_done(self, n, freed):
+        self.settings_page.trim_btn.setEnabled(True)
+        if n < 0:
+            QMessageBox.warning(self, APP_NAME, "Couldn't remove every old version - see the Activity log.")
+        else:
+            self.statusBar().showMessage(f"Removed {n} old version(s), freed {T.human(freed)}", 10000)
+        self.worker.measure([c.entry for c in self.all_cards()])
+
     def on_entry_changed(self, eid):
         self.reload_health()
         c = self.card(eid)
         if c:
             c.refresh()
+            self.worker.measure([c.entry])
             (self.emu_page if eid.startswith("emulator:") else self.launch_page).apply_filter()
 
     def closeEvent(self, ev):

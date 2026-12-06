@@ -55,14 +55,21 @@ last few versions in case an update breaks something.
   the right operating system and CPU, and on Linux your distribution's own package when one exists,
   else an AppImage.
 - **Shows when updates are available.** One click (or **Update all**) replaces the files you
-  have with their newer versions.
+  have with their newer versions. **Notes** shows what's new in the release, inside the app.
+- **Flags projects that have stopped.** A badge marks emulators whose repository is archived, or
+  that haven't released anything in over two years.
 - **Keeps old versions.** Replaced files move to an `_archive` folder, limited to the
-  last *N* versions if you like (3 by default), or are deleted if you prefer.
+  last *N* versions if you like (3 by default), or are deleted if you prefer. Each entry shows how
+  much space it uses, and **Trim now** applies the limit to everything at once.
 - **Downloads everything if you want.** **Download all**, on the toolbar or on any emulator,
   gets every build of the latest release.
 - **Downloads safely.** Interrupted downloads resume. Every file is checked against
   the size and checksum the host publishes, and archives are tested before they are kept.
-  **Verify files** re-checks everything on disk later.
+  **Verify files** re-checks everything on disk later. Each emulator folder also gets a
+  `checksums.sha256`, so a copy of your collection can be checked anywhere with
+  `sha256sum -c checksums.sha256`, without the app.
+- **Checks your BIOS files.** Point it at your BIOS folder to see which files are good, which
+  have the wrong name, which have the wrong contents, and what each system can use.
 - **Unpacks if you want.** `.zip`, `.7z` and `.tar` downloads can be unpacked into a
   ready-to-run folder next to the archive.
 - **Stable, nightly or both**, per emulator, where the project publishes development builds.
@@ -120,7 +127,7 @@ one, or both, on the same folder.
 `definitions/emulators.json` in this repository, and the app can fetch it once a day, so a fixed
 or newly added emulator reaches you without installing a new version. The file is plain data,
 checked entry by entry; it is never run as code. The app reads it from this repository on
-GitHub (set by `APP_REPO` in `emu_gui.py`).
+GitHub (set by `APP_REPO` in `emu_tracker.py`).
 
 ---
 
@@ -315,6 +322,8 @@ badges:
 | `NEW 2.0` | a newer version is available (**UPDATE** downloads it) |
 | `NIGHTLY` | you follow development builds for this entry |
 | `⚠ FAILING` | its download source has failed several checks in a row (hover for the error) |
+| `ARCHIVED` | the project's repository is archived (read-only): no more releases are coming |
+| `QUIET 3Y+` | no new release for over two years: finished, paused or abandoned (hover for the date) |
 | `CUSTOM` / `HIDDEN` | an emulator you added / an entry you've hidden |
 
 Click an entry to expand it:
@@ -326,7 +335,11 @@ Click an entry to expand it:
   card lists each in its own section, and downloads, badges and **Update all** cover both. If
   a project has no separate development builds, its nightly section says so instead of
   repeating the stable files.
-- **Folder** opens its download folder, and **Notes** opens its release page.
+- **Folder** opens its download folder. **Notes** shows the release notes in the app (a tab
+  each for stable and nightly), with links to the project and the release at the top, or opens
+  the download page when the project publishes none.
+  The space the entry uses on disk is shown next to **Folder** (hover for current files versus
+  old versions); the total is at the bottom of the window.
 - **☆** makes it a favourite (sorted to the top), and **Hide** removes it from the list.
 
 ![An expanded entry, listing every file of the latest Dolphin release](docs/screenshots/card.png)
@@ -342,7 +355,9 @@ deleted). The **Activity log** tab shows what's happening in detail.
 ![Downloads in progress, with Pause and Cancel](docs/screenshots/downloads.png)
 
 **Settings** also has:
-- **Old versions:** how many to keep in each `_archive` folder, or delete them instead.
+- **Old versions:** how many to keep in each `_archive` folder, or delete them instead. The limit
+  is applied each time another old version is archived; **Trim now** applies it to every
+  emulator at once, after saying how much space that frees.
 - **Show downloads for:** which operating systems' files are listed, and whether to list
   extra files such as source code, debug symbols and checksums.
 - **Downloads:** how many files download at the same time, **Unpack downloads**, and
@@ -362,6 +377,12 @@ deleted). The **Activity log** tab shows what's happening in detail.
 - **Appearance:** a colour theme inspired by a classic console: Super Nintendo (the default),
   NES, Nintendo 64, GameCube, Switch, Genesis, PlayStation, Xbox or Atari 2600.
   The colours change as soon as you pick one.
+- **BIOS files:** choose your BIOS folder and press **Check**. The list shows, per system, the
+  files that are good, those with the right contents under another name (and the name emulators
+  look for), those with the wrong contents (a bad dump or another version), and, if you tick
+  the box, what's missing. The list of known files is libretro's
+  [System.dat](https://github.com/libretro/libretro-database/blob/master/dat/System.dat),
+  downloaded at most once a week; nothing else is downloaded, and your files are only read.
 - **Backup:** export and import your settings.
 
 **Your own icons.** If an emulator has no icon, or you'd like a different one, save a PNG as
@@ -383,7 +404,13 @@ emu-tracker cli --select     # change your choices
 emu-tracker cli --check      # dry run: show what's new, download nothing
 emu-tracker cli --list       # show what you have
 emu-tracker cli --verify     # check every file against its checksum
+emu-tracker cli --usage      # how much space each emulator uses
+emu-tracker cli --this-pc    # only the one build of each emulator that fits this computer
+emu-tracker cli --bios ~/bios   # check your BIOS files
 ```
+
+Like the app, it checks once a day for an updated emulator list (fixes for moved download
+pages) and tells you when a new Emu Tracker is out; `--offline` skips that.
 
 It uses the download folder chosen in the app (**Settings > Download location**) and the app's
 GitHub token, so the app and the command line share one collection. If the app has no
@@ -396,7 +423,8 @@ Your choices are saved in `selection.json` in the download folder. The most usef
 |---|---|
 | `--dir DIR` | the download folder (default: the one set in the app, else `./Emulators`) |
 | `--select` | change your saved choices (saved) |
-| `--only dolphin pcsx2 …` | limit to these emulators / launchers |
+| `--only dolphin pcsx2 …` | limit to these emulators / launchers (`--list-keys` shows the names) |
+| `--this-pc` | only the build of each emulator that fits this computer (like **Get for this PC**) |
 | `--os windows linux …` | limit to these operating systems |
 | `--linux-formats appimage flatpak …` | Linux package types to download |
 | `--cpu x64 arm64 …` | CPU types to download |
@@ -410,6 +438,12 @@ Your choices are saved in `selection.json` in the download folder. The most usef
 | `--watch HOURS` | keep running and check again every N hours |
 | `--hoard-lite` | data hoard: every emulator and launcher, stable **and** nightly, every CPU and Linux package type, for your selected OSes (or `--os`); no extras |
 | `--hoard` | like `--hoard-lite`, plus all extra files |
+| `--usage` | show the space each emulator uses (current files and old versions), then stop |
+| `--trim` | apply the `--keep N` (or saved) limit to every `_archive` folder now, then stop; with `--check`, only say what it would free |
+| `--bios FOLDER` | check the BIOS files in a folder, then stop (`--all` also lists what's missing) |
+| `--add-github NAME owner/repo` | add your own emulator from a GitHub repository (saved; the app shows it too) |
+| `--add-link NAME URL [URL…]` | add your own emulator from direct download links |
+| `--offline` | don't check online for an updated emulator list or a new Emu Tracker |
 
 The download folder also gets a `README.txt` and an `emulators.txt` describing what you have.
 
@@ -420,7 +454,7 @@ The download folder also gets a `README.txt` and an `emulators.txt` describing w
 | | Linux | Windows | macOS |
 |---|---|---|---|
 | App settings (incl. GitHub token) | `~/.config/emu-tracker/` | `%APPDATA%\Emu Tracker\` | `~/Library/Application Support/Emu Tracker/` |
-| Cache (release data, icons) | `~/.cache/emu-tracker/` | `%LOCALAPPDATA%\Emu Tracker\cache\` | `~/Library/Caches/Emu Tracker/` |
+| Cache (release data, icons, BIOS list) | `~/.cache/emu-tracker/` | `%LOCALAPPDATA%\Emu Tracker\cache\` | `~/Library/Caches/Emu Tracker/` |
 | Downloads | the folder you choose | the folder you choose | the folder you choose |
 
 The settings file is readable only by you, because it can hold your GitHub token. Settings → About
@@ -502,5 +536,8 @@ emulators and launchers it downloads are separate projects under their own licen
 - Built with Python and [Qt for Python (PySide6)](https://doc.qt.io/qtforpython/), LGPL-3.0.
 - Title font: [Russo One](https://fonts.google.com/specimen/Russo+One) by Jovanny Lemonad,
   SIL Open Font License (`assets/fonts/OFL.txt`).
+- The BIOS checker's list of known files is libretro's
+  [System.dat](https://github.com/libretro/libretro-database/blob/master/dat/System.dat)
+  (libretro-database), downloaded at runtime.
 - Emulator icons are downloaded at runtime from each project's own repository or website and
   belong to their respective projects.

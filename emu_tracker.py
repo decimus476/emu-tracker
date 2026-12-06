@@ -19,6 +19,8 @@ QUICK START
     python emu_tracker.py --check      dry run: show what's new, download nothing
     python emu_tracker.py --list       show what you have
     python emu_tracker.py --verify     check every downloaded / archived file is intact
+    python emu_tracker.py --usage      how much space each emulator uses
+    python emu_tracker.py --bios DIR   check the BIOS files in a folder
     README.txt (written into the Emulators folder) lists every command and option.
 
 
@@ -89,6 +91,8 @@ CODE MAP (sections, in order)
   Old-version policy   resolve_prune (ask / archive / delete)
   Main logic           process() - one emulator, step by step
   --verify             verify_all
+  Disk use             folder_usage, trim_archives (--usage, --trim)
+  BIOS checker         bios_database (libretro System.dat), check_bios (--bios)
   Source health        record_status, failing_sources, report_failing
   Your selection       load/save selection.json, and every picker question
   Reference files      emulators.txt, README.txt
@@ -104,6 +108,7 @@ import json
 import logging
 import logging.handlers
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -457,6 +462,20 @@ class Release:
     version: str              # human readable
     key: str                  # changes whenever the files change
     assets: list = field(default_factory=list)
+    notes: str = ""           # release notes (Markdown on GitHub / Forgejo / GitLab), if the host gives any
+    date: str = ""            # release date, YYYY-MM-DD, if known
+    url: str = ""             # this release's own page, if known
+
+
+NOTES_LIMIT = 20_000          # characters of release notes kept (some changelogs are huge)
+
+
+def _notes(text):
+    """Release notes, cut down to NOTES_LIMIT characters."""
+    text = (text or "").strip().replace("\r\n", "\n")
+    if len(text) > NOTES_LIMIT:
+        text = text[:NOTES_LIMIT].rstrip() + "\n\n*(cut short - see the release page for the rest)*"
+    return text
 
 
 # --------------------------------------------------------------------------
@@ -524,6 +543,151 @@ def app_download_folder():
     except (OSError, ValueError, AttributeError):
         return None
     return Path(root).expanduser() if isinstance(root, str) and root.strip() else None
+
+
+# --------------------------------------------------------------------------
+# The app's own project, this computer, networking (shared by the app and the CLI)
+# --------------------------------------------------------------------------
+APP_REPO = "decimus476/emu-tracker"   # GitHub repo: app releases + definitions/emulators.json
+APP_VERSION = None                    # set by emu_gui (its __version__ is the one source)
+
+
+def app_version():
+    """The app's version: emu_gui's __version__ (read from emu_gui.py when only the
+    command line is running), or "0" if it can't be found."""
+    global APP_VERSION
+    if not APP_VERSION:
+        try:
+            text = (Path(__file__).resolve().parent / "emu_gui.py").read_text(encoding="utf-8")
+            APP_VERSION = re.search(r'^__version__ = "([^"]+)"', text, re.M).group(1)
+        except (OSError, AttributeError):
+            APP_VERSION = "0"
+    return APP_VERSION
+
+
+def app_repo():
+    return (os.environ.get("EMU_TRACKER_REPO") or APP_REPO).strip()
+
+
+def version_tuple(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v or "")[:4])
+
+
+def prefer_ipv4():
+    """Try IPv4 addresses before IPv6. Python (unlike browsers / curl) waits for each IPv6
+    connection to time out before trying IPv4, so on networks that hand out an IPv6 route
+    that doesn't actually work, every request stalls. IPv6 stays as the fallback."""
+    import socket
+    real = socket.getaddrinfo
+
+    def getaddrinfo(*args, **kwargs):
+        res = real(*args, **kwargs)
+        return sorted(res, key=lambda r: r[0] != socket.AF_INET)
+    socket.getaddrinfo = getaddrinfo
+
+
+DEB_DISTROS = {"debian", "ubuntu", "linuxmint", "pop", "elementary", "zorin", "raspbian", "kali", "neon",
+               "deepin", "mx", "devuan", "pureos"}
+RPM_DISTROS = {"fedora", "rhel", "centos", "rocky", "almalinux", "nobara", "ultramarine", "suse", "opensuse",
+               "opensuse-leap", "opensuse-tumbleweed", "sles", "mageia", "openmandriva", "amzn"}
+
+
+def linux_distro():
+    """(name, native package type or None) from /etc/os-release, e.g. ("Ubuntu", "deb").
+    Distros with no .deb / .rpm packages on release pages (Arch, NixOS...) give None."""
+    info = {}
+    for path in ("/etc/os-release", "/usr/lib/os-release"):
+        try:
+            for line in Path(path).read_text(encoding="utf-8").splitlines():
+                k, _, v = line.partition("=")
+                info[k.strip()] = v.strip().strip('"')
+            break
+        except OSError:
+            continue
+    ids = {info.get("ID", "").lower()} | set(info.get("ID_LIKE", "").lower().split())
+    native = "deb" if ids & DEB_DISTROS else "rpm" if ids & RPM_DISTROS else None
+    return info.get("NAME") or "Linux", native
+
+
+def linux_order():
+    """Linux package types to recommend, best first: your distro's own packages, then
+    AppImage, Flatpak, archive - never another distro's packages (they won't install)."""
+    native = linux_distro()[1]
+    return ([native] if native else []) + ["appimage", "flatpak", "archive"]
+
+
+def app_repo():
+    return (os.environ.get("EMU_TRACKER_REPO") or APP_REPO).strip()
+
+
+def version_tuple(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v or "")[:4])
+
+
+def host_platform():
+    """(OS, CPU type) of this computer, in emu_tracker's terms."""
+    os_name = {"win32": "Windows", "darwin": "macOS"}.get(sys.platform, "Linux")
+    m = platform.machine().lower()
+    if m in ("arm64", "aarch64"):
+        cpu = "arm64"
+    elif m in ("i386", "i686", "x86"):
+        cpu = "x86"
+    elif m.startswith("arm"):
+        cpu = "arm32"
+    else:
+        cpu = "x64"
+    return os_name, cpu
+
+
+HOST_OS, HOST_CPU = host_platform()
+
+
+def best_for_this_pc(rel):
+    """The file of a release that fits this computer best, or None.
+
+    Only builds that run here are considered. Among those, on Linux your distro's own
+    package type comes first (see linux_order), then how well the CPU fits; on Windows
+    portable builds beat installers. Debug / legacy / device-specific variants (Steam Deck...) lose ties."""
+    order = linux_order()
+
+    def cpu_fit(a):
+        """2 = built for this CPU, 1 = probably (no CPU in the name), 0 = runs under
+        emulation, None = won't run here."""
+        cpu = detect_cpu(a.name)
+        if HOST_OS == "Linux" and linux_format(a.name) == "flatpak":
+            return 2                                     # Flatpak installs the right CPU build itself
+        if cpu == HOST_CPU or (cpu == "universal" and HOST_OS == "macOS"):
+            return 2
+        if cpu is None:
+            return 1                                     # usually the main (x64) build
+        if HOST_OS == "macOS" and HOST_CPU == "arm64" and cpu == "x64":
+            return 0                                     # Rosetta
+        if HOST_OS == "Windows" and HOST_CPU in ("x64", "arm64") and cpu == "x86":
+            return 0
+        return None
+
+    def key(a):
+        fit, n = cpu_fit(a), a.name.lower()
+        if HOST_OS == "Linux":
+            fmt = linux_format(a.name)
+            kind = len(order) - order.index(fmt) if fmt in order else None
+        elif HOST_OS == "Windows":
+            kind = 2 if archive_stem(a.name) else 1 if n.endswith(".exe") and not re.search(r"setup|install", n) else 0
+        else:
+            kind = 0
+        odd = bool(re.search(r"debug|symbols|legacy|nogui|headless|(?<![a-z])cli(?![a-z])|sse2|qt5|-dev"
+                             r"|steam-?deck|rog-?ally|handheld|(?<![a-z])deck(?![a-z])", n))
+        # On a usual x64 PC a file without a CPU in its name is the x64 build, so your
+        # package preference decides; elsewhere a confirmed CPU match comes first.
+        first, second = (kind, fit) if HOST_CPU == "x64" else (fit, kind)
+        return (first, second, not odd, -len(n))
+
+    def usable(a):
+        if a.os != HOST_OS or a.extra or cpu_fit(a) is None:
+            return False
+        return HOST_OS != "Linux" or linux_format(a.name) in order   # e.g. no .rpm on Ubuntu
+    cands = [a for a in rel.assets if usable(a)]
+    return max(cands, key=key) if cands else None
 
 
 def _read_token_file(path):
@@ -880,7 +1044,7 @@ def fetch_github(cfg, nightly):
     # "tag" pins one release; "tags" pins several (e.g. one per platform); "tag_os" says which
     # OS an untagged-looking filename belongs to for each pinned tag.
     pinned = cfg.get("tags") or ([cfg["tag"]] if cfg.get("tag") else [None])
-    items, tags, stamps, errors = [], [], [], []
+    items, tags, stamps, errors, found = [], [], [], [], []
     for repo in repos:
         for want in pinned:
             label = f"{repo}@{want}" if want else repo
@@ -892,6 +1056,7 @@ def fetch_github(cfg, nightly):
                 print(f"    (skipping {label}: {e})")
                 continue
             tags.append(rel["tag_name"])
+            found.append(rel)
             tag_default = (cfg.get("tag_os") or {}).get(want)
             for a in rel.get("assets", []):
                 stamps.append(a.get("updated_at") or "")
@@ -916,7 +1081,14 @@ def fetch_github(cfg, nightly):
         # a rolling tag ("latest", "nightly", "release"...): show the build date, so each
         # build gets its own name in _archive instead of all being called "latest"
         version = f"{version} {max(stamps)[:10]}"
-    return Release(version, key, assets)
+    # notes: one release's as they are; several (multi-repo / pinned tags) each under its tag
+    bodies = [(r["tag_name"], (r.get("body") or "").strip()) for r in found]
+    bodies = [(t, b) for t, b in dict(bodies).items() if b]
+    notes = bodies[0][1] if len(bodies) == 1 else "\n\n".join(f"## {t}\n\n{b}" for t, b in bodies)
+    # newest of publish dates and file uploads (a rolling tag keeps its 2021 date while
+    # its files are replaced with new builds)
+    date = max([r.get("published_at") or "" for r in found] + stamps)[:10]
+    return Release(version, key, assets, notes=_notes(notes), date=date, url=found[0].get("html_url", ""))
 
 
 def fetch_forgejo(cfg, nightly):
@@ -942,7 +1114,8 @@ def fetch_forgejo(cfg, nightly):
     if not assets:
         raise RuntimeError("release has no downloadable binaries")
     stamp = rel.get("published_at") or rel.get("created_at") or ""
-    return Release(rel["tag_name"], f"{rel['tag_name']}|{stamp}", assets)
+    return Release(rel["tag_name"], f"{rel['tag_name']}|{stamp}", assets,
+                   notes=_notes(rel.get("body")), date=stamp[:10], url=rel.get("html_url", ""))
 
 
 def fetch_gitlab(cfg, nightly):
@@ -964,7 +1137,9 @@ def fetch_gitlab(cfg, nightly):
     if not assets:
         raise RuntimeError("release has no downloadable binaries")
     stamp = rel.get("released_at") or rel.get("created_at") or ""
-    return Release(rel["tag_name"], f"{rel['tag_name']}|{stamp}", assets)
+    return Release(rel["tag_name"], f"{rel['tag_name']}|{stamp}", assets,
+                   notes=_notes(rel.get("description")), date=stamp[:10],
+                   url=(rel.get("_links") or {}).get("self", ""))
 
 
 def fetch_sourceforge(cfg, nightly):
@@ -1449,6 +1624,46 @@ def asset_rel_path(cfg, a, nightly):
     return "/".join(parts)
 
 
+INACTIVE_DAYS = 730          # no release for this long = shown as inactive (2 years)
+
+
+def project_archived(cfg):
+    """True if the project's repository is archived (read-only for good: no more releases),
+    False if not, None if this source can't tell (download pages, SourceForge...)."""
+    src, repo = cfg.get("source"), cfg.get("repo") or (cfg.get("repos") or [""])[0]
+    if not repo or "/" not in repo:
+        return None
+    if src in ("github", "nightly_link"):
+        return bool(get_json(f"https://api.github.com/repos/{repo}").get("archived"))
+    if src == "forgejo" and cfg.get("host"):
+        return bool(get_json(f"{cfg['host'].rstrip('/')}/api/v1/repos/{repo}").get("archived"))
+    if src == "gitlab" and cfg.get("host"):
+        project = urllib.parse.quote(repo, safe="")
+        return bool(get_json(f"{cfg['host'].rstrip('/')}/api/v4/projects/{project}").get("archived"))
+    return None
+
+
+def days_since(date):
+    """Whole days since a YYYY-MM-DD date, or None if it can't be read."""
+    try:
+        return (datetime.now() - datetime.strptime(date[:10], "%Y-%m-%d")).days
+    except (TypeError, ValueError):
+        return None
+
+
+def project_page(cfg):
+    """The project's own page: its GitHub / Forgejo / GitLab repository, SourceForge project or
+    website - or "" if none is known."""
+    src, repo = cfg.get("source"), cfg.get("repo") or (cfg.get("repos") or [""])[0]
+    if src in ("github", "nightly_link") and repo:
+        return f"https://github.com/{repo}"
+    if src in ("forgejo", "gitlab") and cfg.get("host") and repo:
+        return f"{cfg['host'].rstrip('/')}/{repo}"
+    if src == "sourceforge" and cfg.get("project"):
+        return f"https://sourceforge.net/projects/{cfg['project']}/"
+    return cfg.get("homepage") or release_page(cfg)
+
+
 def release_page(cfg):
     """A web page with the emulator's releases / release notes, or "" if none is known."""
     src = cfg.get("source")
@@ -1545,6 +1760,65 @@ def validate_definition(cfg):
     return None
 
 
+ONLINE_EVERY = 86400       # the CLI checks the online emulator list / app version once a day
+
+
+def use_definitions(data):
+    """Apply a downloaded emulator list if this version can use it. Returns (added, changed)."""
+    if not isinstance(data, dict) or version_tuple(data.get("min_app_version", "0")) > version_tuple(app_version()):
+        return [], []
+    try:
+        added, changed, problems = apply_definitions(data)
+    except ValueError as e:
+        print(f"(emulator list ignored: {e})")
+        return [], []
+    for p in problems:
+        print(f"(emulator list: skipped {p})")
+    return added, changed
+
+
+def load_cached_definitions():
+    """The emulator list last downloaded (by the app or the CLI), from the app's cache."""
+    try:
+        use_definitions(json.loads((app_dirs()[1] / "definitions.json").read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        pass
+
+
+def check_online(force=False):
+    """Once a day (like the app): fetch the online emulator list - fixes for moved download
+    pages reach you without a new version - and say if a newer Emu Tracker is out."""
+    repo, cache = app_repo(), app_dirs()[1]
+    stamp = cache / "cli_online_check"
+    try:
+        if not repo or (not force and time.time() - stamp.stat().st_mtime < ONLINE_EVERY):
+            return
+    except OSError:
+        pass                                  # never checked
+    try:
+        text = get_text(f"https://raw.githubusercontent.com/{repo}/main/definitions/emulators.json")
+        data = json.loads(text)
+        added, changed = use_definitions(data)
+        cache.mkdir(parents=True, exist_ok=True)
+        (cache / "definitions.json").write_text(json.dumps(data), encoding="utf-8")
+        if added or changed:
+            print(f"Emulator list updated online: {len(added)} new, {len(changed)} changed.")
+    except Exception as e:
+        print(f"(couldn't check the online emulator list: {e})")
+    try:
+        tag = str(get_json(f"https://api.github.com/repos/{repo}/releases/latest").get("tag_name", ""))
+        if tag and version_tuple(tag) > version_tuple(app_version()):
+            print(f"Emu Tracker {tag.lstrip('v')} is available (you have {app_version()}): "
+                  f"https://github.com/{repo}/releases/latest")
+    except Exception:
+        pass
+    try:
+        cache.mkdir(parents=True, exist_ok=True)
+        stamp.touch()
+    except OSError:
+        pass
+
+
 def apply_definitions(data):
     """Merge downloaded definitions into EMULATORS / LAUNCHERS (custom emulators are never
     touched). Existing entries are updated in place. Returns (added, changed, problems)."""
@@ -1575,6 +1849,152 @@ def apply_definitions(data):
 
 
 # --------------------------------------------------------------------------
+# BIOS checker: which BIOS / firmware files in your folder are good, misnamed or damaged.
+# The list of known files (names, sizes, checksums) is libretro's System.dat, downloaded
+# at most weekly and cached. Nothing is ever downloaded except that list.
+# --------------------------------------------------------------------------
+BIOS_DAT_URL = "https://raw.githubusercontent.com/libretro/libretro-database/master/dat/System.dat"
+BIOS_DAT_PAGE = "https://github.com/libretro/libretro-database/blob/master/dat/System.dat"
+BIOS_DAT_EVERY = 7 * 86400
+BIOS_MAX_SIZE = 256 * 1024 ** 2   # bigger files aren't BIOS files: not read
+
+
+def parse_bios_dat(text):
+    """[{"system", "name", "size", "md5"}] from a clrmamepro .dat like libretro's System.dat,
+    where each system starts with a `comment "<system>"` line."""
+    roms, system = [], ""
+    for line in text.splitlines():
+        line = line.strip()
+        m = re.match(r'comment\s+"(.+)"$', line)
+        if m:
+            system = m.group(1)
+            continue
+        m = re.match(r'rom\s*\(\s*name\s+("([^"]+)"|(\S+))(?:\s+size\s+(\d+))?.*?\bmd5\s+([0-9a-fA-F]{32})', line)
+        if m and system:
+            roms.append({"system": system, "name": m.group(2) or m.group(3),
+                         "size": int(m.group(4)) if m.group(4) else None, "md5": m.group(5).lower()})
+    return roms
+
+
+def bios_database(refresh=False):
+    """The known BIOS files (see parse_bios_dat): from the cache, downloaded again when it is
+    over a week old (or refresh=True). A failed download falls back to the cached copy."""
+    cache = app_dirs()[1] / "bios_system.dat"
+    try:
+        fresh = time.time() - cache.stat().st_mtime < BIOS_DAT_EVERY
+    except OSError:
+        fresh = False
+    if refresh or not fresh:
+        try:
+            text = get_text(BIOS_DAT_URL)
+            if parse_bios_dat(text):
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                cache.write_text(text, encoding="utf-8")
+        except Exception as e:
+            if not cache.exists():
+                raise RuntimeError(f"couldn't download the list of BIOS files: {e}")
+            print(f"(couldn't update the list of BIOS files, using the saved one: {e})")
+    return parse_bios_dat(cache.read_text(encoding="utf-8"))
+
+
+def check_bios(folder, roms):
+    """Compare a BIOS folder (and its subfolders) with the known files. Returns
+    {system: [{"name", "status", "path"}]}, status being:
+      ok       - the right file under the right name
+      renamed  - the right contents under another name (path says where)
+      wrong    - a file with this name, but other contents (bad dump / other version)
+      alias    - the same file is already "ok" under another name (some emulators look for
+                 it under this name instead - copy or rename it if one asks)
+      missing  - not found
+    Only files with the size of a known BIOS file are read, so big folders stay quick."""
+    folder = Path(folder)
+    sizes = {r["size"] for r in roms if r["size"]}
+    names = {r["name"].lower() for r in roms} | {r["name"].rsplit("/", 1)[-1].lower() for r in roms}
+    files = []                                    # (relative path, path, size)
+    for dp, dirs, fs in os.walk(folder):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        for f in fs:
+            p = Path(dp) / f
+            try:
+                size = p.stat().st_size
+            except OSError:
+                continue
+            files.append((p.relative_to(folder).as_posix(), p, size))
+    by_md5, by_name = {}, {}
+    for rel, p, size in files:
+        named = rel.rsplit("/", 1)[-1].lower() in names or rel.lower() in names
+        if size > BIOS_MAX_SIZE or not (named or size in sizes):
+            continue
+        try:
+            by_md5.setdefault(_hash_file(p, ("md5",))["md5"].hexdigest(), []).append(rel)
+        except OSError:
+            continue
+        by_name.setdefault(rel.lower(), []).append(rel)
+        by_name.setdefault(rel.rsplit("/", 1)[-1].lower(), []).append(rel)
+    out = {}
+    for r in roms:
+        want, base = r["name"].lower(), r["name"].rsplit("/", 1)[-1].lower()
+        hits = by_md5.get(r["md5"], [])
+        exact = [h for h in hits if h.lower() == want or h.lower().endswith("/" + want)
+                 or h.rsplit("/", 1)[-1].lower() == base]
+        named = by_name.get(want) or by_name.get(base) or []
+        if exact:
+            res = {"status": "ok", "path": exact[0]}
+        elif hits:
+            res = {"status": "renamed", "path": hits[0]}
+        elif named:
+            res = {"status": "wrong", "path": named[0]}
+        else:
+            res = {"status": "missing", "path": ""}
+        out.setdefault(r["system"], []).append(dict(res, name=r["name"], md5=r["md5"]))
+    for files in out.values():
+        good = {f["md5"]: f["path"] for f in files if f["status"] == "ok"}
+        for f in files:
+            if f["status"] == "renamed" and f["md5"] in good:
+                f["status"] = "alias"   # already good under another name some emulators use
+    return out
+
+
+def bios_summary(files):
+    """(good, renamed, wrong) counts for one system's results."""
+    return tuple(sum(1 for f in files if f["status"] == s) for s in ("ok", "renamed", "wrong"))
+
+
+def show_bios_report(folder, everything=False):
+    """--bios FOLDER: print which systems have good BIOS files, and anything to fix."""
+    if not Path(folder).is_dir():
+        sys.exit(f"--bios: {folder} isn't a folder")
+    roms = bios_database()
+    result = check_bios(folder, roms)
+    print(f"BIOS files in {folder}\n(list of known files: libretro's System.dat - {BIOS_DAT_PAGE})\n")
+    shown = 0
+    for system in sorted(result):
+        files = result[system]
+        good, renamed, wrong = bios_summary(files)
+        if not (good or renamed or wrong) and not everything:
+            continue
+        shown += 1
+        print(f"{system}: " + (f"{good} good" if good else "no good file")
+              + (f", {renamed} under another name" if renamed else "")
+              + (f", {wrong} with wrong contents" if wrong else ""))
+        for f in files:
+            if f["status"] == "ok":
+                print(f"    OK       {f['path']}")
+            elif f["status"] == "renamed":
+                print(f"    RENAME   {f['path']}  ->  {f['name']}   (right contents, the emulator looks for this name)")
+            elif f["status"] == "wrong":
+                print(f"    WRONG    {f['path']}   (not the known {f['name']}: bad dump or another version)")
+            elif f["status"] == "alias" and everything:
+                print(f"    also     {f['name']}   (same file as {f['path']}; some emulators use this name)")
+            elif everything:
+                print(f"    missing  {f['name']}")
+    if not shown:
+        print("No known BIOS files found here." + ("" if everything else " (--all lists what each system can use)"))
+    elif not everything:
+        print("\nSystems with nothing found aren't shown (add --all to list them and their files).")
+
+
+# --------------------------------------------------------------------------
 # Custom emulators (<root>/custom_emulators.json) - added from the GUI, also used by the CLI
 #   {"<key>": {"name": "...", "source": "github", "repo": "owner/repo", "systems": [...]},
 #    "<key>": {"name": "...", "source": "static", "urls": [{"url": "...", "os": "Windows"}],
@@ -1601,6 +2021,31 @@ def load_custom_emulators(root):
         good[key] = cfg
         EMULATORS[key] = cfg
     return good
+
+
+def add_custom_emulator(root, cfg):
+    """Add a custom emulator ({"name", "source": "github", "repo"} or {"name", "source":
+    "static", "urls"}) to <root>/custom_emulators.json. Returns its key; ValueError if the
+    name is already used (each emulator gets a folder named after it)."""
+    clash = [c["name"].lower() for c in list(EMULATORS.values()) + list(LAUNCHERS.values())]
+    if cfg["name"].lower() in clash:
+        raise ValueError(f"there is already an entry called {cfg['name']} - pick another name")
+    custom = load_custom_emulators(root)
+    base = "custom_" + (re.sub(r"\W+", "_", cfg["name"].lower()).strip("_") or "emu")
+    key, n = base, 2
+    while key in EMULATORS:
+        key, n = f"{base}_{n}", n + 1
+    custom[key] = dict(cfg, systems=list(cfg.get("systems") or []))
+    save_custom_emulators(root, custom)
+    load_custom_emulators(root)
+    return key
+
+
+def github_repo(text):
+    """owner/repo from "owner/repo" or a GitHub link, or None."""
+    text = text.strip().removesuffix(".git").rstrip("/")
+    m = re.search(r"github\.com/([\w.-]+/[\w.-]+)", text) or re.fullmatch(r"([\w.-]+/[\w.-]+)", text)
+    return m.group(1) if m else None
 
 
 def save_custom_emulators(root, custom):
@@ -1658,7 +2103,7 @@ def _remove(path):
         path.unlink()
 
 
-ARCHIVE_SUMS = "checksums.sha256"     # in every _archive folder; sha256sum format
+ARCHIVE_SUMS = "checksums.sha256"     # in every emulator folder and _archive folder; sha256sum format
 
 
 def read_sums(arch):
@@ -1715,19 +2160,58 @@ def archive_or_delete(path, old_version, prune, sha256=None):
     prune_archive(arch)
 
 
-def prune_archive(arch):
-    """Keep only the newest SETTINGS['keep_archived'] versions in an _archive folder.
-    Files are named '<version>__<file>', so everything with one prefix is one version."""
-    keep = SETTINGS["keep_archived"]
+def path_size(path):
+    """Bytes used by a file, or by everything in a folder (links aren't followed)."""
+    try:
+        if path.is_symlink() or not path.is_dir():
+            return path.lstat().st_size
+    except OSError:
+        return 0
+    total = 0
+    for dp, _dirs, files in os.walk(path):
+        for f in files:
+            try:
+                total += os.lstat(os.path.join(dp, f)).st_size
+            except OSError:
+                pass
+    return total
+
+
+def folder_usage(folder):
+    """(current, archived) bytes in an emulator's folder: old versions are whatever is
+    inside an _archive folder, everything else counts as current."""
+    current = archived = 0
+    for dp, _dirs, files in os.walk(folder):
+        old = "_archive" in Path(dp).relative_to(folder).parts
+        for f in files:
+            try:
+                n = os.lstat(os.path.join(dp, f)).st_size
+            except OSError:
+                continue
+            if old:
+                archived += n
+            else:
+                current += n
+    return current, archived
+
+
+def prune_archive(arch, keep=None, dry_run=False):
+    """Keep only the newest `keep` (default SETTINGS['keep_archived']; 0 = all) versions in
+    an _archive folder. Files are named '<version>__<file>', so everything with one prefix
+    is one version. Returns [(version, bytes)] removed - or, with dry_run, that would be."""
+    keep = SETTINGS["keep_archived"] if keep is None else keep
     if not keep or not arch.is_dir():
-        return
+        return []
     groups = {}
     for p in arch.iterdir():
         groups.setdefault(p.name.split("__", 1)[0] if "__" in p.name else p.name, []).append(p)
     groups.pop(ARCHIVE_SUMS, None)       # the checksum list isn't a version
     newest_first = sorted(groups, key=lambda v: max(p.lstat().st_mtime for p in groups[v]), reverse=True)
     if not newest_first[keep:]:
-        return
+        return []
+    gone = [(ver, sum(path_size(p) for p in groups[ver])) for ver in newest_first[keep:]]
+    if dry_run:
+        return gone
     sums = read_sums(arch)
     for ver in newest_first[keep:]:
         for p in groups[ver]:
@@ -1736,6 +2220,19 @@ def prune_archive(arch):
             LOG.info(f"removed archived {p} (keeping the last {keep} versions)")
         print(f"    (removed archived version {ver} - keeping the last {keep})")
     write_sums(arch, sums)
+    return gone
+
+
+def trim_archives(root, keep=None, dry_run=False):
+    """Apply the keep-last-N limit to every _archive folder under root now (it otherwise
+    only runs when another old version is archived). Returns (versions, bytes) freed."""
+    versions = freed = 0
+    for arch in sorted(Path(root).rglob("_archive")):
+        if arch.is_dir() and not arch.is_symlink():
+            gone = prune_archive(arch, keep, dry_run)
+            versions += len(gone)
+            freed += sum(n for _v, n in gone)
+    return versions, freed
 
 
 # --------------------------------------------------------------------------
@@ -2417,9 +2914,26 @@ def load_manifest(emu_dir):
 
 
 def save_manifest(emu_dir, manifest):
-    """Write an emulator folder's manifest.json."""
+    """Write an emulator folder's manifest.json (and its checksums.sha256)."""
     emu_dir.mkdir(parents=True, exist_ok=True)
     (emu_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
+    write_current_sums(emu_dir, manifest)
+
+
+def write_current_sums(emu_dir, manifest):
+    """checksums.sha256 in an emulator's folder: the current files and their SHA-256, in
+    the sha256sum format with paths from that folder - so a copy of the collection can be
+    checked anywhere, without this app: cd <folder> && sha256sum -c checksums.sha256
+    (old versions have their own list in each _archive folder)."""
+    sums = {}
+    for channel in manifest:
+        for rp, rec in channel_state(manifest, channel)["files"].items():
+            if rec.get("sha256") and (emu_dir / rp).is_file():      # unpacked folders aren't listed
+                sums[rp] = rec["sha256"]
+    try:
+        write_sums(emu_dir, sums)
+    except OSError as e:
+        print(f"    (couldn't write {emu_dir / ARCHIVE_SUMS}: {e})")
 
 
 def channel_state(manifest, channel):
@@ -2550,7 +3064,8 @@ def resolve_prune(emu_name, old_version, new_version, existing):
 # --------------------------------------------------------------------------
 # Main logic
 # --------------------------------------------------------------------------
-def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=None, progress_cls=None):
+def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=None, progress_cls=None,
+            pick=None):
     """Check one emulator (or launcher) for a new release and bring its folder up to date.
 
     cfg:      its entry from EMULATORS / LAUNCHERS
@@ -2560,6 +3075,7 @@ def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=No
     force:    download again even if already up to date
     dry_run:  --check - report only, change nothing
     rel:      an already-fetched release (from fetch_release) - skips asking the source
+    pick:     function(release) -> set of filenames, used as `only` (e.g. --this-pc)
     only:     set of asset filenames: download exactly these (OS / format / CPU filters
               are skipped - used by the GUI when you pick a file)
     progress_cls: replaces the terminal Progress bars (the GUI passes its own)
@@ -2610,6 +3126,12 @@ def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=No
         rel = fetch_release(cfg, nightly)
     if rel is None:
         return "skipped"
+    if pick is not None:                 # e.g. --this-pc: choose the files once the release is known
+        only = pick(rel)
+        if not only:
+            print(f"  No build of {rel.version} for this computer ({HOST_OS} {HOST_CPU})")
+            return "skipped"
+        print(f"  For this computer: {', '.join(sorted(only))}")
     stable = channel_state(manifest, "stable")
     if nightly and (cfg.get("kind") == "launcher" or SETTINGS.get("hoard")) \
             and stable.get("key") == rel.key and stable["files"]:
@@ -2885,6 +3407,8 @@ def verify_all(root):
             manifest[channel] = st
         if dirty:
             save_manifest(emu_dir, manifest)
+        else:
+            write_current_sums(emu_dir, manifest)      # (collections from before this list existed)
         # archived files: checksums.sha256 in each _archive folder
         for arch in sorted(d for d in emu_dir.rglob("_archive") if d.is_dir()):
             sums, new = read_sums(arch), False
@@ -2997,6 +3521,30 @@ def report_failing(root, cfgs):
               + (f", last worked {st['last_ok'][:10]}" if st.get("last_ok") else ""))
         print(f"       last error: {_clip(st.get('error', '?'), 100)}")
     LOG.warning("sources failing repeatedly: " + ", ".join(n for n, _ in bad))
+
+
+def show_usage(root):
+    """A table of the space each emulator / launcher folder uses, biggest first."""
+    root = Path(root)
+    rows = []
+    for base in (root, root / LAUNCHERS_DIR):
+        if not base.is_dir():
+            continue
+        for d in sorted(base.iterdir()):
+            if d.is_dir() and not d.name.startswith((".", "_")):
+                cur, arch = folder_usage(d)
+                if cur or arch:
+                    rows.append((d.relative_to(root).as_posix(), cur, arch))
+    if not rows:
+        print(f"Nothing downloaded in {root} yet.")
+        return
+    rows.sort(key=lambda r: r[1] + r[2], reverse=True)
+    width = max(len(r[0]) for r in rows)
+    print(f"{'Folder':<{width}}  {'Current':>10}  {'Old versions':>12}  {'Total':>10}")
+    for name, cur, arch in rows:
+        print(f"{name:<{width}}  {human(cur):>10}  {human(arch) if arch else '-':>12}  {human(cur + arch):>10}")
+    cur, arch = sum(r[1] for r in rows), sum(r[2] for r in rows)
+    print(f"{'All':<{width}}  {human(cur):>10}  {human(arch) if arch else '-':>12}  {human(cur + arch):>10}")
 
 
 def list_local(root):
@@ -3624,6 +4172,29 @@ EVERYDAY USE
       checksum yet get one recorded, so they are checked from then on.
       Downloads nothing. Worth running every few months on an archive.
 
+  python3 emu_tracker.py --usage
+      Show how much space each emulator uses: current files and old versions.
+
+  python3 emu_tracker.py --trim --keep 3
+      Remove all but the last 3 old versions from every _archive folder now
+      (the limit otherwise applies only when another version is archived).
+      Add --check to see how much it would free first.
+
+  python3 emu_tracker.py --this-pc
+      Download only the one build of each emulator that fits this computer
+      (its OS, CPU and, on Linux, your distribution's package type).
+
+  python3 emu_tracker.py --bios <folder>
+      Check the BIOS files in a folder: which are good, which have the wrong
+      name or the wrong contents (add --all to see what each system can use).
+      Uses libretro's list of known files; your files are only read.
+
+  python3 emu_tracker.py --add-github "My Emulator" owner/repo
+  python3 emu_tracker.py --add-link "My Emulator" <download link> [<link> ...]
+      Add your own emulator (saved in custom_emulators.json; the app shows it
+      too). Then download it with --only custom_my_emulator (--list-keys shows
+      every name).
+
   python3 emu_tracker.py --select
       Change your saved choices: emulators, OSes, Linux package types, CPU types,
       folder layout (one folder per OS, or all files together), how many archived
@@ -3663,6 +4234,10 @@ ONE-OFF CHOICES (do not change your saved selection)
   --no-launchers
       Skip the launchers this run.
 
+  --offline
+      Don't check online for an updated emulator list or a new Emu Tracker
+      (otherwise checked once a day).
+
   --cpu <type> [<type> ...]
       Only these CPU types this run: x64 arm64 x86 arm32
       e.g.  --cpu x64      (Android / iOS files are never filtered by CPU)
@@ -3699,7 +4274,9 @@ DOWNLOADS: SAFETY CHECKS
   - Every file is checked when it arrives: not a web page, the full size,
     the host's checksum when it gives one, and archives open correctly.
   - Its SHA-256 is recorded (in manifest.json, and in _archive/checksums.sha256
-    once it is archived) - see --verify.
+    once it is archived) - see --verify. Each emulator folder also has a
+    checksums.sha256 for its current files, so a copy can be checked anywhere
+    without this tool:  cd <emulator folder> && sha256sum -c checksums.sha256
   - Interrupted downloads resume: a dropped connection carries on from where it
     stopped. If it still can't finish, the partial file (<name>.part) is kept
     and the next run continues it - as long as the host still offers that same
@@ -3829,6 +4406,43 @@ def write_reference_files(root, selected, sel):
 # --------------------------------------------------------------------------
 # Entry point
 # --------------------------------------------------------------------------
+def add_custom_from_cli(ap, args, root):
+    """--add-github NAME OWNER/REPO, --add-link NAME URL [URL...]."""
+    if args.add_github:
+        name, text = args.add_github
+        repo = github_repo(text)
+        if not repo:
+            ap.error(f"--add-github: give the repository as owner/repo or its GitHub link, not {text!r}")
+        cfg = {"name": name.strip(), "source": "github", "repo": repo}
+    else:
+        if len(args.add_link) < 2:
+            ap.error("--add-link: give a name, then one or more download links")
+        name, urls = args.add_link[0].strip(), []
+        for url in args.add_link[1:]:
+            if not re.match(r"https?://", url):
+                ap.error(f"--add-link: not a web link: {url}")
+            os_name = detect_os(urllib.parse.unquote(url.split("?")[0].rsplit("/", 1)[-1]))
+            if not os_name:
+                ap.error(f"--add-link: can't tell which OS this file is for: {url}\n"
+                         f"(add it in the app instead, where you can choose the OS)")
+            urls.append({"url": url, "os": os_name})
+        cfg = {"name": name, "source": "static", "urls": urls}
+    if not cfg["name"]:
+        ap.error("give the emulator a name")
+    try:
+        key = add_custom_emulator(root, cfg)
+    except ValueError as e:
+        ap.error(str(e))
+    print(f"Added {cfg['name']} (key: {key}) to {root / CUSTOM_FILE}.\n"
+          f"Download it with:  --only {key}   (or pick it with --select)")
+
+
+def _best_names(rel):
+    """--this-pc: the one file of a release that fits this computer best (or none)."""
+    best = best_for_this_pc(rel)
+    return {best.name} if best else set()
+
+
 def run_once(args, root, keys, oses, formats, launchers):
     """keys: emulators to check. launchers: {launcher key: "stable"|"prerelease"|"both"}."""
     if not args.check:
@@ -3856,7 +4470,11 @@ def run_once(args, root, keys, oses, formats, launchers):
         cfg, base, nightly = job
         error = ""
         try:
-            status = process(cfg, base, oses, formats, nightly, args.force, args.check)
+            if getattr(args, "this_pc", False):
+                status = process(cfg, base, ALL_OSES, LINUX_FORMATS, nightly, args.force, args.check,
+                                 pick=_best_names)
+            else:
+                status = process(cfg, base, oses, formats, nightly, args.force, args.check)
         except Exception as e:
             print(f"  !! {cfg['name']} failed: {e}")
             if not args.check:
@@ -3876,14 +4494,18 @@ def main():
     the picker or new settings), apply the settings for this run, then check every
     selected emulator and launcher - once, or every N hours with --watch.
     """
+    load_cached_definitions()
     ap = argparse.ArgumentParser(description="Download and update emulators.")
     ap.add_argument("--dir", help="root download folder (default: the one set in the app, "
                                    "else ./Emulators)")
     ap.add_argument("--select", action="store_true",
                     help="change your saved choices (emulators, OSes, Linux formats, CPU types, "
                          "archive limit, unpacking, extras, launchers)")
-    ap.add_argument("--only", nargs="+", choices=list(EMULATORS) + list(LAUNCHERS),
-                    help="this run only: limit to these emulators / launchers")
+    ap.add_argument("--only", nargs="+", metavar="KEY",
+                    help="this run only: limit to these emulators / launchers (keys as --list-keys "
+                         "shows, e.g. dolphin pcsx2)")
+    ap.add_argument("--list-keys", action="store_true",
+                    help="show every emulator / launcher key (for --only) and exit")
     ap.add_argument("--launcher-versions", choices=list(LAUNCHER_VERSIONS),
                     help="this run only: launcher versions to check (stable, prerelease or both)")
     ap.add_argument("--no-launchers", action="store_true", help="this run only: skip the launchers")
@@ -3912,7 +4534,25 @@ def main():
                     help="what to do with older versions when an update arrives "
                          "(default: ask; non-interactive runs archive)")
     ap.add_argument("--prune", action="store_true", help="shortcut for --old-versions delete")
+    ap.add_argument("--this-pc", action="store_true",
+                    help="download only the one build of each emulator that fits this computer best "
+                         "(as 'Get for this PC' in the app)")
+    ap.add_argument("--offline", action="store_true",
+                    help="don't check online for an updated emulator list or a new Emu Tracker")
+    ap.add_argument("--add-github", nargs=2, metavar=("NAME", "OWNER/REPO"),
+                    help="add your own emulator from a GitHub repository (saved; the app shows it too), then exit")
+    ap.add_argument("--add-link", nargs="+", metavar=("NAME", "URL"),
+                    help="add your own emulator from direct download links (NAME URL [URL...]), then exit")
+    ap.add_argument("--bios", metavar="FOLDER",
+                    help="check the BIOS files in FOLDER: which are good, misnamed or damaged, then exit "
+                         "(add --all to also list what's missing)")
+    ap.add_argument("--all", action="store_true", help="with --bios: list every system and file")
     ap.add_argument("--list", action="store_true", help="show locally installed versions and exit")
+    ap.add_argument("--usage", action="store_true",
+                    help="show the space each emulator uses (current files / old versions) and exit")
+    ap.add_argument("--trim", action="store_true",
+                    help="apply the 'keep N old versions' limit (--keep or your saved setting) to every "
+                         "_archive folder now, then exit; with --check, only say what it would free")
     ap.add_argument("--verify", action="store_true",
                     help="check every downloaded and archived file against its recorded checksum, then exit")
     ap.add_argument("--watch", type=float, metavar="HOURS", help="keep running, re-check every N hours")
@@ -3925,6 +4565,10 @@ def main():
                             "checksums, libretro cores, servers...)")
     args = ap.parse_args()
 
+    if args.bios:                                # needs no download folder
+        prefer_ipv4()
+        show_bios_report(Path(args.bios).expanduser(), args.all)
+        return
     POLICY["mode"] = "delete" if args.prune else args.old_versions
     if args.dir:
         root = Path(args.dir).expanduser().resolve()
@@ -3937,6 +4581,7 @@ def main():
     else:
         root = Path("Emulators").resolve()
     interactive = sys.stdin.isatty()
+    prefer_ipv4()
     setup_log(root)
     move_launchers_folder(root)
     load_custom_emulators(root)
@@ -3945,6 +4590,19 @@ def main():
         print(f"Note: {root / TOKEN_FILE} is no longer used. The GitHub token is now kept in\n"
               f"      {token_file()} (private to you). Move it there and delete the old file.")
 
+    if args.add_github or args.add_link:
+        add_custom_from_cli(ap, args, root)
+        return
+    if args.list_keys:
+        for title, table in (("Emulators", EMULATORS), ("Launchers", LAUNCHERS)):
+            print(f"{title}:")
+            for k, c in sorted(table.items()):
+                print(f"  {k:<20} {c['name']}" + ("  (custom)" if c.get("custom") else ""))
+        return
+    unknown = [k for k in args.only or [] if k not in EMULATORS and k not in LAUNCHERS]
+    if unknown:
+        ap.error(f"--only: unknown key(s) {', '.join(unknown)} - see --list-keys")
+
     sel = load_selection(root)
     if args.select and not interactive:
         ap.error("--select needs an interactive terminal")
@@ -3952,12 +4610,13 @@ def main():
     # wait while they add one, before any other question and before anything is
     # checked with GitHub's low limit. Scheduled runs never wait.
     never_ask_token = False
-    if not token_source and interactive and not (args.list or args.verify) and (sel is None or sel["ask_github_token"]):
+    quick = args.list or args.verify or args.usage or args.trim     # look at / tidy the folder only
+    if not token_source and interactive and not quick and (sel is None or sel["ask_github_token"]):
         token_source = ask_for_github_token(root, sel)
         never_ask_token = _TOKEN_NEVER["set"]
-    if args.select or (sel is None and interactive and not (args.list or args.verify) and not args.only):
+    if args.select or (sel is None and interactive and not quick and not args.only):
         sel = run_picker(root, sel)
-    elif sel and sel["_missing"] and interactive and not (args.list or args.verify):
+    elif sel and sel["_missing"] and interactive and not quick:
         ask_missing_settings(root, sel)
     if never_ask_token and sel is not None:      # "don't ask again" on the very first run
         sel["ask_github_token"] = False
@@ -3970,6 +4629,22 @@ def main():
         return
     if args.verify:
         sys.exit(0 if verify_all(root) else 1)
+    if args.usage:
+        show_usage(root)
+        return
+    if args.trim:
+        keep = max(0, args.keep) if args.keep is not None else (sel["keep_archived"] if sel else 0)
+        if not keep:
+            sys.exit("--trim: the number of old versions to keep is 'all'. Give one with --keep N "
+                     "(or set it with --select / in the app).")
+        n, freed = trim_archives(root, keep, dry_run=args.check)
+        if args.check:
+            print(f"Would remove {n} old version(s), freeing {human(freed)} (keeping the last {keep} of each).")
+        else:
+            print(f"Removed {n} old version(s), freed {human(freed)} (kept the last {keep} of each).")
+        return
+    if not args.offline:
+        check_online()
     if sel is None and not args.only:
         print("No saved selection: checking every emulator. Run with --select to choose.")
 

@@ -27,7 +27,7 @@ Notes
 
 ## Releases and the online emulator list
 
-The app checks this GitHub repository (`APP_REPO` near the top of `emu_gui.py`) for two things.
+The app checks this GitHub repository (`APP_REPO` in `emu_tracker.py`) for two things.
 
 **Making a release.** Raise `__version__` in `emu_gui.py`, commit and push. Then tag the commit
 and push the tag:
