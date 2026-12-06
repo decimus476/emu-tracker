@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/icons/256x256/emu-tracker.png" width="160" alt="Emu Tracker logo: an emu with binoculars">
+</p>
+
 # Emu Tracker
 
 Emu Tracker downloads emulators and emulator front ends from their **official release pages**,
