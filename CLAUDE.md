@@ -31,6 +31,9 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
   - Packages are tested by installing them in clean containers (`podman`/`docker`:
     `debian:trixie`, `archlinux:latest`, `debian:12` for the AppImage).
 - Syntax check: `python3 -c "import ast; ast.parse(open('emu_gui.py').read())"`.
+  The AppImage is built with **Python 3.10** (Ubuntu 22.04), so newer syntax breaks only that build –
+  e.g. reusing the f-string's own quotes inside `{}` (`f"{C["x"]}"`, 3.12+). Check with:
+  `podman run --rm -v "$PWD:/src:ro,Z" docker.io/library/python:3.10-slim python -c "import ast; ast.parse(open('/src/emu_gui.py').read())"`
 - CI lint: `actionlint .github/workflows/build.yml`.
 
 ## Conventions
