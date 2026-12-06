@@ -22,6 +22,18 @@ iconutil -c icns "$iconset" -o assets/emu-tracker.icns
 pyinstaller --noconfirm --distpath build/dist --workpath build/work packaging/pyinstaller/emu-tracker.spec
 cp LICENSE "build/dist/Emu Tracker.app/Contents/Resources/LICENSE"
 mkdir -p dist
-hdiutil create -volname "Emu Tracker" -srcfolder "build/dist/Emu Tracker.app" -ov -format UDZO \
-    "dist/Emu_Tracker-$version-macos-$arch.dmg"
-echo "Built dist/Emu_Tracker-$version-macos-$arch.dmg"
+# hdiutil sometimes fails with "Resource busy" right after a build (macOS services such as
+# XProtect / Spotlight are still looking at the new app - common on GitHub's Mac runners).
+# Trying again a little later works, so try up to 5 times.
+dmg="dist/Emu_Tracker-$version-macos-$arch.dmg"
+tries=0
+until hdiutil create -volname "Emu Tracker" -srcfolder "build/dist/Emu Tracker.app" -ov -format UDZO "$dmg"; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 5 ]; then
+        echo "hdiutil failed $tries times - giving up" >&2
+        exit 1
+    fi
+    echo "hdiutil failed (try $tries of 5) - trying again in $((tries * 10)) seconds"
+    sleep $((tries * 10))
+done
+echo "Built $dmg"
