@@ -88,6 +88,12 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
   (`_portal_has_file_chooser()`, QtDBus), else `kde` on KDE, else `gtk3` on GTK desktops. If none
   fits, `pick_directory` / `pick_json_file` use `kdialog` or `zenity`, then Qt's own dialog.
   The bundled builds have only the portal and gtk3 theme plugins (no `kde`).
+- **Themes**: every colour has a name in `C`; nothing else in the code should use a raw `#rrggbb`
+  (white excepted). `THEMES` holds each theme's main colours; `build_theme()` derives the rest
+  (borders, hovers, muted text...), `SNES` lists them all by hand to keep the original look exactly.
+  `apply_theme()` runs in `main()` before the window is built, because widgets take their colours
+  when created - so a theme change applies from the next start. Optional keys: `on_yellow` (text
+  on yellow buttons/badges, needed by dark themes), `bottom_accent` (Downloads/Activity log tabs).
 - **Colours**: the stylesheet only styles the app's own widgets, so `main()` also sets
   `light_palette()`. Without it, dialogs that run inside the app (KDE's or Qt's file dialog,
   message boxes) take backgrounds from a dark system scheme and show dark text on black.

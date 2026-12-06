@@ -311,6 +311,9 @@ deleted). The **Activity log** tab shows what's happening in detail.
   whole collection complete. Hoarding can take hundreds of gigabytes, and nightly builds change
   often, so set **Versions to keep in the archive**. When a project has no separate development
   builds, its "nightly" is the same release as stable and is not downloaded twice.
+- **Appearance:** a colour theme inspired by a classic console: Super Nintendo (the default),
+  NES, Nintendo 64, GameCube, Switch, Genesis, PlayStation, Xbox or Atari 2600.
+  A new theme is used the next time the app starts.
 - **Backup:** export and import your settings.
 
 **Your own icons.** If an emulator has no icon, or you'd like a different one, save a PNG as

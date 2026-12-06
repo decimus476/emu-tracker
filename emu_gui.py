@@ -283,8 +283,9 @@ DEFAULTS = {"root": "", "token": "", "keep_archived": 3, "old_versions": "archiv
             "show_oses": list(T.ALL_OSES), "show_extras": False, "jobs": 3, "channels": {},
             "unpack": None,             # None = as in the download folder's selection.json (else off)
             "favorites": [], "hidden": [], "last_remote_check": 0,
-            "collection": "normal",
-            "show_trivia": True}         # retro trivia in the banner     # normal / hoard_lite / hoard - what Download all / Update all cover
+            "collection": "normal",      # normal / hoard_lite / hoard - what Download all / Update all cover
+            "show_trivia": True,         # retro trivia in the banner
+            "theme": "snes"}             # colour theme (THEMES), used from the next start
 COLLECTIONS = {
     "normal": ("Normal", "Download all",
                "Download all / Update all cover the stable builds of the emulators on the current tab, "
@@ -1003,7 +1004,43 @@ SNES = {"body": "#d4d4db", "panel": "#e4e4ea", "shell": "#b8b8c2", "edge": "#8a8
         "red_dark": "#8a1c1c", "red_hover": "#e04040", "yellow_dark": "#a77808", "yellow_hover": "#f7c64a",
         "blue_dark": "#1c3a73", "blue_hover": "#3e70c9", "green_dark": "#1b6131", "green_hover": "#39ad5b",
         "card_body": "#d9d9e0", "row_line": "#c3c3cc", "placeholder": "#6e6e7a"}
-THEMES = {"snes": ("Super Nintendo", SNES)}
+# Colour schemes inspired by classic consoles (colours only: no logos or fonts of theirs).
+THEMES = {
+    "snes": ("Super Nintendo", SNES),
+    "nes": ("NES", dict(
+        body="#c9c7c2", panel="#dcdad6", shell="#a8a6a1", edge="#5c5b58", ink="#1e1e1f", dpad="#262627",
+        purple="#b81f2a", lav="#dcb3b5", field="#f5f4f2",
+        red="#c8202a", yellow="#e2b324", blue="#3a5bb3", green="#36964a")),
+    "n64": ("Nintendo 64", dict(
+        body="#c7c7cb", panel="#dbdbde", shell="#a6a6ac", edge="#76767e", ink="#24242a", dpad="#38383f",
+        purple="#2350b8", lav="#b4c3ea", field="#f2f2f4",
+        red="#d42a2a", yellow="#f4c21e", blue="#2a5bd7", green="#2f9e44")),
+    "gamecube": ("GameCube", dict(
+        body="#3a3474", panel="#4a4390", shell="#29245a", edge="#17143a", ink="#eeedfb", dpad="#1d1946",
+        purple="#8b80e6", lav="#5a52a8", field="#2a2560",
+        red="#d8342c", yellow="#f2c230", blue="#6f68c9", green="#22a85a", on_yellow="#2a2540")),
+    "switch": ("Switch", dict(
+        body="#2a2c2f", panel="#35383c", shell="#1e2023", edge="#4e5258", ink="#ededee", dpad="#17181a",
+        purple="#0aa3d6", lav="#3e4146", field="#1b1c1f",
+        red="#ff3c28", yellow="#f2c12e", blue="#0a9fd0", green="#3fae4f", on_yellow="#1b1c1f",
+        bottom_accent="#ff3c28")),
+    "genesis": ("Genesis", dict(
+        body="#1e1e21", panel="#2b2b2f", shell="#141416", edge="#4a4a52", ink="#e8e8ea", dpad="#0c0c0d",
+        purple="#d4232b", lav="#3b3b41", field="#121214",
+        red="#d4232b", yellow="#e8b923", blue="#2c6fd1", green="#3fae4f", on_yellow="#1e1e21")),
+    "playstation": ("PlayStation", dict(
+        body="#d0cfcb", panel="#e3e2de", shell="#b2b1ac", edge="#86857f", ink="#2a2a2c", dpad="#4a4a4e",
+        purple="#4b4f96", lav="#c3c5e0", field="#f5f5f3",
+        red="#e0525a", yellow="#d36fb4", blue="#5f86d3", green="#36ad86", on_yellow="#ffffff")),
+    "xbox": ("Xbox", dict(
+        body="#141714", panel="#1d221d", shell="#0d0f0d", edge="#3c4a3b", ink="#e3eee2", dpad="#090a09",
+        purple="#4f9a2a", lav="#2b392a", field="#0e110e",
+        red="#e03a3a", yellow="#f2c12e", blue="#2f6fd6", green="#5dbb46", on_yellow="#141714")),
+    "atari": ("Atari 2600", dict(
+        body="#1d1b19", panel="#29251f", shell="#121110", edge="#5b4a38", ink="#f0e7da", dpad="#0c0b0a",
+        purple="#9a6330", lav="#3b3229", field="#14120f",
+        red="#d0312d", yellow="#e8862a", blue="#3d6fb0", green="#5c9a3c", on_yellow="#1d1b19")),
+}
 DEFAULT_THEME = "snes"
 
 
@@ -1038,6 +1075,7 @@ def build_theme(base):
 
 
 C = {}               # the current theme's colours (filled by apply_theme)
+CURRENT_THEME = DEFAULT_THEME
 OS_COLORS = {}       # badge colour per operating system
 FACE_COLORS = []     # letter-tile colours for emulators without an icon
 
@@ -1045,7 +1083,9 @@ FACE_COLORS = []     # letter-tile colours for emulators without an icon
 def apply_theme(key):
     """Switch every colour to theme `key` (unknown names fall back to the default). Must run
     before the window is built: widgets take their colours when they're created."""
+    global CURRENT_THEME
     key = key if key in THEMES else DEFAULT_THEME
+    CURRENT_THEME = key
     C.clear()
     C.update(build_theme(THEMES[key][1]))
     OS_COLORS.clear()
@@ -2173,6 +2213,29 @@ class SettingsPage(QWidget):
         self.sel_note = sel_note
         v.addWidget(sel_note)
 
+        # appearance
+        v = section("APPEARANCE", "Colours inspired by classic consoles.")
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Theme:"))
+        self.theme = QComboBox()
+        for key, (name, _) in THEMES.items():
+            self.theme.addItem(name + (" (default)" if key == DEFAULT_THEME else ""), key)
+        self.theme.setCurrentIndex(max(0, self.theme.findData(CURRENT_THEME)))
+        self.theme.setFixedWidth(260)
+        row.addWidget(self.theme)
+        self.theme_note = QLabel("")
+        self.theme_note.setObjectName("muted")
+        row.addWidget(self.theme_note, 1)
+        v.addLayout(row)
+
+        def theme_changed(i):
+            key = self.theme.itemData(i)
+            self.theme_note.setText("" if key == CURRENT_THEME else
+                                    f"The {THEMES[key][0]} colours are used the next time Emu Tracker starts.")
+            if key != cfg.get("theme", DEFAULT_THEME):
+                self.app.set_option("theme", key)
+        self.theme.currentIndexChanged.connect(theme_changed)
+
         # backup
         v = section("BACKUP", "Save your settings, favourites, hidden entries and custom emulators to a "
                               "file, e.g. to set up another computer the same way.")
@@ -2874,7 +2937,7 @@ class MainWindow(QMainWindow):
     # -- export / import --
     EXPORT_KEYS = {"keep_archived": int, "old_versions": str, "show_oses": list, "show_extras": bool,
                    "jobs": int, "channels": dict, "unpack": (bool, type(None)), "favorites": list,
-                   "hidden": list}
+                   "hidden": list, "theme": str}
 
     def export_settings(self):
         path = pick_json_file(self, "Export settings", str(Path.home() / "emu-tracker-settings.json"), save=True)
@@ -3256,6 +3319,7 @@ def main():
     if icon:
         app.setWindowIcon(QIcon(str(icon)))
     app.setStyle("Fusion")
+    apply_theme(Config().get("theme", DEFAULT_THEME))
     app.setPalette(light_palette())         # keep everything light, even under a dark system theme
     head, body = pick_font()
     app.setStyleSheet(stylesheet(head, body))
