@@ -75,8 +75,8 @@ last few versions in case an update breaks something.
 - **Stable, nightly or both**, per emulator, where the project publishes development builds.
 - **Favourites, hiding and search**, by emulator name or by system (e.g. "SNES", "PlayStation 2").
 - **Download queue** with pause, resume and cancel.
-- **Data hoard modes** for people who want everything: every emulator and launcher, stable *and*
-  nightly builds, optionally with all extra files.
+- **Data hoard modes** for people who want everything: every emulator, launcher and ROM tool,
+  stable *and* nightly builds, optionally with all extra files.
 - **Backup**: export and import your settings, favourites and custom entries to set up another
   computer the same way.
 
@@ -333,11 +333,16 @@ On NixOS, `nix develop` in the repository gives you a shell with everything inst
 
 **First start.** Open **Settings** and:
 
-1. Choose a **download location**. If you don't, you're asked on your first download.
-2. Paste a **GitHub token** (optional, but recommended; see [below](#github-token)), then
+1. Choose a **download location**: the main folder. Emu Tracker makes `emulators`, `launchers`
+   and `rom-tools` folders inside it. If you don't choose one, you're asked on your first
+   download.
+2. Optionally, give the emulators, launchers or ROM tools a folder of their own (on another
+   drive, say) in the **Emulators**, **Launchers** and **ROM Tools** rows below it. Leave a row
+   empty to use the main folder.
+3. Paste a **GitHub token** (optional, but recommended; see [below](#github-token)), then
    press **Test**.
 
-Then press **Check for updates** on the **Emulators** tab.
+Then press **Check for updates** on the **Emulators**, **Launchers** or **ROM Tools** tab.
 
 ![The Settings tab](docs/screenshots/settings.png)
 
@@ -353,6 +358,8 @@ emulates (or what it does), and badges:
 | `ARCHIVED` | the project's repository is archived (read-only): no more releases are coming |
 | `QUIET 3Y+` | no new release for over two years: finished, paused or abandoned (hover for the date) |
 | `CUSTOM` / `HIDDEN` | an entry you added / an entry you've hidden |
+
+![The ROM Tools tab, with Igir, JRomManager, oxyromon, Retool, RomVault and SabreTools](docs/screenshots/tools.png)
 
 Click an entry to expand it:
 
@@ -385,6 +392,11 @@ deleted). The **Activity log** tab shows what's happening in detail.
 ![Downloads in progress, with Pause and Cancel](docs/screenshots/downloads.png)
 
 **Settings** also has:
+- **Download location:** the main folder, which holds `emulators`, `launchers` and `rom-tools`.
+  Below it is a row each for **Emulators**, **Launchers** and **ROM Tools**: leave a row empty to
+  use its folder inside the main folder (shown greyed out), or press **Browse...** to keep that
+  kind somewhere else, such as another drive. **Default** empties the row again. Changing a folder
+  offers to move what you already have there.
 - **Old versions:** how many to keep in each `_archive` folder, or delete them instead. The limit
   is applied each time another old version is archived; **Trim now** applies it to every
   emulator at once, after saying how much space that frees.
@@ -395,8 +407,8 @@ deleted). The **Activity log** tab shows what's happening in detail.
 
   | Collection | Download all / Update all cover |
   |---|---|
-  | **Normal** | the stable builds of the emulators on the current tab, without extra files |
-  | **Data hoard lite** | every emulator **and** launcher, stable **and** nightly builds, without extra files |
+  | **Normal** | the stable builds of everything on the current tab, without extra files |
+  | **Data hoard lite** | every emulator, launcher **and** ROM tool, stable **and** nightly builds, without extra files |
   | **Data hoard** | the same, **plus** extra files (source code, debug symbols, checksums, libretro cores, servers…) |
 
   All three only include the operating systems ticked under **Show downloads for**. In the hoard
