@@ -10,7 +10,7 @@ All build output goes to `dist/`. The version comes from `__version__` in `emu_g
 | Arch (native) | `packaging/arch/build.sh`, then `sudo pacman -U dist/emu-tracker-*-any.pkg.tar.zst` | Arch | Arch and derivatives | ✅ Arch |
 | AppImage | `packaging/appimage/build.sh` (needs podman or `CONTAINER=docker`) | any Linux with podman/docker | most distros from ~2022 on (glibc 2.35+) | ✅ Debian 12, Arch |
 | Windows | `packaging\windows\build.ps1` | Windows | Windows 10/11 | CI: starts and runs; not on a real PC yet |
-| macOS | `packaging/macos/build.sh` | macOS | macOS (the Mac's own CPU type; CI builds Apple Silicon) | CI: starts and runs; not on a real Mac yet |
+| macOS | `packaging/macos/build.sh` | macOS | macOS (the Mac's own CPU type; CI builds Apple Silicon and Intel) | CI: starts and runs; not on a real Mac yet |
 
 Notes
 - The native `.deb`, `.rpm` and Arch packages are pure Python and use the distro's own PySide6, so they

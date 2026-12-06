@@ -141,7 +141,7 @@ GitHub (set by `APP_REPO` in `emu_tracker.py`).
 | Arch Linux and derivatives | `PKGBUILD` / `.pkg.tar.zst` | ✅ tested on Arch |
 | Most Linux distributions | AppImage | ✅ tested on Debian 12 and Arch |
 | Windows 10 / 11 (x64) | `.zip` | built and start-up tested automatically; not yet tried on a real PC |
-| macOS (Apple Silicon) | `.dmg` | built and start-up tested automatically; not yet tried on a real Mac |
+| macOS 12+ (Apple Silicon and Intel) | `.dmg` | built and start-up tested automatically; not yet tried on a real Mac |
 
 After installing, start **Emu Tracker** from your applications menu, or run `emu-tracker` in a
 terminal.
@@ -255,10 +255,14 @@ warn the first time you open the app. This is expected:
 3. If Windows shows **"Windows protected your PC"**, click **More info**, then **Run anyway**.
    It only asks the first time.
 
-**macOS (Apple Silicon: M1 or newer):**
+**macOS 12 or newer:**
 
-1. Download `Emu_Tracker-<version>-macos-arm64.dmg`, open it, and drag **Emu Tracker** into
-   **Applications**.
+1. Download the `.dmg` for your Mac, open it, and drag **Emu Tracker** into **Applications**:
+   - Apple Silicon (M1 or newer): `Emu_Tracker-<version>-macos-arm64.dmg`
+   - Intel: `Emu_Tracker-<version>-macos-x86_64.dmg`
+
+   Not sure which you have? Apple menu → **About This Mac**: "Chip: Apple M…" is Apple Silicon,
+   "Processor: … Intel" is Intel.
 2. Open it. macOS says it can't verify the app; click **Done** (not *Move to Trash*).
 3. Open **System Settings → Privacy & Security**, scroll down to the message about Emu Tracker
    and click **Open Anyway**, then confirm. (On macOS 14 or older you can instead Control-click
@@ -270,9 +274,6 @@ it again:
 ```sh
 xattr -dr com.apple.quarantine "/Applications/Emu Tracker.app"
 ```
-
-Intel Macs: there's no build for them yet; run Emu Tracker
-[from source](#from-source-any-operating-system).
 
 ### From source (any operating system)
 

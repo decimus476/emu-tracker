@@ -103,8 +103,18 @@ jobs:
           if-no-files-found: error
 
   macos:
-    name: macOS (Apple Silicon .dmg)
-    runs-on: macos-latest
+    name: macOS (${{ matrix.label }} .dmg)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Apple Silicon
+            runner: macos-latest       # arm64 -> Emu_Tracker-<version>-macos-arm64.dmg
+            artifact: macos-arm64
+          - label: Intel
+            runner: macos-15-intel     # x86_64 -> Emu_Tracker-<version>-macos-x86_64.dmg
+            artifact: macos-x86_64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -124,9 +134,14 @@ jobs:
           kill "$pid"
           echo "the app started and ran for 20 seconds"
 
+      - name: Check the CPU type
+        run: |
+          file "build/dist/Emu Tracker.app/Contents/MacOS/emu-tracker"
+          ls dist/*.dmg
+
       - uses: actions/upload-artifact@v7
         with:
-          name: macos
+          name: ${{ matrix.artifact }}
           path: dist/*.dmg
           if-no-files-found: error
 

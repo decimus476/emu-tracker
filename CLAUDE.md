@@ -156,4 +156,5 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
 ## Ideas not done yet
 
 - Workflow: if a release for the tag already exists, attach the packages instead of failing.
-- macOS builds are Apple Silicon only; Windows/macOS builds are unsigned.
+- Windows/macOS builds are unsigned. (macOS: Apple Silicon and Intel builds, two CI jobs;
+  if GitHub retires the Intel runner `macos-15-intel`, the Intel job needs another runner or dropping.)
