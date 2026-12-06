@@ -15,6 +15,8 @@ last few versions in case an update breaks something.
 > launcher is third-party software under its own licence; this project is not affiliated
 > with any of them.
 
+![Emu Tracker's emulator list](docs/screenshots/main.png)
+
 ---
 
 ## Contents
@@ -254,6 +256,8 @@ On NixOS, `nix develop` in the repository gives you a shell with everything inst
 
 Then press **Check for updates** on the **Emulators** tab.
 
+![The Settings tab](docs/screenshots/settings.png)
+
 **Emulators and Launchers tabs.** Each entry shows its icon, the systems it emulates, and
 badges:
 
@@ -277,6 +281,8 @@ Click an entry to expand it:
 - **Folder** opens its download folder, and **Notes** opens its release page.
 - **☆** makes it a favourite (sorted to the top), and **Hide** removes it from the list.
 
+![An expanded entry, listing every file of the latest Dolphin release](docs/screenshots/card.png)
+
 The toolbar has search, filters (**★ Favourites**, **Installed**, **Updates**,
 **Show hidden**), **Check for updates**, **Update all**, **+ Custom** (add your own emulator
 from a GitHub repository or download links) and **Verify files**.
@@ -284,6 +290,8 @@ from a GitHub repository or download links) and **Verify files**.
 **Downloads panel.** At the bottom, every download shows its progress, with **Pause** (the
 partial file is kept and **Resume** carries on from there) and **Cancel** (the partial file is
 deleted). The **Activity log** tab shows what's happening in detail.
+
+![Downloads in progress, with Pause and Cancel](docs/screenshots/downloads.png)
 
 **Settings** also has:
 - **Old versions:** how many to keep in each `_archive` folder, or delete them instead.
