@@ -26,6 +26,7 @@ last few versions in case an update breaks something.
 - [Installing](#installing)
   - [NixOS / Nix](#nixos--nix)
   - [Debian and Ubuntu (.deb)](#debian-and-ubuntu-deb)
+  - [Fedora and openSUSE (.rpm)](#fedora-and-opensuse-rpm)
   - [Arch Linux](#arch-linux)
   - [Any Linux distribution (AppImage)](#any-linux-distribution-appimage)
   - [Windows and macOS](#windows-and-macos)
@@ -173,6 +174,19 @@ sudo apt install ./emu-tracker_1.0.0_all.deb
 
 `apt` installs the dependencies (Python and PySide6) for you. The package is tiny (about
 115 KB) because it uses your system's Qt. To remove it: `sudo apt remove emu-tracker`.
+
+### Fedora and openSUSE (.rpm)
+
+Needs **Fedora 39 or newer, or openSUSE Tumbleweed / Leap 16**, which package PySide6. On other
+rpm-based distributions, use the [AppImage](#any-linux-distribution-appimage).
+
+```sh
+sudo dnf install ./emu-tracker-1.0.0-1.noarch.rpm          # Fedora
+sudo zypper install ./emu-tracker-1.0.0-1.noarch.rpm       # openSUSE
+```
+
+The dependencies (Python, PySide6 and 7-Zip) are installed for you. To remove it:
+`sudo dnf remove emu-tracker` / `sudo zypper remove emu-tracker`.
 
 ### Arch Linux
 

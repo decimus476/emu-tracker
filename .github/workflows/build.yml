@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   linux:
-    name: Linux (AppImage, .deb, Arch, source)
+    name: Linux (AppImage, .deb, .rpm, Arch, source)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -41,6 +41,16 @@ jobs:
             su builder -c /home/builder/src/packaging/arch/build.sh
             cp /home/builder/src/dist/*.pkg.tar.* /src/dist/'
 
+      - name: .rpm (in a Fedora container)
+        run: CONTAINER=docker packaging/rpm/build.sh
+
+      - name: Smoke test the .rpm (install it in a clean Fedora)
+        run: |
+          docker run --rm -v "$PWD/dist:/d:ro" docker.io/library/fedora:latest sh -euc '
+            dnf -q -y install /d/emu-tracker-*.noarch.rpm >/dev/null
+            emu-tracker --version
+            QT_QPA_PLATFORM=offscreen timeout 15 emu-tracker || [ $? -eq 124 ]'
+
       - name: AppImage (in an Ubuntu 22.04 container)
         run: CONTAINER=docker packaging/appimage/build.sh
 
@@ -58,6 +68,7 @@ jobs:
           path: |
             dist/*.AppImage
             dist/*.deb
+            dist/*.rpm
             dist/*.pkg.tar.*
             dist/*.tar.gz
           if-no-files-found: error

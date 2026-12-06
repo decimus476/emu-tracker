@@ -6,7 +6,7 @@ pkgrel=1
 pkgdesc="Download emulators from their official release pages and keep them up to date"
 arch=('any')
 license=('GPL-3.0-or-later')
-depends=('python' 'pyside6')
+depends=('python' 'pyside6' 'hicolor-icon-theme')
 optdepends=('7zip: check and unpack .7z downloads (recommended)'
             'python-py7zr: check and unpack .7z downloads without 7-Zip (AUR)')
 options=('!debug' '!strip')

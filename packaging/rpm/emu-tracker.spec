@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Native .rpm: pure Python, uses the distro's own PySide6 (Fedora, openSUSE...).
+# Build with packaging/rpm/build.sh (makes the source tarball, passes the version in).
+%global app_version %{?app_version}%{!?app_version:0}
+# There is no changelog section, so take the build date from SOURCE_DATE_EPOCH / now
+%global source_date_epoch_from_changelog 0
+
+Name:           emu-tracker
+Version:        %{app_version}
+Release:        1%{?dist}
+Summary:        Download emulators from their official release pages and keep them up to date
+License:        GPL-3.0-or-later AND OFL-1.1
+URL:            https://github.com/decimus476/emu-tracker
+Source0:        %{name}-%{version}.tar.gz
+BuildArch:      noarch
+
+BuildRequires:  desktop-file-utils
+Requires:       python3 >= 3.10
+# Fedora: python3-pyside6, openSUSE: python3xx-pyside6 - both provide this
+Requires:       python3dist(pyside6)
+Requires:       ca-certificates
+Recommends:     7zip
+Suggests:       python3dist(py7zr)
+
+%description
+Emu Tracker downloads emulators and emulator front ends from their official
+release pages, keeps them up to date and archives old versions. Retro,
+console-styled desktop app with a command-line mode (emu-tracker cli).
+Emulators and launchers are third-party software under their own licences;
+this tool is not affiliated with any of them.
+
+%prep
+%autosetup
+
+%build
+# nothing to build: pure Python
+
+%install
+sh packaging/linux/install.sh %{buildroot} %{_prefix}
+
+%check
+desktop-file-validate %{buildroot}%{_datadir}/applications/emu-tracker.desktop
+
+%files
+%license LICENSE
+%doc README.md
+%{_bindir}/emu-tracker
+%{_datadir}/emu-tracker/
+%{_datadir}/applications/emu-tracker.desktop
+%{_datadir}/icons/hicolor/*/apps/emu-tracker.png
