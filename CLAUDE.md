@@ -100,8 +100,11 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
 - **Themes**: every colour has a name in `C`; nothing else in the code should use a raw `#rrggbb`
   (white excepted). `THEMES` holds each theme's main colours; `build_theme()` derives the rest
   (borders, hovers, muted text...), `SNES` lists them all by hand to keep the original look exactly.
-  `apply_theme()` runs in `main()` before the window is built, because widgets take their colours
-  when created - so a theme change applies from the next start. Optional keys: `on_yellow` (text
+  `apply_theme()` runs in `main()` before the window is built. Picking a theme switches at once
+  (`MainWindow.switch_theme`): new stylesheet + palette, then `recolor()` on cards, download rows and
+  Settings for what took its colours when created (badges, letter tiles, inline styles). Anything
+  new that bakes in a `C[...]` colour needs handling there too. Arrow images are per theme
+  (`up_<theme>.png`) because Qt caches images by file name. Optional keys: `on_yellow` (text
   on yellow buttons/badges, needed by dark themes), `bottom_accent` (Downloads/Activity log tabs).
 - **Colours**: the stylesheet only styles the app's own widgets, so `main()` also sets
   `light_palette()`. Without it, dialogs that run inside the app (KDE's or Qt's file dialog,

@@ -1114,7 +1114,7 @@ def make_arrows():
             p.setBrush(QColor(col))
             p.drawPolygon([QPointF(x, y) for x, y in pts])
             p.end()
-            path = d / f"{name}{state}.png"
+            path = d / f"{name}{state}_{CURRENT_THEME}.png"     # per theme: Qt caches by name
             img.save(str(path))
             out[name + state] = path.as_posix()
     return out
@@ -1273,7 +1273,7 @@ def letter_icon(name, size=44):
     p.setBrush(color)
     p.setPen(QPen(color.darker(150), 3))
     p.drawEllipse(QRectF(2, 2, size - 4, size - 4))
-    p.setPen(QColor("white") if color != QColor(C["yellow"]) else QColor(C["ink"]))
+    p.setPen(QColor("white") if color != QColor(C["yellow"]) else QColor(C["on_yellow"]))
     f = QFont()
     f.setBold(True)
     f.setPixelSize(int(size * 0.42))
@@ -1609,6 +1609,14 @@ class Card(QFrame):
         pm = scaled_icon(data)
         if pm:
             self.icon.setPixmap(pm)
+            self.real_icon = True
+
+    def recolor(self):
+        """After a theme change: redraw what took its colours when it was made."""
+        if not getattr(self, "real_icon", False):
+            self.icon_pm = letter_icon(self.entry.name)
+            self.icon.setPixmap(self.icon_pm)
+        self.refresh()                          # badges, star, and the open body
 
     def fetch_missing(self):
         for ch in self.channels:
@@ -2212,18 +2220,9 @@ class SettingsPage(QWidget):
         self.theme.setCurrentIndex(max(0, self.theme.findData(CURRENT_THEME)))
         self.theme.setFixedWidth(260)
         row.addWidget(self.theme)
-        self.theme_note = QLabel("")
-        self.theme_note.setObjectName("muted")
-        row.addWidget(self.theme_note, 1)
+        row.addStretch()
         v.addLayout(row)
-
-        def theme_changed(i):
-            key = self.theme.itemData(i)
-            self.theme_note.setText("" if key == CURRENT_THEME else
-                                    f"The {THEMES[key][0]} colours are used the next time Emu Tracker starts.")
-            if key != cfg.get("theme", DEFAULT_THEME):
-                self.app.set_option("theme", key)
-        self.theme.currentIndexChanged.connect(theme_changed)
+        self.theme.currentIndexChanged.connect(lambda i: self.app.switch_theme(self.theme.itemData(i)))
 
         # backup
         v = section("BACKUP", "Save your settings, favourites, hidden entries and custom emulators to a "
@@ -2301,9 +2300,14 @@ class SettingsPage(QWidget):
         self.app.worker.check_token()
 
     def token_result(self, ok, msg):
+        self._token_ok = ok
         color = C["green"] if ok else (C["red"] if ok is False else C["edge"])
         self.token_msg.setText(msg)
         self.token_msg.setStyleSheet(f"color:{color}; font-weight:bold;")
+
+    def recolor(self):
+        if hasattr(self, "_token_ok"):
+            self.token_result(self._token_ok, self.token_msg.text())
 
     def save_oses(self):
         self.app.set_option("show_oses", [o for o, cb in self.os_boxes.items() if cb.isChecked()])
@@ -2327,7 +2331,10 @@ class JobRow(QFrame):
         lay.setContentsMargins(10, 6, 10, 6)
         lay.setSpacing(3)
         top = QHBoxLayout()
+        self.title, self.detail = title, detail
+        self.finished = {}                      # file key -> ok
         t = QLabel(f"<b>{_esc(title)}</b>  <span style='color:{C['muted']}'>{_esc(detail)}</span>")
+        self.title_label = t
         t.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         top.addWidget(t, 1)
         self.state = QLabel()
@@ -2409,9 +2416,24 @@ class JobRow(QFrame):
             bar.setRange(0, 1000)
             bar.setValue(1000 if ok else bar.value())
             info.setText("✓ done" if ok else "✗ failed")
-            info.setStyleSheet(f"color:{C['green'] if ok else C['red']}; font-weight:bold;")
-            if not ok:
-                bar.setStyleSheet(f"QProgressBar::chunk {{ background: {C['red']}; }}")
+            self.finished[key] = ok
+            self._color_file(key)
+
+    def _color_file(self, key):
+        info, bar, _ = self.files[key]
+        ok = self.finished[key]
+        info.setStyleSheet(f"color:{C['green'] if ok else C['red']}; font-weight:bold;")
+        if not ok:
+            bar.setStyleSheet(f"QProgressBar::chunk {{ background: {C['red']}; }}")
+
+    def recolor(self):
+        """After a theme change."""
+        self.title_label.setText(f"<b>{_esc(self.title)}</b>  "
+                                 f"<span style='color:{C['muted']}'>{_esc(self.detail)}</span>")
+        self.err.setStyleSheet(f"color:{C['red']};")
+        self.set_state(self.status, "")
+        for key in self.finished:
+            self._color_file(key)
 
 
 class BottomPanel(QTabWidget):
@@ -2770,6 +2792,22 @@ class MainWindow(QMainWindow):
         tok = cfg["token"].strip()
         T.GITHUB.update(token=tok, source="the GUI settings" if tok else "")
         self.reload_health()
+
+    def switch_theme(self, key):
+        """Change the colours now (and save the choice). The app-wide stylesheet and palette
+        cover most of it; parts that took their colours when created are redrawn."""
+        if key == CURRENT_THEME:
+            return
+        self.set_option("theme", apply_theme(key))
+        app = QApplication.instance()
+        app.setPalette(light_palette())
+        app.setStyleSheet(stylesheet(*pick_font()))
+        self.banner.update()
+        for c in self.all_cards():
+            c.recolor()
+        for row in self.bottom.jobs.values():
+            row.recolor()
+        self.settings_page.recolor()
 
     def set_option(self, key, value):
         self.cfg[key] = value
