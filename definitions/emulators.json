@@ -752,5 +752,56 @@
       "about": "Android launcher (alpha)"
     }
   },
+  "tools": {
+    "igir": {
+      "name": "Igir",
+      "icon": "https://raw.githubusercontent.com/emmercm/igir/HEAD/static/favicon.svg",
+      "source": "github",
+      "repo": "emmercm/igir",
+      "platforms": "Windows, macOS, Linux",
+      "about": "sorts, checks and renames ROM collections using DAT files (command line)"
+    },
+    "jrommanager": {
+      "name": "JRomManager",
+      "source": "github",
+      "repo": "optyfr-org/JRomManager",
+      "exclude": "apidocs",
+      "platforms": "Windows, macOS, Linux",
+      "about": "ROM manager with a window, in the style of clrmamepro"
+    },
+    "oxyromon": {
+      "name": "oxyromon",
+      "icon": "https://raw.githubusercontent.com/alucryd/oxyromon/HEAD/desktop/icons/icon.png",
+      "source": "github",
+      "repo": "alucryd/oxyromon",
+      "platforms": "Windows, macOS, Linux",
+      "about": "ROM collection manager for No-Intro / Redump DATs (command line + desktop app)"
+    },
+    "retool": {
+      "name": "Retool",
+      "source": "github",
+      "repo": "unexpectedpanda/retool",
+      "default_os": "Windows",
+      "platforms": "Windows",
+      "about": "filters DAT files down to one copy of each game (1G1R)"
+    },
+    "romvault": {
+      "name": "RomVault",
+      "source": "page_versions",
+      "page": "https://www.romvault.com/",
+      "link_re": "download/ROMVault_V(\\d+\\.\\d+\\.\\d+)(?:_net\\d+)?\\.zip",
+      "default_os": "Windows",
+      "platforms": "Windows",
+      "about": "checks and repairs ROM sets against DAT files"
+    },
+    "sabretools": {
+      "name": "SabreTools",
+      "source": "github",
+      "repo": "SabreTools/SabreTools",
+      "exclude": "\\.s?nupkg$",
+      "platforms": "Windows, macOS, Linux",
+      "about": "converts, merges, splits and compares DAT files (command line)"
+    }
+  },
   "min_app_version": "1.0.0"
 }

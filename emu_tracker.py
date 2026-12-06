@@ -4,8 +4,8 @@
 # Emu Tracker is free software under the GNU General Public License, version 3 or later;
 # it comes with NO WARRANTY. See the LICENSE file for details.
 """
-emu_tracker.py - download emulators (and launchers / frontends) from their official
-release pages, keep them up to date, and build an archive of every version.
+emu_tracker.py - download emulators (and launchers / frontends, and ROM tools)
+from their official release pages, keep them up to date, and build an archive of every version.
 
 Requires Python 3.9+ and nothing else. Optional: py7zr (pip install py7zr) or 7-Zip,
 to unpack / check .7z files.
@@ -21,16 +21,15 @@ QUICK START
     python emu_tracker.py --verify     check every downloaded / archived file is intact
     python emu_tracker.py --usage      how much space each emulator uses
     python emu_tracker.py --bios DIR   check the BIOS files in a folder
-    README.txt (written into the Emulators folder) lists every command and option.
+    README.txt (written into the emulators folder) lists every command and option.
 
 
-FOLDERS IT CREATES
+FOLDERS IT CREATES (in the download folder you choose)
 
-    Emulators/
+    emulators/
       README.txt          what the script does + every command
-      emulators.txt       your emulators and launchers: versions, OSes, systems
+      emulators.txt       your emulators, launchers and ROM tools: versions, OSes, systems
       selection.json      your saved choices (emulators, OSes, CPU types, unpacking...)
-      github_token.txt    your GitHub token (optional)
       emu_tracker.log     what each run downloaded / archived / deleted / failed on
       source_status.json  when each download source last worked / how often it failed
       PCSX2/
@@ -39,8 +38,10 @@ FOLDERS IT CREATES
           _archive/       older versions (if you archive them) + checksums.sha256
           extras/<type>/  extra files you chose (source code, debug symbols...)
         Linux/  macOS/ ...
-      _Launchers/         launchers / frontends, laid out the same way (the "_"
-        ES-DE/ ...        keeps the folder at the top of the list)
+    launchers/            launchers / frontends, laid out the same way
+      ES-DE/ ...
+    rom-tools/            ROM tools, laid out the same way
+      Igir/ ...
 
 
 HOW IT WORKS (one run)
@@ -48,7 +49,7 @@ HOW IT WORKS (one run)
   1. main() reads the command line and selection.json, asks any questions that are due
      (GitHub token first, then the picker or settings added since your last run), and
      works out this run's settings.
-  2. run_once() goes through each selected emulator and launcher and calls process(),
+  2. run_once() goes through each selected emulator, launcher and ROM tool and calls process(),
      which does the real work for one of them:
        a. A fetcher (FETCHERS, chosen by the entry's "source") asks the project's
           download site for its latest release: GitHub, Forgejo, GitLab, SourceForge,
@@ -70,7 +71,7 @@ HOW IT WORKS (one run)
 
 
 ADDING AN EMULATOR
-  Add an entry to EMULATORS (or LAUNCHERS) below. For a project that publishes on
+  Add an entry to EMULATORS (or LAUNCHERS / TOOLS) below. For a project that publishes on
   GitHub, this is usually enough:
       "myemu": {"name": "MyEmu", "source": "github", "repo": "owner/repo",
                 "systems": [SNES]},
@@ -78,7 +79,8 @@ ADDING AN EMULATOR
 
 
 CODE MAP (sections, in order)
-  Settings and tables  GitHub token file, system names, EMULATORS, LAUNCHERS, extras rules
+  Settings and tables  GitHub token file, system names, EMULATORS, LAUNCHERS, TOOLS,
+                       the folder layout (folder_of, SIDE_LISTS), extras rules
   Data types           Asset, Release
   HTTP helpers         http_open / get_json / get_text, user agents, the GitHub token
   App and this PC      APP_REPO, app_version, prefer_ipv4, linux_distro, best_for_this_pc
@@ -102,6 +104,7 @@ CODE MAP (sections, in order)
   Source health        record_status, failing_sources, report_failing, --list
   Your selection       load/save selection.json, and every picker question
   Reference files      emulators.txt, README.txt
+  Folder layout        is_emulators_folder, emulators_folder, upgrade_layout (pre-1.3.0 setups)
   Entry point          the CLI: add_custom_from_cli, run_once, main
 """
 
@@ -134,7 +137,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 # GitHub token (optional): raises GitHub's limit from 60 checks an hour to 5,000.
-# Paste it into Emulators/github_token.txt (created on the first run). See README.txt.
+# It is kept in the app's settings folder (token_file()), never in the download folder.
 TOKEN_FILE = "github_token.txt"
 GITHUB = {"token": "", "source": ""}      # filled in by load_github_token()
 
@@ -362,17 +365,15 @@ EMULATORS = {
 }
 
 # --------------------------------------------------------------------------
-# Launchers / frontends: saved in <root>/_Launchers/<Name>/, with the same folder layout,
-# OS, CPU, extras, archive and unpack rules as the emulators. Same keys as EMULATORS,
-# plus:
+# Launchers / frontends: saved in <chosen folder>/launchers/<Name>/, with the same folder
+# layout, OS, CPU, extras, archive and unpack rules as the emulators. Same keys as
+# EMULATORS, plus:
 #   platforms:  what it runs on (shown in the picker and emulators.txt)
 #   about:      one-line description
 #   manual:     text - no direct download link exists; the run explains where to get it
 # For launchers, "pre-release" means the newest release of any kind (betas included);
 # those files go in a pre-release/ folder, tracked separately from stable.
 # --------------------------------------------------------------------------
-LAUNCHERS_DIR = "_Launchers"     # the "_" sorts it to the top of the Emulators folder
-OLD_LAUNCHERS_DIR = "Launchers"  # its name in earlier versions (renamed automatically)
 LAUNCHERS = {
     "retrobat":  {"name": "RetroBat",  "source": "github", "repo": "RetroBat-Official/retrobat",
                   "platforms": "Windows",
@@ -395,9 +396,133 @@ LAUNCHERS = {
 }
 for _cfg in LAUNCHERS.values():
     _cfg.update(kind="launcher", nightly_dir="pre-release", nightly_label="pre-release")
-LAUNCHER_VERSIONS = {"stable": "stable releases only",
-                     "prerelease": "newest release, betas / pre-releases included",
-                     "both": "both (pre-releases go in a pre-release/ folder)"}
+
+# --------------------------------------------------------------------------
+# ROM tools (ROM management software): saved in <chosen folder>/rom-tools/<Name>/.
+# The same keys and rules as LAUNCHERS (platforms, about, manual; "pre-release" = newest
+# of any kind).
+# --------------------------------------------------------------------------
+TOOLS = {
+    "igir":        {"name": "Igir", "icon": "https://raw.githubusercontent.com/emmercm/igir/HEAD/static/favicon.svg",
+                    "source": "github", "repo": "emmercm/igir",
+                    "platforms": "Windows, macOS, Linux",
+                    "about": "sorts, checks and renames ROM collections using DAT files (command line)"},
+    "jrommanager": {"name": "JRomManager", "source": "github", "repo": "optyfr-org/JRomManager",
+                    "exclude": r"apidocs", "platforms": "Windows, macOS, Linux",
+                    "about": "ROM manager with a window, in the style of clrmamepro"},
+    "oxyromon":    {"name": "oxyromon", "icon": "https://raw.githubusercontent.com/alucryd/oxyromon/HEAD/desktop/icons/icon.png",
+                    "source": "github", "repo": "alucryd/oxyromon",
+                    "platforms": "Windows, macOS, Linux",
+                    "about": "ROM collection manager for No-Intro / Redump DATs (command line + desktop app)"},
+    "retool":      {"name": "Retool", "source": "github", "repo": "unexpectedpanda/retool",
+                    "default_os": "Windows", "platforms": "Windows",
+                    "about": "filters DAT files down to one copy of each game (1G1R)"},
+    "romvault":    {"name": "RomVault", "source": "page_versions", "page": "https://www.romvault.com/",
+                    "link_re": r"download/ROMVault_V(\d+\.\d+\.\d+)(?:_net\d+)?\.zip",
+                    "default_os": "Windows", "platforms": "Windows",
+                    "about": "checks and repairs ROM sets against DAT files"},
+    "sabretools":  {"name": "SabreTools", "source": "github", "repo": "SabreTools/SabreTools",
+                    "exclude": r"\.s?nupkg$", "platforms": "Windows, macOS, Linux",
+                    "about": "converts, merges, splits and compares DAT files (command line)"},
+}
+for _cfg in TOOLS.values():
+    _cfg.update(kind="tool", nightly_dir="pre-release", nightly_label="pre-release")
+
+# Which releases to follow, for each launcher / ROM tool (saved in selection.json)
+SIDE_VERSIONS = {"stable": "stable releases only",
+                 "prerelease": "newest release, betas / pre-releases included",
+                 "both": "both (pre-releases go in a pre-release/ folder)"}
+
+# --------------------------------------------------------------------------
+# Folder layout. The folder you choose holds one folder per list:
+#   <chosen folder>/emulators/        EMULATORS, plus this script's own files
+#                                     (selection.json, emulators.txt, README.txt, the log...)
+#   <chosen folder>/launchers/        LAUNCHERS
+#   <chosen folder>/rom-tools/        TOOLS
+# Each of the three can have a folder of its own instead (the app's Settings, or
+# --emulators-dir / --launchers-dir / --tools-dir); set_folders() works it all out.
+# In the code, `root` is always the emulators folder, and folder_of() finds the other two.
+# Older versions used the emulators folder itself as the chosen folder and kept the
+# launchers inside it (_Launchers/); upgrade_layout() moves them out, once.
+# --------------------------------------------------------------------------
+EMULATORS_DIR = "emulators"
+LAUNCHERS_DIR = "launchers"
+TOOLS_DIR = "rom-tools"
+OLD_LAUNCHERS_DIRS = ("_Launchers", "Launchers")    # inside the emulators folder, in older versions
+# The lists that sit beside the emulators. table: their definitions; dir: their folder;
+# sel: their key in selection.json; the rest is how the text talks about them.
+SIDE_LISTS = {
+    "launcher": {"table": LAUNCHERS, "dir": LAUNCHERS_DIR, "sel": "launchers",
+                 "title": "Launchers", "what": "launchers / frontends", "one": "launcher"},
+    "tool":     {"table": TOOLS, "dir": TOOLS_DIR, "sel": "tools",
+                 "title": "ROM Tools", "what": "ROM tools", "one": "ROM tool"},
+}
+# The app's settings (gui.json) for a folder of their own, per kind ("" = the default)
+FOLDER_SETTINGS = {"emulator": "emulators_folder", "launcher": "launchers_folder", "tool": "tools_folder"}
+# This run's folders, from set_folders(): "master" = the main download folder (the
+# defaults are inside it); "launcher" / "tool" = a folder of their own, if they have one.
+FOLDERS = {}
+
+
+def set_folders(chosen, own=None):
+    """Work out the folders from the main download folder you chose and any folders of
+    their own ({kind: path or ""}). Fills FOLDERS and returns the emulators folder (root)."""
+    chosen, own = Path(chosen), own or {}
+    FOLDERS.clear()
+    # an emulators folder chosen as the main folder (versions before 1.3.0): the folder
+    # above it is the main one (not when the emulators have a folder of their own - that
+    # may be the main folder itself)
+    FOLDERS["master"] = chosen.parent if is_emulators_folder(chosen) and not own.get("emulator") else chosen
+    for kind in SIDE_LISTS:
+        if own.get(kind):
+            FOLDERS[kind] = Path(own[kind]).expanduser()
+    return Path(own["emulator"]).expanduser() if own.get("emulator") else emulators_folder(chosen)
+
+
+def folder_of(root, kind):
+    """The folder that entries of this kind ("emulator", "launcher" or "tool") are saved in.
+    root is the emulators folder. The others are in the main folder (beside the emulators,
+    unless those have a folder of their own), or in a folder of their own (FOLDERS).
+    Launchers that couldn't be moved out of an older layout yet are still found in their
+    old place."""
+    root = Path(root)
+    if kind == "emulator":
+        return root
+    new = _side_folder(root, kind)
+    if kind == "launcher" and not FOLDERS.get(kind) and not new.exists():
+        for name in OLD_LAUNCHERS_DIRS:
+            if (root / name).is_dir():
+                return root / name
+    return new
+
+
+def _side_folder(root, kind):
+    """Where the launchers / ROM tools go: their own folder, else <main folder>/<dir>."""
+    if FOLDERS.get(kind):
+        return Path(FOLDERS[kind])
+    return Path(FOLDERS.get("master") or Path(root).parent) / SIDE_LISTS[kind]["dir"]
+
+
+def all_folders(root, outermost=False):
+    """The emulators, launchers and ROM tools folders, those that exist. outermost:
+    leave out a folder inside another one in the list (launchers still in their old place
+    inside the emulators folder), for code that searches each folder and everything in it."""
+    found = [f for f in dict.fromkeys([Path(root)] + [folder_of(root, k) for k in SIDE_LISTS])
+             if f.is_dir()]
+    if outermost:
+        found = [f for f in found if not any(g != f and g in f.parents for g in found)]
+    return found
+
+
+def kind_of(key):
+    """("emulator" | "launcher" | "tool", its definition) for a key, or (None, None)."""
+    if key in EMULATORS:
+        return "emulator", EMULATORS[key]
+    for kind, side in SIDE_LISTS.items():
+        if key in side["table"]:
+            return kind, side["table"][key]
+    return None, None
+
 
 LINUX_FORMATS = ["appimage", "deb", "rpm", "flatpak", "archive"]
 
@@ -542,13 +667,19 @@ def app_dirs():
             Path(os.environ.get("XDG_CACHE_HOME") or home / ".cache") / "emu-tracker")
 
 
-def app_download_folder():
-    """The download folder chosen in the desktop app (its gui.json), or None if it has none."""
+def app_folder_setting(key="root"):
+    """A folder chosen in the desktop app (its gui.json), or None if it has none: "root" =
+    the main download folder; FOLDER_SETTINGS = folders of their own."""
     try:
-        root = json.loads((app_dirs()[0] / "gui.json").read_text(encoding="utf-8")).get("root")
+        path = json.loads((app_dirs()[0] / "gui.json").read_text(encoding="utf-8")).get(key)
     except (OSError, ValueError, AttributeError):
         return None
-    return Path(root).expanduser() if isinstance(root, str) and root.strip() else None
+    return Path(path).expanduser() if isinstance(path, str) and path.strip() else None
+
+
+def app_download_folder():
+    """The download folder chosen in the desktop app, or None if it has none."""
+    return app_folder_setting("root")
 
 
 # --------------------------------------------------------------------------
@@ -1708,12 +1839,14 @@ _URL_KEYS = ("host", "page", "homepage")
 
 
 def definitions_snapshot():
-    """The built-in emulator and launcher definitions as JSON-ready data."""
+    """The built-in emulator, launcher and ROM tool definitions as JSON-ready data."""
     def strip(c):
         return {k: v for k, v in c.items() if k in DEFINITION_KEYS}
-    return {"schema": DEFINITIONS_SCHEMA,
-            "emulators": {k: strip(c) for k, c in EMULATORS.items() if not c.get("custom")},
-            "launchers": {k: strip(c) for k, c in LAUNCHERS.items()}}
+    data = {"schema": DEFINITIONS_SCHEMA,
+            "emulators": {k: strip(c) for k, c in EMULATORS.items() if not c.get("custom")}}
+    for side in SIDE_LISTS.values():          # "launchers", "tools"
+        data[side["sel"]] = {k: strip(c) for k, c in side["table"].items()}
+    return data
 
 
 def _plain(v, depth=0):
@@ -1823,12 +1956,15 @@ def check_online(force=False):
 
 
 def apply_definitions(data):
-    """Merge downloaded definitions into EMULATORS / LAUNCHERS (custom emulators are never
-    touched). Existing entries are updated in place. Returns (added, changed, problems)."""
+    """Merge downloaded definitions into EMULATORS / LAUNCHERS / TOOLS (custom emulators are
+    never touched). Existing entries are updated in place. Returns (added, changed, problems).
+    Versions before 1.3.0 read only "emulators" and "launchers", so a "tools" section is safe."""
     if not isinstance(data, dict) or data.get("schema") != DEFINITIONS_SCHEMA:
         raise ValueError("not an emulator list this version understands")
     added, changed, problems = [], [], []
-    for section, table in (("emulators", EMULATORS), ("launchers", LAUNCHERS)):
+    sections = [("emulators", EMULATORS, "emulator")] + \
+        [(side["sel"], side["table"], kind) for kind, side in SIDE_LISTS.items()]
+    for section, table, kind in sections:
         for key, cfg in (data.get(section) or {}).items():
             if not isinstance(key, str) or not re.fullmatch(r"[a-z0-9_]{1,40}", key) or key.startswith("custom_"):
                 problems.append(f"{section}/{key}: bad key")
@@ -1838,8 +1974,8 @@ def apply_definitions(data):
                 problems.append(f"{section}/{key}: {err}")
                 continue
             cfg = dict(cfg)
-            if table is LAUNCHERS:
-                cfg.update(kind="launcher", nightly_dir="pre-release", nightly_label="pre-release")
+            if kind != "emulator":
+                cfg.update(kind=kind, nightly_dir="pre-release", nightly_label="pre-release")
             cur = table.get(key)
             if cur is None:
                 table[key] = cfg
@@ -2030,7 +2166,7 @@ def add_custom_emulator(root, cfg):
     """Add a custom emulator ({"name", "source": "github", "repo"} or {"name", "source":
     "static", "urls"}) to <root>/custom_emulators.json. Returns its key; ValueError if the
     name is already used (each emulator gets a folder named after it)."""
-    clash = [c["name"].lower() for c in list(EMULATORS.values()) + list(LAUNCHERS.values())]
+    clash = [c["name"].lower() for t in (EMULATORS, LAUNCHERS, TOOLS) for c in t.values()]
     if cfg["name"].lower() in clash:
         raise ValueError(f"there is already an entry called {cfg['name']} - pick another name")
     custom = load_custom_emulators(root)
@@ -2227,10 +2363,11 @@ def prune_archive(arch, keep=None, dry_run=False):
 
 
 def trim_archives(root, keep=None, dry_run=False):
-    """Apply the keep-last-N limit to every _archive folder under root now (it otherwise
-    only runs when another old version is archived). Returns (versions, bytes) freed."""
+    """Apply the keep-last-N limit to every _archive folder now - emulators, launchers and
+    ROM tools (it otherwise only runs when another old version is archived).
+    Returns (versions, bytes) freed."""
     versions = freed = 0
-    for arch in sorted(Path(root).rglob("_archive")):
+    for arch in sorted(a for base in all_folders(root, outermost=True) for a in base.rglob("_archive")):
         if arch.is_dir() and not arch.is_symlink():
             gone = prune_archive(arch, keep, dry_run)
             versions += len(gone)
@@ -2239,19 +2376,18 @@ def trim_archives(root, keep=None, dry_run=False):
 
 
 def show_usage(root):
-    """A table of the space each emulator / launcher folder uses, biggest first."""
+    """A table of the space each emulator / launcher / ROM tool folder uses, biggest first."""
     root = Path(root)
     rows = []
-    for base in (root, root / LAUNCHERS_DIR):
-        if not base.is_dir():
-            continue
+    bases = all_folders(root)
+    for base in bases:
         for d in sorted(base.iterdir()):
-            if d.is_dir() and not d.name.startswith((".", "_")):
+            if d.is_dir() and not d.name.startswith((".", "_")) and d not in bases:
                 cur, arch = folder_usage(d)
-                if cur or arch:
-                    rows.append((d.relative_to(root).as_posix(), cur, arch))
+                if cur or arch:                   # named from the folder above: emulators/PCSX2
+                    rows.append((d.relative_to(base.parent).as_posix(), cur, arch))
     if not rows:
-        print(f"Nothing downloaded in {root} yet.")
+        print(f"Nothing downloaded in {root.parent} yet.")
         return
     rows.sort(key=lambda r: r[1] + r[2], reverse=True)
     width = max(len(r[0]) for r in rows)
@@ -3093,10 +3229,12 @@ def resolve_prune(emu_name, old_version, new_version, existing):
 # --------------------------------------------------------------------------
 def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=None, progress_cls=None,
             pick=None):
-    """Check one emulator (or launcher) for a new release and bring its folder up to date.
+    """Check one emulator (or launcher / ROM tool) for a new release and bring its folder
+    up to date.
 
-    cfg:      its entry from EMULATORS / LAUNCHERS
-    root:     the folder its own folder goes in (Emulators/, or Emulators/_Launchers/)
+    cfg:      its entry from EMULATORS / LAUNCHERS / TOOLS
+    root:     the folder its own folder goes in (folder_of(): emulators/, launchers/ or
+              rom-tools/)
     oses, formats:  the OSes and Linux package types to download
     nightly:  True for the nightly / pre-release channel
     force:    download again even if already up to date
@@ -3160,10 +3298,11 @@ def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=No
             return "skipped"
         print(f"  For this computer: {', '.join(sorted(only))}")
     stable = channel_state(manifest, "stable")
-    if nightly and (cfg.get("kind") == "launcher" or SETTINGS.get("hoard")) \
+    if nightly and (cfg.get("kind") in SIDE_LISTS or SETTINGS.get("hoard")) \
             and stable.get("key") == rel.key and stable["files"]:
         # the newest release is the stable one you already have: don't save it twice
-        # (launchers; and every emulator in data hoard mode, where both channels are kept)
+        # (launchers and ROM tools; and every emulator in data hoard mode, where both
+        # channels are kept)
         print(f"  Newest release is the stable one ({rel.version}) - nothing extra to download")
         return "up to date"
 
@@ -3401,11 +3540,13 @@ def verify_all(root):
     one recorded now, so later checks cover them. Returns True if nothing is wrong."""
     ok = changed = missing = recorded = 0
     problems = []
-    manifests = sorted(root.rglob("manifest.json"))
-    print(f"Verifying files in {len(manifests)} emulator/launcher folder(s) under {root}\n")
-    for mpath in manifests:
+    # each manifest, with the folder its names are shown from (emulators/PCSX2, launchers/ES-DE)
+    manifests = [(m, base.parent) for base in all_folders(root, outermost=True)
+                 for m in sorted(base.rglob("manifest.json"))]
+    print(f"Verifying files in {len(manifests)} emulator / launcher / ROM tool folder(s)\n")
+    for mpath, top in manifests:
         emu_dir = mpath.parent
-        label = emu_dir.relative_to(root).as_posix()
+        label = emu_dir.relative_to(top).as_posix()
         manifest = load_manifest(emu_dir)
         n_ok = n_bad = 0
         dirty = False
@@ -3442,7 +3583,7 @@ def verify_all(root):
             for name in sorted(set(sums) - {f.name for f in arch.iterdir()}):
                 missing += 1
                 n_bad += 1
-                problems.append(f"MISSING  {arch.relative_to(root).as_posix()}/{name}")
+                problems.append(f"MISSING  {arch.relative_to(top).as_posix()}/{name}")
             for f in sorted(arch.iterdir()):
                 if not f.is_file() or f.name == ARCHIVE_SUMS:
                     continue                    # unpacked folders aren't checked
@@ -3453,7 +3594,7 @@ def verify_all(root):
                 elif sums[f.name] != h:
                     changed += 1
                     n_bad += 1
-                    problems.append(f"CHANGED  {arch.relative_to(root).as_posix()}/{f.name}")
+                    problems.append(f"CHANGED  {arch.relative_to(top).as_posix()}/{f.name}")
                     continue
                 ok += 1
                 n_ok += 1
@@ -3551,13 +3692,14 @@ def report_failing(root, cfgs):
 
 
 def list_local(root):
-    """--list: what is on disk for every emulator and launcher, and any failing sources."""
+    """--list: what is on disk for every emulator, launcher and ROM tool, and any failing sources."""
     status = load_status(root)
     for cfg in EMULATORS.values():
         _list_one(root, cfg, status)
-    print(f"\nLaunchers ({LAUNCHERS_DIR}/):")
-    for cfg in LAUNCHERS.values():
-        _list_one(root / LAUNCHERS_DIR, cfg, status)
+    for kind, side in SIDE_LISTS.items():
+        print(f"\n{side['title']} ({folder_of(root, kind).name}/):")
+        for cfg in side["table"].values():
+            _list_one(folder_of(root, kind), cfg, status)
 
 
 def _list_one(root, cfg, status=None):
@@ -3622,13 +3764,16 @@ def load_selection(root):
             "retroarch_cores": bool(sel.get("retroarch_cores", "libretro" in sel.get("extras", []))),
             "layout": sel.get("layout") if sel.get("layout") in LAYOUTS else "by_os",
             "ask_github_token": sel.get("ask_github_token", True) is not False,
-            "launchers": {k: v for k, v in (sel.get("launchers") or {}).items()
-                          if k in LAUNCHERS and v in LAUNCHER_VERSIONS},
+            # launchers and ROM tools: {key: "stable" | "prerelease" | "both"}
+            **{side["sel"]: {k: v for k, v in (sel.get(side["sel"]) or {}).items()
+                             if k in side["table"] and v in SIDE_VERSIONS}
+               for side in SIDE_LISTS.values()},
             # settings added in later versions of this script that this file doesn't have yet
             "_missing": [k for k in NEW_SETTINGS if k not in sel]}
 
 
-NEW_SETTINGS = ["layout", "cpu", "keep_archived", "unpack", "extras", "retroarch_cores", "launchers"]
+NEW_SETTINGS = ["layout", "cpu", "keep_archived", "unpack", "extras", "retroarch_cores", "launchers",
+                "tools"]
 
 
 def save_selection(root, sel):
@@ -3752,8 +3897,8 @@ def pick_options(title, options, helps, current, allow_none=False):
 
 
 def handle_deselected(root, selected, table=None, what="emulators"):
-    """Offer to keep / archive / delete folders of emulators (or launchers) that are not
-    selected. Archived folders go to <root>/_archive/."""
+    """Offer to keep / archive / delete folders of emulators (or launchers / ROM tools) that
+    are not selected. root: the folder they are in. Archived folders go to <root>/_archive/."""
     table = EMULATORS if table is None else table
     gone = [table[k]["name"] for k in table
             if k not in selected and (root / table[k]["name"]).is_dir()]
@@ -3789,19 +3934,22 @@ def handle_deselected(root, selected, table=None, what="emulators"):
                 print(f"  Kept {name}")
 
 
-def pick_launchers(current, oses):
-    """{launcher key: "stable" | "prerelease" | "both"} for the launchers to keep updated."""
-    keys = sorted(LAUNCHERS, key=lambda k: LAUNCHERS[k]["name"].lower())
-    print(f"\nWhich launchers / frontends do you want? (saved in {LAUNCHERS_DIR}/)\n")
+def pick_side(kind, current, oses):
+    """{key: "stable" | "prerelease" | "both"} for the launchers (kind "launcher") or ROM
+    tools (kind "tool") to keep updated."""
+    side = SIDE_LISTS[kind]
+    table, one = side["table"], side["one"]
+    keys = sorted(table, key=lambda k: table[k]["name"].lower())
+    print(f"\nWhich {side['what']} do you want? (saved in {side['dir']}/)\n")
     for i, k in enumerate(keys, 1):
-        cfg = LAUNCHERS[k]
+        cfg = table[k]
         mark = "*" if k in current else " "
         extra = "  (manual download)" if cfg.get("manual") else ""
         print(f"  {mark}{i:>2}. {cfg['name']:<16} {cfg['platforms']:<22} {cfg['about']}{extra}")
     print("\n  Type numbers or names, 'all' or 'none'." + (" Enter keeps the * entries." if current
                                                           else " Enter = none."))
     while True:
-        text = _ask("  Launchers: ")
+        text = _ask(f"  {side['title']}: ")
         if not text:
             chosen = [k for k in keys if k in current]
             break
@@ -3815,7 +3963,7 @@ def pick_launchers(current, oses):
                 chosen += keys
             elif idx is not None:
                 chosen += [keys[i] for i in idx]
-            elif (hit := [k for k in keys if tok in (k, LAUNCHERS[k]["name"].lower())]):
+            elif (hit := [k for k in keys if tok in (k, table[k]["name"].lower())]):
                 chosen += hit
             else:
                 bad.append(tok)
@@ -3823,23 +3971,23 @@ def pick_launchers(current, oses):
             print(f"  Didn't recognise: {', '.join(bad)}. Try again.")
             continue
         chosen = [k for k in keys if k in chosen]
-        if _confirm(f"  Download these {len(chosen)} launcher(s)? [Y/n]: "):
+        if _confirm(f"  Download these {len(chosen)} {one}(s)? [Y/n]: "):
             break
     if not chosen:
         return {}
 
     for k in chosen:
-        plat = [o.strip() for o in LAUNCHERS[k]["platforms"].split(",")]
+        plat = [o.strip() for o in table[k]["platforms"].split(",")]
         if not set(plat) & set(oses):
-            print(f"  Note: {LAUNCHERS[k]['name']} is for {LAUNCHERS[k]['platforms']}, which isn't "
+            print(f"  Note: {table[k]['name']} is for {table[k]['platforms']}, which isn't "
                   f"one of your OSes ({', '.join(oses)}) - nothing will be downloaded for it.")
-        if LAUNCHERS[k].get("manual"):
-            print(f"  Note: {LAUNCHERS[k]['name']}: {LAUNCHERS[k]['manual']}")
+        if table[k].get("manual"):
+            print(f"  Note: {table[k]['name']}: {table[k]['manual']}")
 
-    vkeys = list(LAUNCHER_VERSIONS)
-    print("\nWhich versions of the launchers?\n")
+    vkeys = list(SIDE_VERSIONS)
+    print(f"\nWhich versions of the {side['what']}?\n")
     for i, v in enumerate(vkeys, 1):
-        print(f"   {i}. {v:<11} {LAUNCHER_VERSIONS[v]}")
+        print(f"   {i}. {v:<11} {SIDE_VERSIONS[v]}")
 
     def ask_version(prompt, default):
         """Read 1-3 or a version name (stable / prerelease / both)."""
@@ -3858,9 +4006,12 @@ def pick_launchers(current, oses):
     common = max(set(prev), key=prev.count) if prev else "stable"
     default = ask_version("  For all of them", common)
     result = {k: default for k in chosen}
-    if len(chosen) > 1 and _ask("  Choose separately for some launchers? [y/N]: ").lower() in ("y", "yes"):
+    if len(chosen) > 1 and _ask(f"  Choose separately for some {one}s? [y/N]: ").lower() in ("y", "yes"):
         for k in chosen:
-            result[k] = ask_version(f"    {LAUNCHERS[k]['name']}", current.get(k, default))
+            result[k] = ask_version(f"    {table[k]['name']}", current.get(k, default))
+    for k in chosen:                     # sites that list only stable releases (RomVault...)
+        if table[k].get("source") not in NIGHTLY_SOURCES:
+            result[k] = "stable"
     return result
 
 
@@ -3955,17 +4106,18 @@ def ask_settings(sel, which):
                                      EXTRA_TYPES, EXTRA_HELP, sel["extras"], allow_none=True)
     if "retroarch_cores" in which and "retroarch" in sel["emulators"]:
         sel["retroarch_cores"] = pick_retroarch_cores(sel.get("retroarch_cores", False))
-    if "launchers" in which:
-        sel["launchers"] = pick_launchers(sel.get("launchers") or {}, sel["oses"])
+    for kind, side in SIDE_LISTS.items():                # launchers, then ROM tools
+        if side["sel"] in which:
+            sel[side["sel"]] = pick_side(kind, sel.get(side["sel"]) or {}, sel["oses"])
 
 
 def run_picker(root, current):
     """The full set of questions (first run, or --select). Saves selection.json and then
-    offers to keep / archive / delete emulators and launchers you deselected.
+    offers to keep / archive / delete emulators, launchers and ROM tools you deselected.
     """
     cur = current or {"emulators": [], "oses": list(ALL_OSES), "linux_formats": list(LINUX_FORMATS),
                       "cpu": list(CPU_TYPES), "keep_archived": 0, "unpack": False, "extras": [],
-                      "layout": "by_os", "launchers": {}, "retroarch_cores": False}
+                      "layout": "by_os", "launchers": {}, "tools": {}, "retroarch_cores": False}
     emus = pick_emulators(cur["emulators"])
     oses = pick_options("Which operating systems do you want downloads for?",
                         ALL_OSES, OS_HELP, cur["oses"])
@@ -3975,14 +4127,15 @@ def run_picker(root, current):
                                LINUX_FORMATS, FORMAT_HELP, cur["linux_formats"])
     sel = {"emulators": emus, "oses": oses, "linux_formats": formats, "cpu": cur["cpu"],
            "keep_archived": cur["keep_archived"], "unpack": cur["unpack"], "extras": cur["extras"],
-           "layout": cur["layout"], "launchers": cur["launchers"],
+           "layout": cur["layout"], "launchers": cur["launchers"], "tools": cur.get("tools") or {},
            "retroarch_cores": cur["retroarch_cores"],
            "ask_github_token": cur.get("ask_github_token", True)}
     ask_settings(sel, NEW_SETTINGS)
     save_selection(root, sel)
     print(f"\nSaved to {root / SELECTION_FILE}. Run with --select to change it.")
     handle_deselected(root, emus)
-    handle_deselected(root / LAUNCHERS_DIR, sel["launchers"], LAUNCHERS, "launchers")
+    for kind, side in SIDE_LISTS.items():
+        handle_deselected(folder_of(root, kind), sel[side["sel"]], side["table"], side["what"])
     return sel
 
 
@@ -4038,7 +4191,7 @@ def write_systems_file(root, selected, sel):
     width = 120
     mine = sorted(selected, key=lambda k: EMULATORS[k]["name"].lower())
     others = sorted((k for k in EMULATORS if k not in selected), key=lambda k: EMULATORS[k]["name"].lower())
-    lines = ["Emulators and launchers tracked by emu_tracker.py",
+    lines = ["Emulators, launchers and ROM tools tracked by emu_tracker.py",
              f"Updated {datetime.now():%Y-%m-%d %H:%M}"]
     if sel:
         lines.append(f"Downloading for: {', '.join(sel['oses'])}"
@@ -4082,32 +4235,8 @@ def write_systems_file(root, selected, sel):
             systems = ", ".join(cfg.get("systems") or ["?"]) + (f"  [{cfg['note']}]" if cfg.get("note") else "")
             lines += _table_row([cfg["name"], systems], w[:1], width - w[0])
 
-    launchers = (sel or {}).get("launchers") or {}
-    lw = [20, 26, 24]
-    lroot = root / LAUNCHERS_DIR
-    lines += ["", "", f"YOUR LAUNCHERS ({len(launchers)})  - in {LAUNCHERS_DIR}/", ""]
-    if launchers:
-        lines += _table_row(["Launcher", "Version", "Downloaded for", "About"], lw, width - sum(lw))
-        lines += _table_row(["--------", "-------", "--------------", "-----"], lw, width - sum(lw))
-        for k in sorted(launchers, key=lambda k: LAUNCHERS[k]["name"].lower()):
-            cfg = LAUNCHERS[k]
-            version, oses = local_info(lroot, cfg)
-            if not version:
-                version = "manual download" if cfg.get("manual") else "not downloaded yet"
-            about = f"{cfg['about']}  [{cfg['platforms']}; versions: {launchers[k]}]"
-            lines += _table_row([cfg["name"], _clip(version, lw[1]), _clip(oses or "-", lw[2]), about],
-                                lw, width - sum(lw))
-    else:
-        lines.append("None selected - run with --select to add some.")
-    lothers = sorted((k for k in LAUNCHERS if k not in launchers), key=lambda k: LAUNCHERS[k]["name"].lower())
-    if lothers:
-        lines += ["", "", f"LAUNCHERS ALSO AVAILABLE ({len(lothers)}) - run with --select to add", ""]
-        lines += _table_row(["Launcher", "Runs on", "About"], [20, 26], width - 46)
-        lines += _table_row(["--------", "-------", "-----"], [20, 26], width - 46)
-        for k in lothers:
-            cfg = LAUNCHERS[k]
-            lines += _table_row([cfg["name"], cfg["platforms"], cfg["about"]
-                                 + ("  (manual download)" if cfg.get("manual") else "")], [20, 26], width - 46)
+    for kind, side in SIDE_LISTS.items():         # launchers, then ROM tools
+        lines += _side_tables(root, kind, side, (sel or {}).get(side["sel"]) or {}, width)
 
     by_system = {}
     for k in sorted(EMULATORS, key=lambda k: EMULATORS[k]["name"].lower()):
@@ -4128,18 +4257,55 @@ def write_systems_file(root, selected, sel):
     (root / SYSTEMS_FILE).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def _side_tables(root, kind, side, chosen, width):
+    """emulators.txt lines for the launchers or ROM tools: the ones you chose (version on
+    disk, OSes, which releases you follow), then the ones you could add."""
+    table, title = side["table"], side["what"].upper()         # e.g. ROM TOOLS
+    column = side["one"][0].upper() + side["one"][1:]         # e.g. ROM tool
+    by_name = sorted(table, key=lambda k: table[k]["name"].lower())
+    base = folder_of(root, kind)
+    lw = [20, 26, 24]
+    lines = ["", "", f"YOUR {title} ({len(chosen)})  - in {side['dir']}/", ""]
+    if chosen:
+        lines += _table_row([column, "Version", "Downloaded for", "About"], lw, width - sum(lw))
+        lines += _table_row(["-" * len(column), "-------", "--------------", "-----"], lw, width - sum(lw))
+        for k in (k for k in by_name if k in chosen):
+            cfg = table[k]
+            version, oses = local_info(base, cfg)
+            if not version:
+                version = "manual download" if cfg.get("manual") else "not downloaded yet"
+            about = f"{cfg['about']}  [{cfg['platforms']}; versions: {chosen[k]}]"
+            lines += _table_row([cfg["name"], _clip(version, lw[1]), _clip(oses or "-", lw[2]), about],
+                                lw, width - sum(lw))
+    else:
+        lines.append("None selected - run with --select to add some.")
+    others = [k for k in by_name if k not in chosen]
+    if others:
+        lines += ["", "", f"{title} ALSO AVAILABLE ({len(others)}) - run with --select to add", ""]
+        lines += _table_row([column, "Runs on", "About"], [20, 26], width - 46)
+        lines += _table_row(["-" * len(column), "-------", "-----"], [20, 26], width - 46)
+        for k in others:
+            cfg = table[k]
+            lines += _table_row([cfg["name"], cfg["platforms"], cfg["about"]
+                                 + ("  (manual download)" if cfg.get("manual") else "")], [20, 26], width - 46)
+    return lines
+
+
 def readme_text():
     """The text of README.txt: what the script does and every command and option."""
     keys = sorted(EMULATORS, key=lambda k: EMULATORS[k]["name"].lower())
     key_lines = [f"    {k:<18} {EMULATORS[k]['name']}" for k in keys]
-    lkeys = sorted(LAUNCHERS, key=lambda k: LAUNCHERS[k]["name"].lower())
-    launcher_lines = [f"    {k:<18} {LAUNCHERS[k]['name']:<17} {LAUNCHERS[k]['platforms']}"
-                      + ("  (manual download)" if LAUNCHERS[k].get("manual") else "") for k in lkeys]
+
+    def side_lines(table):
+        """'key  Name  runs on' for each launcher / ROM tool, for the --only lists."""
+        return "\n".join(f"    {k:<18} {table[k]['name']:<17} {table[k]['platforms']}"
+                         + ("  (manual download)" if table[k].get("manual") else "")
+                         for k in sorted(table, key=lambda k: table[k]["name"].lower()))
     return f"""emu_tracker.py - read me
 ========================
 
-emu_tracker.py downloads emulators (and launchers / frontends) from their official
-release pages and keeps them up to date. When a new version comes out, the version
+emu_tracker.py downloads emulators (and launchers / frontends, and ROM tools) from
+their official release pages and keeps them up to date. When a new version comes out, the version
 it replaces is moved to an _archive folder (or deleted, if you prefer), so you build
 up an archive of every version you have downloaded.
 
@@ -4152,7 +4318,7 @@ Run these from the folder that contains emu_tracker.py. On Windows use "py" or
 "python" instead of "python3" if that is how Python is installed.
 
 The first time you run the script it asks which emulators, operating systems and
-Linux package types you want, and saves your answers in Emulators/{SELECTION_FILE}.
+Linux package types you want, and saves your answers in {EMULATORS_DIR}/{SELECTION_FILE}.
 Later runs use that selection without asking.
 
 
@@ -4204,16 +4370,18 @@ EVERYDAY USE
       versions to keep, whether to unpack downloads, and which extra files to keep
       (libretro cores, servers, source code, debug symbols...), whether to
       download RetroArch's cores bundle (asked when RetroArch is selected), and which
-      launchers / frontends to keep (and whether stable, pre-release or both).
+      launchers / frontends and ROM tools to keep (and whether stable,
+      pre-release or both).
       Changing the folder layout moves the files you already have.
-      Emulators or launchers you deselect: you are asked to keep, archive or delete
-      their folders.
+      Emulators, launchers or ROM tools you deselect: you are asked to keep, archive
+      or delete their folders.
 
 
 ONE-OFF CHOICES (do not change your saved selection)
 -----------------------------------------------------
   --only <name> [<name> ...]
-      Only these emulators / launchers this run, e.g.  --only pcsx2 dolphin es_de
+      Only these emulators / launchers / ROM tools this run,
+      e.g.  --only pcsx2 dolphin es_de igir
       (names are listed at the bottom of this file).
 
   --os <os> [<os> ...]
@@ -4228,14 +4396,18 @@ ONE-OFF CHOICES (do not change your saved selection)
   --nightly
       Use development / nightly builds where the emulator has them.
       They go in <Emulator>/<OS>/nightly/ and are tracked separately from stable.
-      Launchers are not affected: they use the versions chosen in --select.
+      Launchers and ROM tools are not affected: they use the versions chosen in
+      --select.
 
   --launcher-versions stable|prerelease|both
-      Which launcher versions to check this run, for every launcher.
-      Pre-releases go in {LAUNCHERS_DIR}/<Launcher>/<OS>/pre-release/.
+  --tool-versions stable|prerelease|both
+      Which launcher (or ROM tool) versions to check this run, for every one.
+      Pre-releases go in {LAUNCHERS_DIR}/<Launcher>/<OS>/pre-release/
+      ({TOOLS_DIR}/<Tool>/<OS>/pre-release/).
 
   --no-launchers
-      Skip the launchers this run.
+  --no-tools
+      Skip the launchers (or the ROM tools) this run.
 
   --offline
       Don't check online for an updated emulator list or a new Emu Tracker
@@ -4318,8 +4490,18 @@ RUNNING ON A SCHEDULE
 OTHER OPTIONS
 -------------
   --dir <folder>
-      Use a different download folder. Without it, the folder chosen in the app
-      (Settings > Download location) is used, or ./Emulators if none is set.
+      Use a different download folder. It holds {EMULATORS_DIR}/, {LAUNCHERS_DIR}/ and
+      {TOOLS_DIR}/. Without it, the folder chosen in the app (Settings > Download
+      location) is used, or the current folder if none is set.
+
+  --emulators-dir <folder>
+  --launchers-dir <folder>
+  --tools-dir <folder>
+      Keep the emulators (or launchers, or ROM tools) in a folder of their own,
+      e.g. on another drive, instead of in {EMULATORS_DIR}/, {LAUNCHERS_DIR}/ or
+      {TOOLS_DIR}/ in the download folder. Without these, the folders chosen in
+      the app (Settings > Download location) are used when the app's download
+      folder is. Files already in the old place are not moved.
 
   GitHub token
       Without one, GitHub allows 60 checks an hour - not enough for a full run.
@@ -4348,9 +4530,20 @@ EXAMPLES
   python3 emu_tracker.py --watch 12 --old-versions delete
 
 
-FILES IN THIS FOLDER
---------------------
-  {SYSTEMS_FILE:<16} your emulators, their versions, and which systems each one covers
+FOLDERS
+-------
+The download folder you chose holds three folders, laid out the same way inside:
+  {EMULATORS_DIR + "/":<16} the emulators, and the files listed below
+  {LAUNCHERS_DIR + "/":<16} launchers / frontends, one folder per launcher
+                   ({LAUNCHERS_DIR}/_archive/ = launchers you deselected and archived)
+  {TOOLS_DIR + "/":<16} ROM tools, one folder per tool
+                   ({TOOLS_DIR}/_archive/ = tools you deselected and archived)
+
+
+FILES IN THIS FOLDER ({EMULATORS_DIR}/)
+--------------------------------------
+  {SYSTEMS_FILE:<16} your emulators, launchers and ROM tools, their versions, and
+                   which systems each emulator covers
   {README_FILE:<16} this file
   {SELECTION_FILE:<16} your saved selection (change it with --select)
   {LOG_FILE:<16} what each run downloaded, archived, deleted or failed on
@@ -4358,8 +4551,6 @@ FILES IN THIS FOLDER
   {STATUS_FILE:<16} when each download source last worked, and how many runs
                    in a row it has failed
   _archive/        emulator folders you archived when deselecting them
-  {LAUNCHERS_DIR + "/":<16} launchers / frontends, one folder per launcher, laid out like
-                   the emulator folders ({LAUNCHERS_DIR}/_archive/ = deselected launchers)
   <Emulator>/      downloads, one folder per emulator. Inside it, depending on
                    the folder layout you chose:
                      one per OS:     <OS>/<file>, <OS>/extras/<type>/<file>,
@@ -4376,20 +4567,67 @@ EMULATOR NAMES FOR --only
 
 LAUNCHER NAMES FOR --only
 -------------------------
-""" + "\n".join(launcher_lines) + "\n"
+""" + side_lines(LAUNCHERS) + """
 
 
-def move_launchers_folder(root):
-    """Earlier versions kept launchers in Emulators/Launchers/; it is now _Launchers/ so
-    it sorts to the top. Rename it once (everything inside stays as it is)."""
-    old, new = root / OLD_LAUNCHERS_DIR, root / LAUNCHERS_DIR
-    if old.is_dir() and not new.exists() and OLD_LAUNCHERS_DIR in os.listdir(root):
-        old.rename(new)
-        print(f"(Moved {old.name}/ to {new.name}/ so it stays at the top of the folder.)")
-        LOG.info(f"renamed {old} -> {new}")
-    elif old.is_dir() and new.is_dir() and OLD_LAUNCHERS_DIR in os.listdir(root):
-        print(f"  !! Both {old.name}/ and {new.name}/ exist. The script uses {new.name}/ - move "
-              f"anything you want to keep from {old.name}/ into it.")
+ROM TOOL NAMES FOR --only
+-------------------------
+""" + side_lines(TOOLS) + "\n"
+
+
+# --------------------------------------------------------------------------
+# Folder layout: finding the emulators folder in the folder you chose, and moving the
+# launchers out of it for setups made by versions before 1.3.0 (see "Folder layout" at
+# the top for how the folders fit together).
+# --------------------------------------------------------------------------
+def is_emulators_folder(folder):
+    """True if `folder` is itself an emulators folder: it holds this script's own files.
+    Versions before 1.3.0 had you choose the emulators folder itself, so a folder chosen
+    then (or chosen by mistake now) is recognised and used as it is."""
+    folder = Path(folder)
+    return any((folder / name).exists()
+               for name in (SELECTION_FILE, STATUS_FILE, SYSTEMS_FILE, OLD_SYSTEMS_FILE, LOG_FILE,
+                            *OLD_LAUNCHERS_DIRS))
+
+
+def emulators_folder(chosen):
+    """The emulators folder for the download folder you chose: <chosen>/emulators, unless
+    `chosen` is already an emulators folder (see is_emulators_folder)."""
+    chosen = Path(chosen)
+    return chosen if is_emulators_folder(chosen) else chosen / EMULATORS_DIR
+
+
+def upgrade_layout(root):
+    """Versions before 1.3.0 kept the launchers inside the emulators folder (_Launchers/,
+    and before that Launchers/). Move them beside it, to launchers/ - everything inside
+    stays as it is, and the move is a rename, so it takes no time. Does nothing once
+    done. If the move isn't possible, the launchers stay where they are and are still
+    used there (folder_of() finds them). Returns a message for the app, or ""."""
+    root = Path(root)
+    new = _side_folder(root, "launcher")
+    try:
+        names = os.listdir(root)       # exact names: on Windows / macOS, case doesn't count
+    except OSError:
+        return ""
+    for name in OLD_LAUNCHERS_DIRS:
+        old = root / name
+        if name not in names or not old.is_dir():
+            continue
+        if new.exists():
+            msg = (f"Both {old} and {new} exist. The launchers in {new} are used - move "
+                   f"anything you want to keep from {old} into it, then delete {old}.")
+        else:
+            try:
+                old.rename(new)
+            except OSError as e:
+                msg = (f"Couldn't move {old} to {new} ({e}), so the launchers stay where "
+                       f"they are. Move the folder yourself to finish.")
+            else:
+                LOG.info(f"moved {old} -> {new}")
+                msg = f"Moved the launchers out of the emulators folder: {old} -> {new}"
+        print(f"({msg})")
+        return msg
+    return ""
 
 
 def write_reference_files(root, selected, sel):
@@ -4446,29 +4684,34 @@ def _best_names(rel):
     return {best.name} if best else set()
 
 
-def run_once(args, root, keys, oses, formats, launchers):
-    """keys: emulators to check. launchers: {launcher key: "stable"|"prerelease"|"both"}."""
+def run_once(args, root, keys, oses, formats, sides):
+    """keys: emulators to check. sides: the launchers and ROM tools to check,
+    {"launcher": {key: "stable"|"prerelease"|"both"}, "tool": {...}}."""
     if not args.check:
-        LOG.info(f"run started: {len(keys)} emulator(s), {len(launchers)} launcher(s), {', '.join(oses)}"
-                 + (" (nightly)" if args.nightly else ""))
+        LOG.info(f"run started: {len(keys)} emulator(s), "
+                 + "".join(f"{len(sides.get(kind) or {})} {side['one']}(s), " for kind, side in SIDE_LISTS.items())
+                 + ", ".join(oses) + (" (nightly)" if args.nightly else ""))
     if getattr(args, "both_channels", False):     # data hoard: stable + nightly where there is one
         jobs = [(EMULATORS[k], root, n) for k in keys
                 for n in ([False, True] if EMULATORS[k].get("source") in NIGHTLY_SOURCES else [False])]
     else:
         jobs = [(EMULATORS[k], root, args.nightly) for k in keys]
-    if launchers:
-        jobs.append(None)          # header between emulators and launchers
-    for k, versions in launchers.items():
-        if LAUNCHERS[k].get("manual"):           # nothing to download: just say where to get it
-            versions = "stable"
-        if versions in ("stable", "both"):
-            jobs.append((LAUNCHERS[k], root / LAUNCHERS_DIR, False))
-        if versions in ("prerelease", "both"):
-            jobs.append((LAUNCHERS[k], root / LAUNCHERS_DIR, True))
+    for kind, side in SIDE_LISTS.items():         # then the launchers, then the ROM tools
+        chosen = sides.get(kind) or {}
+        if chosen:
+            jobs.append(side["title"])            # a heading between the groups
+        for k, versions in chosen.items():
+            cfg = side["table"][k]
+            if cfg.get("manual") or cfg.get("source") not in NIGHTLY_SOURCES:
+                versions = "stable"               # manual download, or a site with no pre-releases
+            if versions in ("stable", "both"):
+                jobs.append((cfg, folder_of(root, kind), False))
+            if versions in ("prerelease", "both"):
+                jobs.append((cfg, folder_of(root, kind), True))
     counts = {}
     for job in jobs:
-        if job is None:
-            print("\n---- Launchers ----")
+        if isinstance(job, str):
+            print(f"\n---- {job} ----")
             continue
         cfg, base, nightly = job
         error = ""
@@ -4487,7 +4730,7 @@ def run_once(args, root, keys, oses, formats, launchers):
         counts[status] = counts.get(status, 0) + 1
     summary = ", ".join(f"{n} {s}" for s, n in sorted(counts.items()))
     print(f"\nSummary: {summary}")
-    report_failing(root, [(j[0], j[2]) for j in jobs if j])
+    report_failing(root, [(j[0], j[2]) for j in jobs if not isinstance(j, str)])
     if not args.check:
         LOG.info(f"run finished: {summary}")
 
@@ -4495,23 +4738,32 @@ def run_once(args, root, keys, oses, formats, launchers):
 def main():
     """Read the command line, ask any questions that are due (GitHub token first, then
     the picker or new settings), apply the settings for this run, then check every
-    selected emulator and launcher - once, or every N hours with --watch.
+    selected emulator, launcher and ROM tool - once, or every N hours with --watch.
     """
     load_cached_definitions()
-    ap = argparse.ArgumentParser(description="Download and update emulators.")
-    ap.add_argument("--dir", help="root download folder (default: the one set in the app, "
-                                   "else ./Emulators)")
+    ap = argparse.ArgumentParser(description="Download and update emulators, launchers and ROM tools.")
+    ap.add_argument("--dir", help=f"download folder, holding {EMULATORS_DIR}/, {LAUNCHERS_DIR}/ and "
+                                  f"{TOOLS_DIR}/ (default: the one set in the app, else the current folder)")
     ap.add_argument("--select", action="store_true",
                     help="change your saved choices (emulators, OSes, Linux formats, CPU types, "
-                         "archive limit, unpacking, extras, launchers)")
+                         "archive limit, unpacking, extras, launchers, ROM tools)")
     ap.add_argument("--only", nargs="+", metavar="KEY",
-                    help="this run only: limit to these emulators / launchers (keys as --list-keys "
-                         "shows, e.g. dolphin pcsx2)")
+                    help="this run only: limit to these emulators / launchers / ROM tools (keys as "
+                         "--list-keys shows, e.g. dolphin pcsx2 igir)")
     ap.add_argument("--list-keys", action="store_true",
-                    help="show every emulator / launcher key (for --only) and exit")
-    ap.add_argument("--launcher-versions", choices=list(LAUNCHER_VERSIONS),
+                    help="show every emulator / launcher / ROM tool key (for --only) and exit")
+    ap.add_argument("--launcher-versions", choices=list(SIDE_VERSIONS),
                     help="this run only: launcher versions to check (stable, prerelease or both)")
+    ap.add_argument("--tool-versions", choices=list(SIDE_VERSIONS),
+                    help="this run only: ROM tool versions to check (stable, prerelease or both)")
+    ap.add_argument("--emulators-dir", metavar="DIR",
+                    help=f"keep the emulators in DIR instead of in the download folder's {EMULATORS_DIR}/")
+    ap.add_argument("--launchers-dir", metavar="DIR",
+                    help=f"keep the launchers in DIR instead of in the download folder's {LAUNCHERS_DIR}/")
+    ap.add_argument("--tools-dir", metavar="DIR",
+                    help=f"keep the ROM tools in DIR instead of in the download folder's {TOOLS_DIR}/")
     ap.add_argument("--no-launchers", action="store_true", help="this run only: skip the launchers")
+    ap.add_argument("--no-tools", action="store_true", help="this run only: skip the ROM tools")
     ap.add_argument("--os", nargs="+", choices=[o.lower() for o in ALL_OSES],
                     help="this run only: limit to these operating systems")
     ap.add_argument("--linux-formats", nargs="+", choices=LINUX_FORMATS,
@@ -4561,7 +4813,7 @@ def main():
     ap.add_argument("--watch", type=float, metavar="HOURS", help="keep running, re-check every N hours")
     hoard = ap.add_mutually_exclusive_group()
     hoard.add_argument("--hoard-lite", action="store_true",
-                       help="data hoard: every emulator and launcher, stable AND nightly builds, every CPU "
+                       help="data hoard: every emulator, launcher and ROM tool, stable AND nightly builds, every CPU "
                             "type and Linux package type (for your selected OSes, or --os); no extras")
     hoard.add_argument("--hoard", action="store_true",
                        help="like --hoard-lite, plus all extra files (source code, debug symbols, "
@@ -4573,20 +4825,35 @@ def main():
         show_bios_report(Path(args.bios).expanduser(), args.all)
         return
     POLICY["mode"] = "delete" if args.prune else args.old_versions
+    # The download folder you chose holds emulators/, launchers/ and rom-tools/.
+    # `root` is the emulators folder inside it (see "Folder layout" near the top).
     if args.dir:
-        root = Path(args.dir).expanduser().resolve()
+        chosen = Path(args.dir).expanduser().resolve()
     elif (app_root := app_download_folder()):
         if not app_root.is_dir():                    # e.g. a drive that isn't mounted
             ap.error(f"the app's download folder {app_root} isn't there (is the drive connected?). "
                      f"Connect it, or choose a folder with --dir.")
-        root = app_root.resolve()
-        print(f"Download folder: {root} (set in the app; use --dir for another)")
+        chosen = app_root.resolve()
+        print(f"Download folder: {chosen} (set in the app; use --dir for another)")
+    elif is_emulators_folder("Emulators"):           # where versions before 1.3.0 saved by default
+        chosen = Path("Emulators").resolve()
     else:
-        root = Path("Emulators").resolve()
+        chosen = Path.cwd()
+    # Folders of their own: from the command line, else (when the app's download folder is
+    # used) from the app's settings, else the defaults inside the download folder.
+    own = {}
+    for kind, given in (("emulator", args.emulators_dir), ("launcher", args.launchers_dir),
+                        ("tool", args.tools_dir)):
+        path = Path(given).expanduser().resolve() if given else \
+            None if args.dir else app_folder_setting(FOLDER_SETTINGS[kind])
+        if path:
+            own[kind] = path
+            print(f"{({'emulator': 'Emulators', 'launcher': 'Launchers', 'tool': 'ROM tools'})[kind]} folder: {path}")
+    root = set_folders(chosen, own)
     interactive = sys.stdin.isatty()
     prefer_ipv4()
     setup_log(root)
-    move_launchers_folder(root)
+    upgrade_layout(root)
     load_custom_emulators(root)
     token_source = load_github_token()
     if (root / TOKEN_FILE).exists():
@@ -4597,12 +4864,12 @@ def main():
         add_custom_from_cli(ap, args, root)
         return
     if args.list_keys:
-        for title, table in (("Emulators", EMULATORS), ("Launchers", LAUNCHERS)):
+        for title, table in [("Emulators", EMULATORS)] + [(s["title"], s["table"]) for s in SIDE_LISTS.values()]:
             print(f"{title}:")
             for k, c in sorted(table.items()):
                 print(f"  {k:<20} {c['name']}" + ("  (custom)" if c.get("custom") else ""))
         return
-    unknown = [k for k in args.only or [] if k not in EMULATORS and k not in LAUNCHERS]
+    unknown = [k for k in args.only or [] if kind_of(k)[0] is None]
     if unknown:
         ap.error(f"--only: unknown key(s) {', '.join(unknown)} - see --list-keys")
 
@@ -4651,16 +4918,20 @@ def main():
     if sel is None and not args.only:
         print("No saved selection: checking every emulator. Run with --select to choose.")
 
-    saved_launchers = (sel or {}).get("launchers") or {}
+    # The launchers and ROM tools for this run: {"launcher": {key: versions}, "tool": {...}}
+    saved = {kind: (sel or {}).get(side["sel"]) or {} for kind, side in SIDE_LISTS.items()}
     if args.only:
         keys = [k for k in args.only if k in EMULATORS]
-        launchers = {k: saved_launchers.get(k, "stable") for k in args.only if k in LAUNCHERS}
+        sides = {kind: {k: saved[kind].get(k, "stable") for k in args.only if k in side["table"]}
+                 for kind, side in SIDE_LISTS.items()}
     else:
-        keys, launchers = selected, dict(saved_launchers)
-    if args.no_launchers:
-        launchers = {}
-    if args.launcher_versions:
-        launchers = {k: args.launcher_versions for k in launchers}
+        keys, sides = selected, {kind: dict(chosen) for kind, chosen in saved.items()}
+    for kind, skip, versions in (("launcher", args.no_launchers, args.launcher_versions),
+                                 ("tool", args.no_tools, args.tool_versions)):
+        if skip:
+            sides[kind] = {}
+        elif versions:
+            sides[kind] = {k: versions for k in sides[kind]}
     oses = [o for o in ALL_OSES if o.lower() in args.os] if args.os else (sel["oses"] if sel else ALL_OSES)
     formats = args.linux_formats or (sel["linux_formats"] if sel else LINUX_FORMATS)
     SETTINGS["cpu"] = args.cpu or (sel["cpu"] if sel else list(CPU_TYPES))
@@ -4683,28 +4954,30 @@ def main():
     if args.hoard or args.hoard_lite:
         if not args.only:
             keys = [k for k, c in EMULATORS.items() if not c.get("retired") and not c.get("manual")]
-            launchers = {k: "both" for k, c in LAUNCHERS.items() if not c.get("manual")}
+            sides = {kind: {k: "both" for k, c in side["table"].items() if not c.get("manual")}
+                     for kind, side in SIDE_LISTS.items()}
         else:
-            launchers = {k: "both" for k in launchers}
+            sides = {kind: {k: "both" for k in chosen} for kind, chosen in sides.items()}
         formats = list(LINUX_FORMATS)
         SETTINGS["cpu"] = list(CPU_TYPES)
         SETTINGS["extras"] = list(EXTRA_TYPES) if args.hoard else []
         SETTINGS["retroarch_cores"] = bool(args.hoard)
         SETTINGS["hoard"] = True
         args.both_channels = True
-        print(f"DATA HOARD{'' if args.hoard else ' LITE'}: {len(keys)} emulator(s) and {len(launchers)} "
-              f"launcher(s), stable + nightly, {', '.join(oses)}"
+        print(f"DATA HOARD{'' if args.hoard else ' LITE'}: {len(keys)} emulator(s), {len(sides['launcher'])} "
+              f"launcher(s) and {len(sides['tool'])} ROM tool(s), stable + nightly, {', '.join(oses)}"
               + (", with extras" if args.hoard else ", no extras"))
 
     while True:
         print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] Checking {len(keys)} emulator(s)"
-              + (f" and {len(launchers)} launcher(s)" if launchers else "")
-              + f" for {', '.join(oses)} -> {root}")
+              + "".join(f", {len(sides[kind])} {side['one']}(s)" for kind, side in SIDE_LISTS.items()
+                        if sides[kind])
+              + f" for {', '.join(oses)} -> {root.parent}")
         print(f"GitHub token: found in {token_source}" if token_source else
               f"GitHub token: none - GitHub allows 60 checks an hour (paste one into {token_file()})")
         if not args.check:
             LOG.info(f"GitHub token: {'found' if token_source else 'none'}")
-        run_once(args, root, keys, oses, formats, launchers)
+        run_once(args, root, keys, oses, formats, sides)
         write_reference_files(root, selected, sel)
         if not args.watch:
             break

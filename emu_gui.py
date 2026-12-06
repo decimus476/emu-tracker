@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import sys
 import threading
 import time
@@ -50,7 +51,7 @@ import emu_tracker as T  # noqa: E402
 
 APP_NAME = "Emu Tracker"
 APP_ID = "emu-tracker"
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 T.APP_VERSION = __version__     # so the command line (run through the app) knows it
 # The project's GitHub repository ("owner/repo"). Set this when the project is published:
 # it switches on the app-update check and downloading the emulator list from
@@ -288,6 +289,8 @@ AUTO_CHECK_AFTER = 6 * 3600        # re-check releases on start-up when older th
 FRESH_FOR_DOWNLOAD = 3600          # a cached release older than this is re-fetched before downloading
 
 DEFAULTS = {"root": "", "token": "", "keep_archived": 3, "old_versions": "archive",
+            # folders of their own (T.FOLDER_SETTINGS; "" = <root>/emulators, /launchers...)
+            "emulators_folder": "", "launchers_folder": "", "tools_folder": "",
             "show_oses": list(T.ALL_OSES), "show_extras": False, "jobs": 3, "channels": {},
             "unpack": None,             # None = as in the download folder's selection.json (else off)
             "favorites": [], "hidden": [], "last_remote_check": 0,
@@ -295,15 +298,20 @@ DEFAULTS = {"root": "", "token": "", "keep_archived": 3, "old_versions": "archiv
             "show_trivia": True,         # retro trivia in the banner
             "theme": "snes",             # colour theme (THEMES)
             "bios_folder": ""}           # folder the BIOS checker looks at
+# The rows under Settings > Download location: their titles and default folder names
+FOLDER_TITLES = {"emulator": "Emulators", **{k: s["title"] for k, s in T.SIDE_LISTS.items()}}
+FOLDER_DIRS = {"emulator": T.EMULATORS_DIR, **{k: s["dir"] for k, s in T.SIDE_LISTS.items()}}
+FOLDER_WHAT = {"emulator": "emulators", **{k: s["what"] for k, s in T.SIDE_LISTS.items()}}   # in messages
+
 COLLECTIONS = {
     "normal": ("Normal", "Download all",
                "Download all / Update all cover the stable builds of the emulators on the current tab, "
                "without extra files."),
     "hoard_lite": ("Data hoard lite", "Hoard lite",
-                   "Download all / Update all cover every emulator AND launcher, stable AND nightly "
+                   "Download all / Update all cover every emulator, launcher AND ROM tool, stable AND nightly "
                    "builds, without extra files."),
     "hoard": ("Data hoard", "Hoard everything",
-              "Download all / Update all cover every emulator and launcher, stable and nightly builds, "
+              "Download all / Update all cover every emulator, launcher and ROM tool, stable and nightly builds, "
               "PLUS extra files (source code, debug symbols, checksums, libretro cores, servers...)."),
 }
 
@@ -315,6 +323,8 @@ HOST_OS, HOST_CPU, best_for_this_pc = T.HOST_OS, T.HOST_CPU, T.best_for_this_pc
 
 class Config(dict):
     """The GUI's settings (~/.config/emu-tracker/gui.json)."""
+
+    _root_for = (None, None)          # (chosen folder, its emulators folder), for root
 
     def __init__(self):
         super().__init__(json.loads(json.dumps(DEFAULTS)))
@@ -334,16 +344,31 @@ class Config(dict):
         tmp.replace(CONFIG_FILE)
 
     @property
-    def root(self):
+    def chosen(self):
+        """The download folder you chose (it holds emulators/, launchers/, rom-tools/)."""
         return Path(self["root"]).expanduser() if self.get("root") else None
 
+    @property
+    def root(self):
+        """The emulators folder - what emu_tracker calls root: the folder of their own if
+        they have one, else the one inside the chosen folder. Worked out once per setting:
+        it looks at the disk, and this is asked for often."""
+        chosen = self.chosen
+        if chosen is None:
+            return None
+        own = self.get("emulators_folder") or ""
+        if self._root_for[0] != (chosen, own):
+            self._root_for = ((chosen, own), Path(own).expanduser() if own else T.emulators_folder(chosen))
+        return self._root_for[1]
+
 
 # --------------------------------------------------------------------------
-# One emulator or launcher
+# One emulator, launcher or ROM tool
 # --------------------------------------------------------------------------
 class Entry:
-    """One emulator or launcher as the app sees it: its kind ("emulator" / "launcher"), key and
-    definition (cfg, from emu_tracker), plus helpers for its name, folders and search text."""
+    """One emulator, launcher or ROM tool as the app sees it: its kind ("emulator" / "launcher"
+    / "tool"), key and definition (cfg, from emu_tracker), plus helpers for its name, folders
+    and search text."""
     def __init__(self, kind, key, cfg):
         self.kind, self.key, self.cfg = kind, key, cfg
         self.id = f"{kind}:{key}"
@@ -353,7 +378,8 @@ class Entry:
         return self.cfg["name"]
 
     def base(self, root):
-        return root / T.LAUNCHERS_DIR if self.kind == "launcher" else root
+        """The folder its own folder goes in: emulators/, launchers/ or rom-tools/."""
+        return T.folder_of(root, self.kind)
 
     def folder(self, root):
         return self.base(root) / self.name
@@ -369,7 +395,7 @@ class Entry:
 
     @property
     def subtitle(self):
-        if self.kind == "launcher":
+        if self.kind != "emulator":          # launchers and ROM tools describe themselves
             return f"{self.cfg.get('about', '')}  -  {self.cfg.get('platforms', '')}".strip(" -")
         return ", ".join(self.cfg.get("systems") or []) or "custom emulator"
 
@@ -515,6 +541,7 @@ class Bridge(QObject):
     usage_ready = Signal(object)                      # {entry id: (current bytes, archived bytes)}
     trim_done = Signal(int, object)                   # versions removed, bytes freed
     bios_done = Signal(object, str)                   # check_bios result, error
+    move_done = Signal(str, int, object)              # kind, folders moved, problems (list of text)
 
 
 class GuiStream:
@@ -682,6 +709,34 @@ class Worker:
             except Exception as e:
                 self.bridge.bios_done.emit(None, str(e))
         self.fetch_pool.submit(run)
+
+    def move_folder(self, kind, old, new):
+        """Move everything in an emulators / launchers / ROM tools folder to the new folder
+        chosen for them (in the background: across drives it's a copy). Anything already in
+        the new folder is left alone, and the old folder is removed if that empties it."""
+        def run():
+            moved, problems = 0, []
+            try:
+                new.mkdir(parents=True, exist_ok=True)
+                for item in sorted(old.iterdir()):
+                    if (new / item.name).exists():
+                        # (the log is restarted in the new folder: the old one just stays)
+                        if not item.name.startswith(T.LOG_FILE):
+                            problems.append(f"{item.name}: already in {new} - left in {old}")
+                        continue
+                    try:
+                        shutil.move(str(item), str(new / item.name))
+                        moved += 1
+                    except OSError as e:
+                        problems.append(f"{item.name}: {e}")
+                if not any(old.iterdir()):
+                    old.rmdir()
+            except OSError as e:
+                problems.append(str(e))
+            for line in problems:
+                print(f"  !! moving {old} -> {new}: {line}")
+            self.bridge.move_done.emit(kind, moved, problems)
+        self.job_pool.submit(run)
 
     def trim(self, keep):
         """Apply the keep-last-N limit to every _archive folder (in the background)."""
@@ -1525,7 +1580,7 @@ CHANNEL_MODES = ["stable", "nightly", "both"]      # the card's Stable / Nightly
 
 
 class Card(QFrame):
-    """One emulator or launcher on the Emulators / Launchers page. The header shows its icon,
+    """One emulator, launcher or ROM tool on its page. The header shows its icon,
     name, badges (HAVE / NEW / FAILING...), channel choice and buttons; clicking it opens the body,
     which lists every file of the latest release with Download / Update buttons."""
     def __init__(self, app, entry):
@@ -1987,10 +2042,10 @@ def _esc(text):
 
 
 # --------------------------------------------------------------------------
-# Emulators / Launchers page
+# Emulators / Launchers / ROM Tools page
 # --------------------------------------------------------------------------
 class ListPage(QWidget):
-    """The Emulators or Launchers tab: the toolbar (search, filters, Check for updates, Update all,
+    """The Emulators, Launchers or ROM Tools tab: the toolbar (search, filters, Check for updates, Update all,
     Download all...) above a scrolling list of cards."""
     def __init__(self, app, kind, entries):
         super().__init__()
@@ -2002,7 +2057,8 @@ class ListPage(QWidget):
 
         bar = QHBoxLayout()
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Search name or system (e.g. SNES, PlayStation 2)...")
+        self.search.setPlaceholderText("Search name or system (e.g. SNES, PlayStation 2)..." if kind == "emulator"
+                                       else "Search name or description...")
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.apply_filter)
         self.only_installed = QCheckBox("Installed")
@@ -2178,8 +2234,11 @@ class SettingsPage(QWidget):
 
         # download location
         v = section("DOWNLOAD LOCATION",
-                    "Everything is saved here, one folder per emulator, in the same layout as "
-                    "emu_tracker.py uses - so the command-line script can share this folder.")
+                    f"The main folder. Everything is saved in it, in three folders: {T.EMULATORS_DIR}, "
+                    f"{T.LAUNCHERS_DIR} and {T.TOOLS_DIR}, with one folder inside for each program. "
+                    "The layout is the same as emu_tracker.py uses, so the command-line script can share "
+                    "it. The emulators, launchers and ROM tools can each have a folder of their own "
+                    "instead, e.g. on another drive; leave a row empty to use the main folder.")
         row = QHBoxLayout()
         self.root_edit = QLineEdit(cfg["root"])
         self.root_edit.setPlaceholderText("Not set - you'll be asked on your first download")
@@ -2189,6 +2248,27 @@ class SettingsPage(QWidget):
         row.addWidget(self.root_edit, 1)
         row.addWidget(browse)
         v.addLayout(row)
+        # a folder of their own for the emulators, launchers and ROM tools (empty = the default,
+        # a folder of their own inside the main folder above)
+        self.own_edits = {}
+        for kind, key in T.FOLDER_SETTINGS.items():
+            row = QHBoxLayout()
+            lab = QLabel(f"{FOLDER_TITLES[kind]}:")
+            lab.setMinimumWidth(130)
+            edit = QLineEdit(cfg.get(key, ""))
+            edit.editingFinished.connect(lambda k=kind, e=edit: self.app.set_own_folder(k, e.text().strip()))
+            pick = face(QPushButton("Browse..."), "x")
+            pick.clicked.connect(lambda _=False, k=kind: self.browse_own(k))
+            reset = QPushButton("Default")
+            reset.setToolTip(f"Use the {FOLDER_DIRS[kind]} folder inside the main download folder again")
+            reset.clicked.connect(lambda _=False, k=kind: self.app.set_own_folder(k, ""))
+            row.addWidget(lab)
+            row.addWidget(edit, 1)
+            row.addWidget(pick)
+            row.addWidget(reset)
+            v.addLayout(row)
+            self.own_edits[kind] = edit
+        self.update_folder_hints()
 
         # token
         v = section("GITHUB API TOKEN",
@@ -2361,9 +2441,9 @@ class SettingsPage(QWidget):
         # about
         v = section("ABOUT")
         about = QLabel(
-            f"<b>{APP_NAME} {__version__}</b> - downloads emulators and launchers from their "
+            f"<b>{APP_NAME} {__version__}</b> - downloads emulators, launchers and ROM tools from their "
             f"official release pages and keeps them up to date.<br>"
-            f"Emulators and launchers are third-party software under their own licences; this "
+            f"Emulators, launchers and ROM tools are third-party software under their own licences; this "
             f"tool is not affiliated with any of them.<br>"
             f"Free software under the GNU General Public License, version 3 or later - "
             f"it comes with no warranty.<br>"
@@ -2402,10 +2482,24 @@ class SettingsPage(QWidget):
             self.sel_note.setText("Files are saved in OS folders, e.g. Dolphin/Windows/...")
 
     def browse(self):
-        d = pick_directory(self, "Choose where to save emulators", self.root_edit.text() or str(Path.home()))
+        d = pick_directory(self, "Choose the download folder", self.root_edit.text() or str(Path.home()))
         if d:
             self.root_edit.setText(d)
             self.app.set_root(d)
+
+    def browse_own(self, kind):
+        """Browse... next to the emulators / launchers / ROM tools folder."""
+        start = self.own_edits[kind].text() or self.root_edit.text() or str(Path.home())
+        d = pick_directory(self, f"Choose the folder for the {FOLDER_WHAT[kind]}", start)
+        if d:
+            self.app.set_own_folder(kind, d)
+
+    def update_folder_hints(self):
+        """Show in each empty folder row where its default is, under the main folder."""
+        master = T.FOLDERS.get("master") or self.app.cfg.chosen
+        for kind, edit in self.own_edits.items():
+            edit.setPlaceholderText(f"Default: {Path(master) / FOLDER_DIRS[kind]}" if master else
+                                    f"Default: <main folder>/{FOLDER_DIRS[kind]}")
 
     def browse_bios(self):
         d = pick_directory(self, "Choose your BIOS folder", self.bios_edit.text() or str(Path.home()))
@@ -2956,7 +3050,8 @@ class CustomDialog(QDialog):
 # Main window
 # --------------------------------------------------------------------------
 class MainWindow(QMainWindow):
-    """The app's window: banner, the Emulators / Launchers / Settings tabs and the bottom panel.
+    """The app's window: banner, the Emulators / Launchers / ROM Tools / Settings tabs and
+    the bottom panel.
     It owns the settings (cfg), the release cache (store) and the background Worker, and holds
     the actions the pages call: downloads, updates, settings changes, import / export..."""
     def __init__(self, head_font):
@@ -2991,12 +3086,14 @@ class MainWindow(QMainWindow):
         self.tabs.setDocumentMode(False)
         emus = [Entry("emulator", k, c) for k, c in T.EMULATORS.items()]
         emus.sort(key=lambda e: (bool(e.cfg.get("custom")), e.name.lower()))
-        launchers = [Entry("launcher", k, c) for k, c in T.LAUNCHERS.items()]
         self.emu_page = ListPage(self, "emulator", emus)
-        self.launch_page = ListPage(self, "launcher", launchers)
-        self.settings_page = SettingsPage(self)
         self.tabs.addTab(self.emu_page, "Emulators")
-        self.tabs.addTab(self.launch_page, "Launchers")
+        # one page per kind: emulators, then launchers and ROM tools (T.SIDE_LISTS)
+        self.pages = {"emulator": self.emu_page}
+        for kind, side in T.SIDE_LISTS.items():
+            self.pages[kind] = ListPage(self, kind, [Entry(kind, k, c) for k, c in side["table"].items()])
+            self.tabs.addTab(self.pages[kind], side["title"])
+        self.settings_page = SettingsPage(self)
         self.tabs.addTab(self.settings_page, "Settings")
         wrap = QWidget()
         wrap.setObjectName("page")
@@ -3028,6 +3125,7 @@ class MainWindow(QMainWindow):
         b.entry_changed.connect(self.on_entry_changed)
         b.usage_ready.connect(self.on_usage)
         b.trim_done.connect(self.on_trim_done)
+        b.move_done.connect(self.on_move_done)
         b.bios_done.connect(self.on_bios_done)
         self.usage = {}
         b.verify_done.connect(self.on_verify_done)
@@ -3055,10 +3153,14 @@ class MainWindow(QMainWindow):
             getattr(row, method)(*args)
 
     def all_cards(self):
-        return list(self.emu_page.cards.values()) + list(self.launch_page.cards.values())
+        return [c for page in self.pages.values() for c in page.cards.values()]
 
     def card(self, eid):
-        return self.emu_page.cards.get(eid) or self.launch_page.cards.get(eid)
+        return self.page_of(eid).cards.get(eid)
+
+    def page_of(self, eid):
+        """The page an entry is on, from its id ("<kind>:<key>")."""
+        return self.pages.get(eid.split(":", 1)[0], self.emu_page)
 
     def channels_of(self, entry):
         """The channels you follow for an entry: [False], [True] or [False, True]."""
@@ -3098,7 +3200,20 @@ class MainWindow(QMainWindow):
     def apply_backend(self):
         """Pass the app's settings on to emu_tracker (SETTINGS, the download folder's
         selection.json, the log file and the GitHub token), after any change."""
-        cfg, root = self.cfg, self.cfg.root
+        cfg = self.cfg
+        chosen = cfg.chosen
+        if chosen and chosen.name == T.EMULATORS_DIR and T.is_emulators_folder(chosen):
+            # Chosen before 1.3.0, when you picked the emulators folder itself. From now on the
+            # setting is the folder above it, which holds emulators/, launchers/, rom-tools/.
+            cfg["root"] = str(chosen.parent)
+            cfg.save()
+            if hasattr(self, "settings_page"):
+                self.settings_page.root_edit.setText(cfg["root"])
+        # the main folder, and any folders of their own (Settings > Download location)
+        T.FOLDERS.clear()
+        if chosen:
+            T.set_folders(cfg.chosen, {kind: cfg.get(key, "") for kind, key in T.FOLDER_SETTINGS.items()})
+        root = cfg.root
         T.SETTINGS.update(cpu=list(T.CPU_TYPES), unpack=False, extras=[], retroarch_cores=False, layout="by_os")
         if root:
             sel = T.load_selection(root)
@@ -3108,8 +3223,10 @@ class MainWindow(QMainWindow):
             if self._log_root != root:
                 try:
                     T.setup_log(root)
-                    T.move_launchers_folder(root)
+                    moved = T.upgrade_layout(root)        # launchers out of the emulators folder
                     self._log_root = root
+                    if moved:                       # once the window is up (also in the Activity log)
+                        QTimer.singleShot(0, lambda m=moved: QMessageBox.information(self, APP_NAME, m))
                 except OSError as e:
                     print(f"!! can't use {root}: {e}")
         if cfg.get("unpack") is not None:
@@ -3146,7 +3263,7 @@ class MainWindow(QMainWindow):
         if key == "show_trivia":
             self.banner.set_trivia(value)
         if key == "collection":
-            for page in (self.emu_page, self.launch_page):
+            for page in self.pages.values():
                 page.update_collection()
                 page.refresh_all()
         if key == "keep_archived":
@@ -3228,6 +3345,12 @@ class MainWindow(QMainWindow):
         self.cfg.save()
         self.apply_backend()
         self.settings_page.root_edit.setText(path)
+        self.reload_folders()
+
+    def reload_folders(self):
+        """After a download folder changed: reload everything that lives there (selection,
+        custom emulators, what's on disk, sizes)."""
+        self.settings_page.update_folder_hints()
         self.settings_page.token_edit.setText(self.cfg["token"])
         self.settings_page.unpack.blockSignals(True)       # may differ per download folder
         self.settings_page.unpack.setChecked(bool(T.SETTINGS["unpack"]))
@@ -3242,12 +3365,78 @@ class MainWindow(QMainWindow):
         self.worker.measure([c.entry for c in self.all_cards()])
         self.update_status()
 
+    def set_own_folder(self, kind, path):
+        """Give the emulators, launchers or ROM tools (kind "emulator" / "launcher" / "tool")
+        a folder of their own, or use the default in the main folder again (path "").
+        Offers to move what's already there."""
+        key, title = T.FOLDER_SETTINGS[kind], FOLDER_WHAT[kind]
+        path = str(Path(path).expanduser()) if path else ""
+        edit = self.settings_page.own_edits[kind]
+        if path == self.cfg.get(key, ""):
+            edit.setText(path)
+            return
+        root = self.cfg.root
+        old = T.folder_of(root, kind) if root else None
+        if path:
+            try:
+                Path(path).mkdir(parents=True, exist_ok=True)
+            except OSError as e:
+                QMessageBox.warning(self, APP_NAME, f"Can't use that folder:\n{e}")
+                edit.setText(self.cfg.get(key, ""))
+                return
+        self.cfg[key] = path
+        self.cfg.save()
+        self.apply_backend()
+        edit.setText(path)
+        root = self.cfg.root
+        new = T.folder_of(root, kind) if root else None
+        if old and new and old.resolve() != new.resolve() and old.is_dir() and any(old.iterdir()):
+            names = sorted(d.name for d in old.iterdir() if d.is_dir() and not d.name.startswith("_"))
+            if QMessageBox.question(
+                    self, APP_NAME,
+                    f"Move the {title} you already have to the new folder?\n\n"
+                    f"From: {old}\nTo:   {new}\n\n{', '.join(names) or 'Old versions only'}\n\n"
+                    "If you don't, they stay where they are and the app no longer sees them.") \
+                    == QMessageBox.Yes:
+                self.statusBar().showMessage(f"Moving the {title} to {new}...")
+                self.worker.move_folder(kind, old, new)
+                return
+        self.after_folder_change(kind)
+
+    def on_move_done(self, kind, moved, problems):
+        """A folder finished moving (set_own_folder)."""
+        if problems:
+            QMessageBox.warning(self, APP_NAME, f"Moved {moved} item(s), but not everything:\n\n"
+                                + "\n".join(problems[:10]) + ("\n..." if len(problems) > 10 else ""))
+        else:
+            self.statusBar().showMessage(f"Moved the {FOLDER_WHAT[kind]} ({moved} item(s)).", 10000)
+        self.after_folder_change(kind)
+
+    def after_folder_change(self, kind):
+        """Catch up after one kind's folder changed. The emulators folder also holds the
+        saved selection, custom emulators and source health, so that reloads everything."""
+        self.settings_page.update_folder_hints()
+        if kind == "emulator":
+            self.apply_backend()             # the log and settings from the new folder
+            self.reload_folders()
+        else:
+            self.refresh_kind(kind)
+
+    def refresh_kind(self, kind):
+        """Redraw one page's cards after its folder changed, and measure them again."""
+        cards = list(self.pages[kind].cards.values())
+        for c in cards:
+            c.refresh()
+        self.worker.measure([c.entry for c in cards])
+
     def ensure_root(self):
         if self.cfg.root:
             return True
-        QMessageBox.information(self, APP_NAME, "First, choose the folder downloads are saved in.\n"
+        QMessageBox.information(self, APP_NAME, "First, choose the folder downloads are saved in. "
+                                                f"The {T.EMULATORS_DIR}, {T.LAUNCHERS_DIR} and "
+                                                f"{T.TOOLS_DIR} folders are made inside it.\n"
                                                 "(You can change it later under Settings.)")
-        d = pick_directory(self, "Choose where to save emulators", str(Path.home()))
+        d = pick_directory(self, "Choose the download folder", str(Path.home()))
         if not d:
             return False
         self.set_root(d)
@@ -3255,7 +3444,7 @@ class MainWindow(QMainWindow):
 
     def update_status(self):
         """The permanent part of the status bar: GitHub token, download folder, space used."""
-        root = self.cfg.root
+        root = self.cfg.chosen
         tok = "GitHub token: set" if self.cfg["token"] else "GitHub token: none (60 checks/hour)"
         if not hasattr(self, "_perm"):
             self._perm = QLabel()
@@ -3276,7 +3465,7 @@ class MainWindow(QMainWindow):
         else:
             ids.append(entry.id)
         self.cfg.save()
-        page = self.emu_page if entry.kind == "emulator" else self.launch_page
+        page = self.page_of(entry.id)
         page.cards[entry.id].refresh()
         page.resort()
 
@@ -3318,6 +3507,8 @@ class MainWindow(QMainWindow):
                 "exported": time.strftime("%Y-%m-%d %H:%M"),
                 "settings": {k: self.cfg.get(k) for k in self.EXPORT_KEYS},
                 "download_location": self.cfg["root"],
+                # folders of their own for the emulators / launchers / ROM tools, if they have them
+                "own_folders": {key: self.cfg.get(key, "") for key in T.FOLDER_SETTINGS.values()},
                 "custom_emulators": {k: {kk: vv for kk, vv in v.items() if kk != "custom"}
                                      for k, v in self.custom.items()}}
         if self.settings_page.export_token.isChecked() and self.cfg["token"]:
@@ -3354,6 +3545,12 @@ class MainWindow(QMainWindow):
         if loc and not self.cfg["root"] and Path(loc).expanduser().is_dir():
             self.cfg["root"] = loc
             done.append(f"download location ({loc})")
+            # with it, any folders of their own (where they exist on this computer)
+            for key, folder in (data.get("own_folders") or {}).items():
+                if key in T.FOLDER_SETTINGS.values() and isinstance(folder, str) and folder \
+                        and Path(folder).expanduser().is_dir():
+                    self.cfg[key] = folder
+                    done.append(f"{key.split('_')[0]} folder ({folder})")
         self.cfg.save()
         if isinstance(data.get("github_token"), str) and data["github_token"].strip():
             self.set_token(data["github_token"].strip())
@@ -3374,7 +3571,7 @@ class MainWindow(QMainWindow):
         self.settings_page = SettingsPage(self)
         self.tabs.insertTab(idx, self.settings_page, "Settings")
         self.tabs.setCurrentIndex(idx)
-        for page in (self.emu_page, self.launch_page):
+        for page in self.pages.values():
             for c in page.cards.values():
                 c.channel.blockSignals(True)
                 mode = self.cfg["channels"].get(c.entry.id, "stable")
@@ -3451,9 +3648,10 @@ class MainWindow(QMainWindow):
             print(f"(emulator list: skipped {p})")
         if quiet or not hasattr(self, "emu_page"):
             return added, changed
+        tables = [("emulator", T.EMULATORS)] + [(kind, side["table"]) for kind, side in T.SIDE_LISTS.items()]
         for key in added + changed:
-            for kind, table, page in (("emulator", T.EMULATORS, self.emu_page),
-                                      ("launcher", T.LAUNCHERS, self.launch_page)):
+            for kind, table in tables:
+                page = self.pages[kind]
                 if key in table and not table[key].get("custom"):
                     entry = Entry(kind, key, table[key])
                     page.remove_entry(entry.id)          # rebuilt with the new definition
@@ -3542,11 +3740,11 @@ class MainWindow(QMainWindow):
 
     def download_all(self, entries, confirm=True, channels=None):
         """Queue every build of the latest release of each entry. Data hoard modes: every
-        emulator and launcher, stable and nightly, (hoard) with extras."""
+        emulator, launcher and ROM tool, stable and nightly, (hoard) with extras."""
         if not self.ensure_root():
             return
         mode = self.cfg.get("collection", "normal")
-        if self.hoarding and confirm:            # everything, from both tabs
+        if self.hoarding and confirm:            # everything, from every tab
             hidden = set(self.cfg["hidden"])
             entries = [c.entry for c in self.all_cards() if c.entry.id not in hidden]
         if not entries:
@@ -3621,8 +3819,8 @@ class MainWindow(QMainWindow):
                                          "'Check for updates'.", 15000)
             return
         if time.time() - self.store.oldest([(e, n) for e in entries for n in self.channels_of(e)]) > AUTO_CHECK_AFTER:
-            self.emu_page.check_all()
-            self.launch_page.check_all()
+            for page in self.pages.values():
+                page.check_all()
 
     # -- signal handlers --
     def on_release(self, eid, nightly):
@@ -3630,7 +3828,7 @@ class MainWindow(QMainWindow):
         c = self.card(eid)
         if c and nightly in c.channels:
             c.refresh()
-            (self.emu_page if eid.startswith("emulator:") else self.launch_page).apply_filter()
+            self.page_of(eid).apply_filter()
 
     def on_icon(self, eid, data):
         c = self.card(eid)
@@ -3709,7 +3907,7 @@ class MainWindow(QMainWindow):
         if c:
             c.refresh()
             self.worker.measure([c.entry])
-            (self.emu_page if eid.startswith("emulator:") else self.launch_page).apply_filter()
+            self.page_of(eid).apply_filter()
 
     def closeEvent(self, ev):
         """On closing: ask first if downloads are still running, then stop the background work."""

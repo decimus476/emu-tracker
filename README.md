@@ -39,16 +39,16 @@ last few versions in case an update breaks something.
 - [Using the command line](#using-the-command-line)
 - [Where files are kept](#where-files-are-kept)
 - [GitHub token](#github-token)
-- [Supported emulators and launchers](#supported-emulators-and-launchers)
+- [Supported emulators, launchers and ROM tools](#supported-emulators-launchers-and-rom-tools)
 - [Building the packages yourself](#building-the-packages-yourself)
 
 ---
 
 ## What it does
 
-- **Tracks 53 emulators and 7 launchers / front ends**, from Atari to PlayStation 5 (the full list
-  is [below](#supported-emulators-and-launchers)). You can add your own from any GitHub
-  repository or direct download link.
+- **Tracks 53 emulators, 7 launchers / front ends and 6 ROM tools**, from Atari to
+  PlayStation 5 (the full list is [below](#supported-emulators-launchers-and-rom-tools)). You can
+  add your own emulators from any GitHub repository or direct download link.
 - **Lists every build of the latest release by operating system**, including Windows, Linux (AppImage,
   Flatpak, .deb, .rpm, archives), macOS, Android and iOS. Download exactly the files you want.
 - **"Get for this PC"** picks the build that fits the computer you're on in one click. That's
@@ -90,11 +90,13 @@ page. Emu Tracker asks that source for its **latest release** and sorts its file
 system, Linux package type and CPU, based on the file names. Nothing is downloaded from
 unofficial mirrors.
 
-**Your download folder.** You choose one folder. Inside it, every emulator gets a folder of its
+**Your download folder.** You choose one folder. Emu Tracker makes three folders inside it:
+`emulators`, `launchers` and `rom-tools`. Inside those, every program gets a folder of its
 own, with one sub-folder per operating system:
 
 ```
-Emulators/
+<your download folder>/
+emulators/
   Dolphin/
     manifest.json          what Emu Tracker saved here: version, checksum and OS of each file
     Windows/
@@ -103,13 +105,24 @@ Emulators/
     Linux/
       dolphin-2512-x64.AppImage
   PCSX2/ ...
-  _Launchers/              launchers / front ends, laid out the same way
-    ES-DE/ ...
   custom_emulators.json    emulators you added yourself
   selection.json           the command-line tool's saved choices
   source_status.json       which sources keep failing (shown as ⚠ FAILING)
   emu_tracker.log          what each run downloaded, archived or deleted
+launchers/                 launchers / front ends, laid out the same way
+  ES-DE/ ...
+rom-tools/                 ROM tools, laid out the same way
+  Igir/ ...
 ```
+
+Before version 1.3.0 you chose the emulators folder itself, and the launchers were kept inside it
+in `_Launchers`. The first time 1.3.0 runs it moves `_Launchers` out, beside the emulators folder,
+as `launchers`, and the app's setting becomes the folder above. Nothing is downloaded again.
+
+The emulators, launchers and ROM tools can each have a folder of their own instead, for example
+on another drive: **Settings → Download location** has a row for each under the main folder. An
+empty row means the default folder inside the main folder. Changing one offers to move what you
+already have.
 
 **Manifests.** Each emulator's `manifest.json` records every file Emu Tracker saved: which
 release it came from and its SHA-256 checksum. That's how it knows what you have, what's out of
@@ -181,7 +194,7 @@ Needs **Debian 13 (trixie) or newer, or Ubuntu 24.10 or newer**, which are the f
 in their repositories. On older versions, use the [AppImage](#any-linux-distribution-appimage).
 
 ```sh
-sudo apt install ./emu-tracker_1.2.0_all.deb
+sudo apt install ./emu-tracker_1.3.0_all.deb
 ```
 
 `apt` installs the dependencies (Python and PySide6) for you. The package is small (about
@@ -193,8 +206,8 @@ Needs **Fedora 39 or newer, or openSUSE Tumbleweed / Leap 16**, which package Py
 rpm-based distributions, use the [AppImage](#any-linux-distribution-appimage).
 
 ```sh
-sudo dnf install ./emu-tracker-1.2.0-1.noarch.rpm          # Fedora
-sudo zypper install ./emu-tracker-1.2.0-1.noarch.rpm       # openSUSE
+sudo dnf install ./emu-tracker-1.3.0-1.noarch.rpm          # Fedora
+sudo zypper install ./emu-tracker-1.3.0-1.noarch.rpm       # openSUSE
 ```
 
 The dependencies (Python, PySide6 and 7-Zip) are installed for you. To remove it:
@@ -205,7 +218,7 @@ The dependencies (Python, PySide6 and 7-Zip) are installed for you. To remove it
 **Install a built package:**
 
 ```sh
-sudo pacman -U emu-tracker-1.2.0-1-any.pkg.tar.zst
+sudo pacman -U emu-tracker-1.3.0-1-any.pkg.tar.zst
 ```
 
 **Or build it yourself** from a copy of this repository:
@@ -226,8 +239,8 @@ A single file that includes everything it needs (about 50 MB). It runs on most d
 (glibc 2.35 or newer).
 
 ```sh
-chmod +x Emu_Tracker-1.2.0-x86_64.AppImage
-./Emu_Tracker-1.2.0-x86_64.AppImage
+chmod +x Emu_Tracker-1.3.0-x86_64.AppImage
+./Emu_Tracker-1.3.0-x86_64.AppImage
 ```
 
 If it complains about FUSE, install FUSE 2: `sudo apt install libfuse2t64` (Ubuntu 24.04+),
@@ -314,8 +327,8 @@ Then press **Check for updates** on the **Emulators** tab.
 
 ![The Settings tab](docs/screenshots/settings.png)
 
-**Emulators and Launchers tabs.** Each entry shows its icon, the systems it emulates, and
-badges:
+**Emulators, Launchers and ROM Tools tabs.** Each entry shows its icon, the systems it
+emulates (or what it does), and badges:
 
 | Badge | Meaning |
 |---|---|
@@ -388,7 +401,8 @@ deleted). The **Activity log** tab shows what's happening in detail.
 
 **Your own icons.** If an emulator has no icon, or you'd like a different one, save a PNG as
 `<settings folder>/icons/emulator_<name>.png` (e.g. `emulator_kega_fusion.png`;
-`launcher_<name>.png` for launchers). It's used instead of the downloaded one.
+`launcher_<name>.png` for launchers, `tool_<name>.png` for ROM tools). It's used instead of the
+downloaded one.
 
 ---
 
@@ -415,16 +429,20 @@ pages) and tells you when a new Emu Tracker is out; `--offline` skips that.
 
 It uses the download folder chosen in the app (**Settings > Download location**) and the app's
 GitHub token, so the app and the command line share one collection. If the app has no
-folder set, it uses `./Emulators`; `--dir ~/somewhere` picks any other folder.
+folder set, it uses the current folder; `--dir ~/somewhere` picks any other folder. Either way,
+the folder holds `emulators`, `launchers` and `rom-tools`.
 
-Your choices are saved in `selection.json` in the download folder. The most useful options
+Your choices are saved in `selection.json` in the `emulators` folder. The most useful options
 (`--help` lists them all):
 
 | Option | Effect (this run only, unless noted) |
 |---|---|
-| `--dir DIR` | the download folder (default: the one set in the app, else `./Emulators`) |
+| `--dir DIR` | the download folder (default: the one set in the app, else the current folder) |
+| `--emulators-dir DIR` / `--launchers-dir DIR` / `--tools-dir DIR` | keep the emulators / launchers / ROM tools in a folder of their own (default: as set in the app, else inside the download folder) |
 | `--select` | change your saved choices (saved) |
-| `--only dolphin pcsx2 …` | limit to these emulators / launchers (`--list-keys` shows the names) |
+| `--only dolphin pcsx2 igir …` | limit to these emulators / launchers / ROM tools (`--list-keys` shows the names) |
+| `--no-launchers` / `--no-tools` | skip the launchers / the ROM tools |
+| `--launcher-versions` / `--tool-versions stable\|prerelease\|both` | which releases of the launchers / ROM tools to check |
 | `--this-pc` | only the build of each emulator that fits this computer (like **Get for this PC**) |
 | `--os windows linux …` | limit to these operating systems |
 | `--linux-formats appimage flatpak …` | Linux package types to download |
@@ -437,16 +455,16 @@ Your choices are saved in `selection.json` in the download folder. The most usef
 | `--jobs N` | files downloaded at the same time (default 3) |
 | `--force` | download again even if up to date |
 | `--watch HOURS` | keep running and check again every N hours |
-| `--hoard-lite` | data hoard: every emulator and launcher, stable **and** nightly, every CPU and Linux package type, for your selected OSes (or `--os`); no extras |
+| `--hoard-lite` | data hoard: every emulator, launcher and ROM tool, stable **and** nightly, every CPU and Linux package type, for your selected OSes (or `--os`); no extras |
 | `--hoard` | like `--hoard-lite`, plus all extra files |
-| `--usage` | show the space each emulator uses (current files and old versions), then stop |
+| `--usage` | show the space each emulator, launcher and ROM tool uses (current files and old versions), then stop |
 | `--trim` | apply the `--keep N` (or saved) limit to every `_archive` folder now, then stop; with `--check`, only say what it would free |
 | `--bios FOLDER` | check the BIOS files in a folder, then stop (`--all` also lists what's missing) |
 | `--add-github NAME owner/repo` | add your own emulator from a GitHub repository (saved; the app shows it too) |
 | `--add-link NAME URL [URL…]` | add your own emulator from direct download links |
 | `--offline` | don't check online for an updated emulator list or a new Emu Tracker |
 
-The download folder also gets a `README.txt` and an `emulators.txt` describing what you have.
+The `emulators` folder also gets a `README.txt` and an `emulators.txt` describing what you have.
 
 ---
 
@@ -478,7 +496,7 @@ folder, which may be on a shared drive.
 
 ---
 
-## Supported emulators and launchers
+## Supported emulators, launchers and ROM tools
 
 **Emulators (53):** Altirra, ares, Azahar, AzaharPlus, BizHawk, bsnes, Cemu, Cxbx-Reloaded,
 DOSBox Staging, Dolphin, DuckStation, Eden, FinalBurn Neo, Flycast, Gearsystem, Genesis Plus GX,
@@ -489,6 +507,10 @@ xemu, Xenia Manager, Yabause, Ymir.
 
 **Launchers / front ends (7):** Argosy Launcher, CocoonFE, Daijishou, ES-DE, iiSU, Playnite,
 RetroBat.
+
+**ROM tools (6):** Igir, JRomManager, oxyromon, Retool, RomVault, SabreTools. They
+sort, check and rename ROM collections against DAT files (No-Intro, Redump...). Emu Tracker keeps
+the tools up to date; the ROM work itself is done in them.
 
 Missing one? Use **+ Custom** in the app to add any emulator published on GitHub or at a direct
 download link. To add it for everyone, add it to `EMULATORS` in `emu_tracker.py` and run
