@@ -33,7 +33,7 @@ The app checks this GitHub repository (`APP_REPO` near the top of `emu_gui.py`) 
 and push the tag:
 
 ```sh
-git tag v1.1.0 && git push origin v1.1.0
+git tag v1.1.1 && git push origin v1.1.1
 ```
 
 The tag must match `__version__` (with a `v` in front), or the release job stops. The workflow

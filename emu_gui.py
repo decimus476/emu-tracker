@@ -50,7 +50,7 @@ import emu_tracker as T  # noqa: E402
 
 APP_NAME = "Emu Tracker"
 APP_ID = "emu-tracker"
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 # The project's GitHub repository ("owner/repo"). Set this when the project is published:
 # it switches on the app-update check and downloading the emulator list from
 # definitions/emulators.json. EMU_TRACKER_REPO overrides it (for testing).
