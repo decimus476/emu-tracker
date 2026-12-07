@@ -1,0 +1,44 @@
+name: Suggest an entry
+description: An emulator, launcher or tool that Emu Tracker should track
+title: "Add: "
+labels: [suggestion]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Entries follow the list rules: official downloads (not only source code), a release
+        in the last 12 months, and nothing that ships games, BIOS files, firmware or keys.
+  - type: input
+    id: name
+    attributes:
+      label: Name
+      placeholder: e.g. Gearboy
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [Emulator, Launcher / front end, Tool]
+    validations:
+      required: true
+  - type: input
+    id: downloads
+    attributes:
+      label: Official downloads page
+      description: Where the project itself publishes its builds (e.g. its GitHub Releases page)
+      placeholder: https://github.com/owner/project/releases
+    validations:
+      required: true
+  - type: input
+    id: what
+    attributes:
+      label: Systems it emulates, or what it does
+      placeholder: e.g. Game Boy / Game Boy Color
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Which operating systems it has builds for, unusual file names, a logo link...

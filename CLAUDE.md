@@ -63,6 +63,11 @@ starting work, and tick items off there as they land.
 
 ## Conventions
 
+- **The list rules** (also in the README): add entries with official downloads, a release in the
+  last 12 months and in scope; QUIET after 2 years without a release; retire (`"retired"`) when
+  the source is gone, archived or taken down. Quiet and archived entries are reviewed quarterly.
+  `scripts/list_health.py` checks every entry (weekly in CI, into the "List health" issue; run it
+  locally with `GITHUB_TOKEN=... python3 scripts/list_health.py [--only key ...]`).
 - `emu_tracker.py` stays standard-library only; anything Qt lives in `emu_gui.py`.
 - Save files in the download folders with `write_safely` (temporary file, then swapped in), never
   a plain `write_text`: a crash mid-write must not leave a damaged manifest or list.

@@ -1,0 +1,31 @@
+name: Broken entry
+description: An entry fails, downloads the wrong files, or files land in the wrong folder
+title: "Broken: "
+labels: [broken-entry]
+body:
+  - type: input
+    id: entry
+    attributes:
+      label: Entry
+      description: Its name as shown in the app (or its key from `--list-keys`)
+      placeholder: e.g. Dolphin
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: The message from the Activity log, or which files are wrong or missing
+    validations:
+      required: true
+  - type: textarea
+    id: explain
+    attributes:
+      label: Output of --explain (optional, very helpful)
+      description: "`emutracker cli --explain --only <key>` shows how each file is sorted"
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Emu Tracker version
+      description: Settings > About, or `--version`

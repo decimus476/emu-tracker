@@ -562,9 +562,18 @@ disc image converters (CHD, PBP, Xbox ISO, NSZ), scrapers and library tools. Emu
 tools up to date; the ROM work itself is done in them.
 
 Missing one? Use **+ Custom** in the app to add any emulator, launcher or tool published on
-GitHub or at a direct download link. To add it for everyone, add it to `EMULATORS` (or
-`LAUNCHERS` / `TOOLS`) in `emu_tracker.py` and run
-`python3 packaging/export_definitions.py`.
+GitHub or at a direct download link. To suggest it for everyone, open a **Suggest an entry**
+issue (or a **Broken entry** issue if one stops working). The list follows these rules:
+
+- **Added** when the project has official downloads (not only source code), a release in the last
+  12 months, and fits Emu Tracker's scope: emulators, launchers and tools, nothing that ships
+  games, BIOS files, firmware or keys.
+- **QUIET** when there has been no release for 2 years (shown as a badge).
+- **Retired** when its source is gone, archived or taken down: it stays in the list, your files
+  are kept, but it's no longer checked.
+
+Every entry is checked once a week; problems are listed in the **List health** issue. Changes to
+the list reach every copy of the app within a day, without a new release.
 
 ---
 

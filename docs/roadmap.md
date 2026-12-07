@@ -67,7 +67,7 @@ using the workflow's own token.
 ## Work, in order
 
 - [x] **1.6.1** – the icon fix (lists older than the running version are ignored). Released.
-- [ ] **Repository only (no release):** the weekly List health check, the list rules in CLAUDE.md
+- [x] **Repository only (no release):** the weekly List health check, the list rules in CLAUDE.md
       and the README, issue templates for suggestions and broken entries.
 - [ ] **1.7.0** – everything below, in small steps on `main`, tests passing after each step.
       CI builds every package on each push, so steps can be tried before the release. The

@@ -18,6 +18,20 @@ permissions:
   contents: read
 
 jobs:
+  tests:
+    name: Tests (Python ${{ matrix.python }})
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]     # 3.10: the AppImage's Python (Ubuntu 22.04)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+
   linux:
     name: Linux (AppImage, .deb, .rpm, Arch, source)
     runs-on: ubuntu-24.04
@@ -148,7 +162,7 @@ jobs:
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, windows, macos]
+    needs: [tests, linux, windows, macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
