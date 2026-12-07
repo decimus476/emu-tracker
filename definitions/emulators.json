@@ -693,6 +693,201 @@
         "Atari 8-bit computers (400/800/XL/XE)",
         "Atari 5200"
       ]
+    },
+    "gearboy": {
+      "name": "Gearboy",
+      "source": "github",
+      "repo": "drhelius/Gearboy",
+      "extra_re": [
+        [
+          "unsorted",
+          "\\.mcpb$"
+        ]
+      ],
+      "systems": [
+        "Nintendo Game Boy",
+        "Nintendo Game Boy Color"
+      ]
+    },
+    "geargrafx": {
+      "name": "Geargrafx",
+      "source": "github",
+      "repo": "drhelius/Geargrafx",
+      "extra_re": [
+        [
+          "unsorted",
+          "\\.mcpb$"
+        ]
+      ],
+      "systems": [
+        "NEC PC Engine / TurboGrafx-16",
+        "NEC PC Engine CD / TurboGrafx-CD",
+        "NEC SuperGrafx"
+      ]
+    },
+    "gearcoleco": {
+      "name": "Gearcoleco",
+      "source": "github",
+      "repo": "drhelius/Gearcoleco",
+      "extra_re": [
+        [
+          "unsorted",
+          "\\.mcpb$"
+        ]
+      ],
+      "systems": [
+        "ColecoVision"
+      ]
+    },
+    "gearlynx": {
+      "name": "Gearlynx",
+      "source": "github",
+      "repo": "drhelius/Gearlynx",
+      "extra_re": [
+        [
+          "unsorted",
+          "\\.mcpb$"
+        ]
+      ],
+      "systems": [
+        "Atari Lynx"
+      ]
+    },
+    "hades": {
+      "name": "Hades",
+      "source": "github",
+      "repo": "hades-emu/Hades",
+      "systems": [
+        "Nintendo Game Boy Advance"
+      ]
+    },
+    "fceux": {
+      "name": "FCEUX",
+      "source": "github",
+      "repo": "TASEmulators/fceux",
+      "systems": [
+        "Nintendo NES / Famicom"
+      ]
+    },
+    "melonds_android": {
+      "name": "melonDS Android",
+      "source": "github",
+      "repo": "rafaelvcaetano/melonDS-android",
+      "systems": [
+        "Nintendo DS"
+      ]
+    },
+    "hydra": {
+      "name": "Hydra",
+      "source": "github",
+      "repo": "SamoZ256/hydra",
+      "default_os": "macOS",
+      "systems": [
+        "Nintendo Switch"
+      ],
+      "note": "early development; macOS only"
+    },
+    "jgenesis": {
+      "name": "jgenesis",
+      "source": "github",
+      "repo": "jsgroth/jgenesis",
+      "systems": [
+        "Sega Mega Drive / Genesis",
+        "Sega CD / Mega-CD",
+        "Sega 32X",
+        "Sega Master System",
+        "Sega Game Gear",
+        "Sega SG-1000",
+        "Nintendo NES / Famicom",
+        "Nintendo SNES / Super Famicom",
+        "Nintendo Game Boy",
+        "Nintendo Game Boy Color",
+        "Nintendo Game Boy Advance"
+      ]
+    },
+    "supermodel": {
+      "name": "Supermodel",
+      "source": "github",
+      "repo": "trzy/Supermodel",
+      "systems": [
+        "Sega Model 3 (arcade)"
+      ]
+    },
+    "xenia_canary": {
+      "name": "Xenia Canary",
+      "source": "github",
+      "repo": "xenia-canary/xenia-canary-releases",
+      "systems": [
+        "Microsoft Xbox 360"
+      ]
+    },
+    "xenia_edge": {
+      "name": "Xenia Edge",
+      "source": "github",
+      "repo": "has207/xenia-edge",
+      "systems": [
+        "Microsoft Xbox 360"
+      ],
+      "note": "fork of Xenia Canary"
+    },
+    "dosbox_x": {
+      "name": "DOSBox-X",
+      "source": "github",
+      "repo": "joncampbell123/dosbox-x",
+      "default_os": "Windows",
+      "systems": [
+        "MS-DOS PC"
+      ],
+      "note": "also Windows 9x and PC-98"
+    },
+    "86box": {
+      "name": "86Box",
+      "source": "github",
+      "repo": "86Box/86Box",
+      "systems": [
+        "IBM PC compatibles (vintage hardware)"
+      ]
+    },
+    "amiberry": {
+      "name": "Amiberry",
+      "source": "github",
+      "repo": "BlitterStudio/amiberry",
+      "extra_re": [
+        [
+          "source",
+          "sources\\.tar"
+        ]
+      ],
+      "systems": [
+        "Commodore Amiga"
+      ]
+    },
+    "applewin": {
+      "name": "AppleWin",
+      "source": "github",
+      "repo": "AppleWin/AppleWin",
+      "default_os": "Windows",
+      "systems": [
+        "Apple II"
+      ]
+    },
+    "zesarux": {
+      "name": "ZEsarUX",
+      "source": "github",
+      "repo": "chernandezba/zesarux",
+      "exclude": "^(LEEME|README|MD5SUM)$",
+      "systems": [
+        "Sinclair ZX Spectrum"
+      ],
+      "note": "also other Sinclair, Amstrad and 8-bit computers"
+    },
+    "ruffle": {
+      "name": "Ruffle",
+      "source": "github",
+      "repo": "ruffle-rs/ruffle",
+      "systems": [
+        "Adobe Flash"
+      ]
     }
   },
   "launchers": {
@@ -750,6 +945,51 @@
       "repo": "iisu-network/iiSU",
       "platforms": "Android",
       "about": "Android launcher (alpha)"
+    },
+    "pegasus": {
+      "name": "Pegasus",
+      "source": "github",
+      "repo": "mmatyas/pegasus-frontend",
+      "tag": "continuous",
+      "default_os": "Linux",
+      "platforms": "Windows, Linux, Android",
+      "about": "customisable game launcher (alpha)"
+    },
+    "attractplus": {
+      "name": "Attract-Mode Plus",
+      "source": "github",
+      "repo": "oomek/attractplus",
+      "platforms": "Windows, macOS, Linux",
+      "about": "arcade-style frontend for cabinets and TVs"
+    },
+    "retrodeck": {
+      "name": "RetroDECK",
+      "source": "github",
+      "repo": "RetroDECK/RetroDECK",
+      "exclude": "Artifact|\\.sha$",
+      "platforms": "Linux",
+      "about": "all-in-one emulation suite (Flatpak), made for the Steam Deck"
+    },
+    "shadps4_qtlauncher": {
+      "name": "shadPS4 Qt Launcher",
+      "source": "github",
+      "repo": "shadps4-emu/shadps4-qtlauncher",
+      "platforms": "Windows, macOS, Linux",
+      "about": "game list and launcher for shadPS4"
+    },
+    "lemuroid": {
+      "name": "Lemuroid",
+      "source": "github",
+      "repo": "Swordfish90/Lemuroid",
+      "platforms": "Android",
+      "about": "Android frontend with built-in libretro emulators"
+    },
+    "winlator": {
+      "name": "Winlator",
+      "source": "github",
+      "repo": "brunodev85/winlator",
+      "platforms": "Android",
+      "about": "runs Windows games on Android (Wine + Box64)"
     }
   },
   "tools": {
@@ -801,6 +1041,87 @@
       "exclude": "\\.s?nupkg$",
       "platforms": "Windows, macOS, Linux",
       "about": "converts, merges, splits and compares DAT files (command line)"
+    },
+    "emudeck": {
+      "name": "EmuDeck",
+      "source": "github",
+      "repo": "EmuDeck/emudeck-electron",
+      "platforms": "Windows, Linux",
+      "about": "installs and configures emulators (Steam Deck / PC)"
+    },
+    "steam_rom_manager": {
+      "name": "Steam ROM Manager",
+      "source": "github",
+      "repo": "SteamGridDB/steam-rom-manager",
+      "platforms": "Windows, macOS, Linux",
+      "about": "adds ROMs and emulators to your Steam library, with artwork"
+    },
+    "boilr": {
+      "name": "BoilR",
+      "source": "github",
+      "repo": "PhilipK/BoilR",
+      "platforms": "Windows, Linux",
+      "about": "adds games from other launchers and emulators to your Steam library"
+    },
+    "skyscraper": {
+      "name": "Skyscraper",
+      "source": "github",
+      "repo": "Gemba/skyscraper",
+      "platforms": "Linux",
+      "about": "scrapes artwork and game info for frontends (command line)"
+    },
+    "namdhc": {
+      "name": "namDHC",
+      "source": "github",
+      "repo": "umageddon/namDHC",
+      "default_os": "Windows",
+      "platforms": "Windows",
+      "about": "converts disc images to and from CHD in batches (chdman with a window)"
+    },
+    "psxpackager": {
+      "name": "PSXPackager",
+      "source": "github",
+      "repo": "RupertAvery/PSXPackager",
+      "default_os": "Windows",
+      "platforms": "Windows, macOS, Linux",
+      "about": "converts PlayStation disc images to PBP and back"
+    },
+    "extract_xiso": {
+      "name": "extract-xiso",
+      "source": "github",
+      "repo": "XboxDev/extract-xiso",
+      "platforms": "Windows, macOS, Linux",
+      "about": "creates and extracts Xbox ISO images (command line)"
+    },
+    "repackinator": {
+      "name": "Repackinator",
+      "source": "github",
+      "repo": "Team-Resurgent/Repackinator",
+      "exclude": "\\.nfo$",
+      "platforms": "Windows, macOS, Linux",
+      "about": "converts Xbox games to CCI / CSO and keeps them organised"
+    },
+    "nsz": {
+      "name": "nsz",
+      "source": "github",
+      "repo": "nicoboss/nsz",
+      "platforms": "Windows, macOS, Linux",
+      "about": "compresses and decompresses Switch game files (NSZ / XCZ)"
+    },
+    "rahasher": {
+      "name": "RAHasher",
+      "source": "github",
+      "repo": "RetroAchievements/RALibretro",
+      "platforms": "Windows, Linux",
+      "about": "RetroAchievements' tool that checks which ROMs it supports (command line)"
+    },
+    "rom_properties": {
+      "name": "ROM Properties",
+      "source": "github",
+      "repo": "GerbilSoft/rom-properties",
+      "default_os": "Windows",
+      "platforms": "Windows",
+      "about": "shows ROM details and icons in Windows Explorer"
     }
   },
   "min_app_version": "1.0.0"

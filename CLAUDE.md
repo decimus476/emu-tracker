@@ -4,6 +4,10 @@ Emu Tracker downloads emulators, launchers and ROM tools from their official rel
 date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and a command-line tool
 (`emu_tracker.py`) that share one download folder. See `README.md` for the user-facing description.
 
+**Scope: an archival tool only.** It collects and keeps release files. Features that work on
+what people use the emulators with (BIOS / firmware checks, ROM management, emulator setup) are
+out of scope; a BIOS checker was removed after 1.4.0 for that reason.
+
 ## Layout
 
 | Path | What it is |
@@ -29,6 +33,8 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
     folder layout, `COLLECTION_LOCK` (uses a second Python process).
   - `test_archives.py`: unpacking never writes outside its folder (zip, tar on both code paths,
     the 7-Zip program - skipped if 7-Zip isn't installed; `tests/data/dotdot.7z`).
+  - `test_data_location.py`: where the app keeps its data (`app_dirs`, `token_file`, the pointer,
+    the missing-folder fallback) and the Create token link.
   - `test_download.py`: `download_part` against a local web server: resume, bad `Content-Range`,
     dropped connections, checksums.
   Also run them on Python 3.10 (see the syntax check below):
@@ -117,9 +123,20 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
   `--emulators-dir` / `--launchers-dir` / `--tools-dir`). `T.set_folders(chosen, own)` fills
   `T.FOLDERS` ("master" = main folder, the defaults are inside it) and returns root; the app's
   `cfg.root` must agree with it. Changing one in the app offers `Worker.move_folder`.
-- **GitHub token**: only in `T.token_file()` = `<settings folder>/github_token.txt` (0600), shared by
-  app and CLI; never in the download folder (often a network share where chmod does nothing). The
-  app also keeps it in `gui.json`; at start-up a token in the file wins (`sync_token_file`).
+- **GitHub token**: only in `T.token_file()` = `github_token.txt` (0600), shared by app and CLI; on
+  this computer unless the user moved it with the app data (after a warning: shares often ignore
+  chmod). The app also keeps it in `gui.json`, except when `T.token_kept_apart()` (settings away,
+  token here: `Config.save` leaves it out); at start-up a token in the file wins (`sync_token_file`).
+  **Create token** opens `T.token_create_url()` (GitHub's new-token page, pre-filled by URL).
+- **App data location** (Settings > App data): `T.default_app_dirs()` = this computer's folders;
+  `T.app_dirs()` = what's used, after `data_location.json` (`T.DATA_POINTER`, always in this
+  computer's settings folder) = `{"folder", "token": computer|data, "cache": computer|data}`.
+  "With my collection" = `<main folder>/app-data`. Folders are read once: `emu_gui.set_data_dirs()`
+  sets `CONFIG_DIR`, `CACHE_DIR`... at import, so `MainWindow.change_data_location` copies gui.json,
+  user icons, token and (if wanted) cache, saves the pointer and restarts (`restart_app`: AppImage /
+  frozen / python + script). A folder that isn't there at start: `check_data_folder()` (retry /
+  this computer for this run = `T.DATA_FALLBACK` / quit); the CLI stops. Two computers on one
+  folder: last save wins. Tests: `tests/test_data_location.py`.
 - **Networking**: `T.prefer_ipv4()` (app at import, CLI in `main()`) sorts IPv4 addresses first –
   Python otherwise stalls on networks with a broken IPv6 route.
 - **Shared by app and CLI** (in `emu_tracker.py`): `best_for_this_pc` / `linux_distro` /
@@ -144,10 +161,6 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
   collections. `_archive` folders have their own. Host checksums (GitHub digests, SourceForge)
   are checked during download; projects' own SHA256SUMS files aren't used (rare, and only where
   GitHub digests already exist).
-- **BIOS checker**: `T.bios_database()` = libretro's System.dat (weekly, cached as
-  `<cache>/bios_system.dat`), `T.check_bios(folder, roms)` → per system: ok / renamed / wrong /
-  alias / missing. Only files of a known size or name are hashed. Nothing but the list is
-  downloaded. App: Settings > BIOS files → `BiosDialog`; CLI: `--bios FOLDER [--all]`.
 - **Bundled builds** (PyInstaller): `_use_bundled_certs` points `SSL_CERT_FILE` at certifi; the AppImage
   leaves fontconfig/freetype to the system (a bundled older fontconfig can't read newer configs).
 - **File dialogs**: on Linux, `choose_platform_theme()` (called in `main()` before `QApplication`)

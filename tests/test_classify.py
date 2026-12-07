@@ -48,6 +48,14 @@ class DetectOS(unittest.TestCase):
         self.assertEqual(T.detect_os("retool-2.3.zip", default="Windows"), "Windows")
         self.assertIsNone(T.detect_os("retool-2.3.zip"))
 
+    def test_other_operating_systems(self):
+        # FreeBSD's .pkg is not a Mac installer; these stay "Other" even with a default OS
+        for name in ("amiberry-v8.5.0-freebsd14-amd64.pkg", "amiberry-v8.5.0-haiku-x86_64.hpkg",
+                     "Gearboy-3.8.23-desktop-bsd-x64.zip", "ZEsarUX_freebsd-13.0-freebsd14_amd64.tar.gz"):
+            with self.subTest(name=name):
+                self.assertIsNone(T.detect_os(name, default="Windows"))
+        self.assertEqual(T.detect_os("Amiberry-8.5.0-macOS-universal.dmg"), "macOS")
+
 
 class DetectCPU(unittest.TestCase):
     def test_names(self):
@@ -115,6 +123,28 @@ class BuildAssets(unittest.TestCase):
         self.assertEqual((assets[0].os, assets[0].extra), ("Windows", ""))
         assets = T.build_assets({"name": "X"}, self.items("tool.zip"))
         self.assertEqual((assets[0].os, assets[0].extra), ("Other", "unsorted"))
+
+    def test_real_entries(self):
+        # file names from these projects' releases, sorted with their real definitions
+        cases = {
+            "dosbox_x": {"dosbox-x-mingw64-2026.12.01-osfree-portable.zip": ("Windows", ""),
+                         "dosbox-x-macosx-arm64-2026.12.01-osfree.zip": ("macOS", "")},
+            "pegasus": {"pegasus-fe_alpha16-113-g3702598c_x11-static.zip": ("Linux", ""),
+                        "pegasus-fe_alpha16-113-g3702598c_android64.apk": ("Android", ""),
+                        "pegasus-fe_alpha16-113-g3702598_win-mingw-static.zip": ("Windows", "")},
+            "amiberry": {"amiberry-v8.5.0-freebsd14-amd64.pkg": ("Other", "unsorted"),
+                         "amiberry-v8.5.0-third-party-sources.tar.xz": ("Other", "source")},
+            "gearboy": {"Gearboy-3.8.23-mcpb-windows-x64.mcpb": ("Windows", "unsorted"),
+                        "Gearboy-3.8.23-libretro-linux-x64.zip": ("Linux", "libretro")},
+            "zesarux": {"README": None, "ZEsarUX_windows-13.0.zip": ("Windows", "")},
+            "retrodeck": {"RetroDECK-Artifact.tar.gz.7z.001": None, "RetroDECK.flatpak": ("Linux", "")},
+        }
+        tables = {**T.EMULATORS, **T.LAUNCHERS, **T.TOOLS}
+        for key, files in cases.items():
+            got = {a.name: (a.os, a.extra) for a in T.build_assets(tables[key], self.items(*files))}
+            for name, want in files.items():
+                with self.subTest(entry=key, name=name):
+                    self.assertEqual(got.get(name), want)
 
 
 class ChooseFiles(unittest.TestCase):

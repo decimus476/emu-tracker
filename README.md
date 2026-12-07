@@ -4,6 +4,10 @@
 
 # Emu Tracker
 
+> **Emu Tracker is an archival tool, and only that.** It keeps a complete, verified archive of
+> emulators, launchers and ROM tools – the current builds and the versions before them – and
+> doesn't set up, check or manage anything you use them with.
+
 Emu Tracker downloads emulators and emulator front ends from their **official release pages**,
 keeps them up to date, and keeps an archive of older versions. It comes as a retro,
 Super Nintendo–styled desktop app and as a command-line tool, and both work on the same
@@ -46,7 +50,7 @@ last few versions in case an update breaks something.
 
 ## What it does
 
-- **Tracks 53 emulators, 7 launchers / front ends and 6 ROM tools**, from Atari to
+- **Tracks 71 emulators, 13 launchers / front ends and 17 ROM tools**, from Atari to
   PlayStation 5 (the full list is [below](#supported-emulators-launchers-and-rom-tools)). You can
   add your own emulators from any GitHub repository or direct download link.
 - **Lists every build of the latest release by operating system**, including Windows, Linux (AppImage,
@@ -68,8 +72,6 @@ last few versions in case an update breaks something.
   **Verify files** re-checks everything on disk later. Each emulator folder also gets a
   `checksums.sha256`, so a copy of your collection can be checked anywhere with
   `sha256sum -c checksums.sha256`, without the app.
-- **Checks your BIOS files.** Point it at your BIOS folder to see which files are good, which
-  have the wrong name, which have the wrong contents, and what each system can use.
 - **Unpacks if you want.** `.zip`, `.7z` and `.tar` downloads can be unpacked into a
   ready-to-run folder next to the archive.
 - **Stable, nightly or both**, per emulator, where the project publishes development builds.
@@ -419,13 +421,14 @@ deleted). The **Activity log** tab shows what's happening in detail.
 - **Appearance:** a colour theme inspired by a classic console: Super Nintendo (the default),
   NES, Nintendo 64, GameCube, Switch, Genesis, PlayStation, Xbox or Atari 2600.
   The colours change as soon as you pick one.
-- **BIOS files:** choose your BIOS folder and press **Check**. The list shows, per system, the
-  files that are good, those with the right contents under another name (and the name emulators
-  look for), those with the wrong contents (a bad dump or another version), and, if you tick
-  the box, what's missing. The list of known files is libretro's
-  [System.dat](https://github.com/libretro/libretro-database/blob/master/dat/System.dat),
-  downloaded at most once a week; nothing else is downloaded, and your files are only read.
 - **Backup:** export and import your settings.
+- **App data:** where the app keeps its settings, favourites, hidden entries and your own icons:
+  on this computer (the default), **with my collection** (an `app-data` folder in your download
+  folder) or any folder you choose. On an external drive or NAS, another computer can use the same
+  setup: choose the same folder there. The GitHub token and the cache stay on each computer unless
+  you choose otherwise (the app warns first about the token: shared drives often can't keep a file
+  private). **Apply and restart** copies everything over. If the folder isn't there when the app
+  starts (drive not connected), it asks whether to try again or use this computer's settings for now.
 
 **Your own icons.** If an emulator has no icon, or you'd like a different one, save a PNG as
 `<settings folder>/icons/emulator_<name>.png` (e.g. `emulator_kega_fusion.png`;
@@ -450,7 +453,6 @@ emu-tracker cli --verify     # check every file against its checksum
 emu-tracker cli --usage      # how much space each emulator uses
 emu-tracker cli --this-pc    # only the one build of each emulator that fits this computer
 emu-tracker cli --explain --only pcsx2   # how each file is sorted, and why it would (not) be downloaded
-emu-tracker cli --bios ~/bios   # check your BIOS files
 ```
 
 Like the app, it checks once a day for an updated emulator list (fixes for moved download
@@ -489,7 +491,6 @@ Your choices are saved in `selection.json` in the `emulators` folder. The most u
 | `--hoard` | like `--hoard-lite`, plus all extra files |
 | `--usage` | show the space each emulator, launcher and ROM tool uses (current files and old versions), then stop |
 | `--trim` | apply the `--keep N` (or saved) limit to every `_archive` folder now, then stop; with `--check`, only say what it would free |
-| `--bios FOLDER` | check the BIOS files in a folder, then stop (`--all` also lists what's missing) |
 | `--add-github NAME owner/repo` | add your own emulator from a GitHub repository (saved; the app shows it too) |
 | `--add-link NAME URL [URL…]` | add your own emulator from direct download links |
 | `--add-as launcher\|tool` | with `--add-github` / `--add-link`: add a launcher or ROM tool instead |
@@ -504,11 +505,13 @@ The `emulators` folder also gets a `README.txt` and an `emulators.txt` describin
 | | Linux | Windows | macOS |
 |---|---|---|---|
 | App settings (incl. GitHub token) | `~/.config/emu-tracker/` | `%APPDATA%\Emu Tracker\` | `~/Library/Application Support/Emu Tracker/` |
-| Cache (release data, icons, BIOS list) | `~/.cache/emu-tracker/` | `%LOCALAPPDATA%\Emu Tracker\cache\` | `~/Library/Caches/Emu Tracker/` |
+| Cache (release data, icons) | `~/.cache/emu-tracker/` | `%LOCALAPPDATA%\Emu Tracker\cache\` | `~/Library/Caches/Emu Tracker/` |
 | Downloads | the folder you choose | the folder you choose | the folder you choose |
 
-The settings file is readable only by you, because it can hold your GitHub token. Settings → About
-shows the exact folders.
+These are the defaults. **Settings → App data** can keep the settings (and, if you choose, the token
+and cache) in another folder instead, e.g. with your collection on an external drive or NAS; a small
+`data_location.json` in this computer's settings folder says where. The settings file is readable only
+by you, because it can hold your GitHub token. Settings → About shows the exact folders.
 
 ---
 
@@ -517,31 +520,37 @@ shows the exact folders.
 Most emulators publish their releases on GitHub. Without a token, GitHub allows **60 checks an
 hour**, which is not enough to check every emulator more than once. With a token, it allows **5,000**.
 
-To make one: github.com → **Settings → Developer settings → Personal access tokens →
-Fine-grained tokens → Generate new token**. Set **Repository access** to **"Public repositories
-(read-only)"**. No permissions are needed. Give it an expiry date. Paste it into
+To make one, press **Create token** under **Settings → GitHub API token**: it opens GitHub's page
+for a new fine-grained token, already filled in (a name, a one-year expiry, public repositories,
+read-only, no permissions). Sign in, press **Generate token**, and copy it. Or by hand: github.com →
+**Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new
+token**, with **Repository access** set to **"Public repositories (read-only)"**. Paste it into
 **Settings → GitHub API token** in the app, or into `github_token.txt` in the app settings folder
 (see [Where files are kept](#where-files-are-kept); on Linux `~/.config/emu-tracker/github_token.txt`).
-The app and the command-line tool both use that file. The token is never kept in the download
-folder, which may be on a shared drive.
+The app and the command-line tool both use that file. It stays on this computer even when the app's
+data is kept elsewhere, unless you choose otherwise under **Settings → App data**.
 
 ---
 
 ## Supported emulators, launchers and ROM tools
 
-**Emulators (53):** Altirra, ares, Azahar, AzaharPlus, BizHawk, bsnes, Cemu, Cxbx-Reloaded,
-DOSBox Staging, Dolphin, DuckStation, Eden, FinalBurn Neo, Flycast, Gearsystem, Genesis Plus GX,
-gopher64, Kega Fusion, KytyPS5, MAME, Mednafen, melonDS, Mesen, MesenCE, mGBA, Nestopia, NooDS,
-openMSX, Panda3DS, PCSX2, PicoDrive, PPSSPP, Project64, Redream, RetroArch, RMG, RPCS3, Ryubing,
-SameBoy, shadPS4, SkyEmu, Snes9x, SSF, Stella, uoYabause, VICE, Virtual Jaguar Rx, Vita3K, xbased,
-xemu, Xenia Manager, Yabause, Ymir.
+**Emulators (71):** 86Box, Altirra, Amiberry, AppleWin, ares, Azahar, AzaharPlus, BizHawk, bsnes,
+Cemu, Cxbx-Reloaded, Dolphin, DOSBox Staging, DOSBox-X, DuckStation, Eden, FCEUX, FinalBurn Neo,
+Flycast, Gearboy, Gearcoleco, Geargrafx, Gearlynx, Gearsystem, Genesis Plus GX, gopher64, Hades,
+Hydra, jgenesis, Kega Fusion, KytyPS5, MAME, Mednafen, melonDS, melonDS Android, Mesen, MesenCE,
+mGBA, Nestopia, NooDS, openMSX, Panda3DS, PCSX2, PicoDrive, PPSSPP, Project64, Redream, RetroArch,
+RMG, RPCS3, Ruffle, Ryubing, SameBoy, shadPS4, SkyEmu, Snes9x, SSF, Stella, Supermodel, uoYabause,
+VICE, Virtual Jaguar Rx, Vita3K, xbased, xemu, Xenia Canary, Xenia Edge, Xenia Manager, Yabause,
+Ymir, ZEsarUX.
 
-**Launchers / front ends (7):** Argosy Launcher, CocoonFE, Daijishou, ES-DE, iiSU, Playnite,
-RetroBat.
+**Launchers / front ends (13):** Argosy Launcher, Attract-Mode Plus, CocoonFE, Daijishou, ES-DE,
+iiSU, Lemuroid, Pegasus, Playnite, RetroBat, RetroDECK, shadPS4 Qt Launcher, Winlator.
 
-**ROM tools (6):** Igir, JRomManager, oxyromon, Retool, RomVault, SabreTools. They
-sort, check and rename ROM collections against DAT files (No-Intro, Redump...). Emu Tracker keeps
-the tools up to date; the ROM work itself is done in them.
+**ROM tools (17):** BoilR, EmuDeck, extract-xiso, Igir, JRomManager, namDHC, nsz, oxyromon, PSXPackager,
+RAHasher, Repackinator, Retool, ROM Properties, RomVault, SabreTools, Skyscraper, Steam ROM
+Manager. They manage, convert and dress up ROM collections: DAT managers (No-Intro, Redump...),
+disc image converters (CHD, PBP, Xbox ISO, NSZ), scrapers and library tools. Emu Tracker keeps the
+tools up to date; the ROM work itself is done in them.
 
 Missing one? Use **+ Custom** in the app to add any emulator, launcher or ROM tool published on
 GitHub or at a direct download link. To add it for everyone, add it to `EMULATORS` (or
@@ -591,8 +600,5 @@ emulators and launchers it downloads are separate projects under their own licen
 - Built with Python and [Qt for Python (PySide6)](https://doc.qt.io/qtforpython/), LGPL-3.0.
 - Title font: [Russo One](https://fonts.google.com/specimen/Russo+One) by Jovanny Lemonad,
   SIL Open Font License (`assets/fonts/OFL.txt`).
-- The BIOS checker's list of known files is libretro's
-  [System.dat](https://github.com/libretro/libretro-database/blob/master/dat/System.dat)
-  (libretro-database), downloaded at runtime.
 - Emulator icons are downloaded at runtime from each project's own repository or website and
   belong to their respective projects.

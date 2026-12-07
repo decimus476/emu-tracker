@@ -19,6 +19,7 @@ both can be used on the same download folder.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -42,8 +43,8 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow,
                                QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
                                QRadioButton, QScrollArea, QSizePolicy, QSpinBox, QSplitter,
-                               QStackedWidget, QTableWidget, QTabWidget, QTextBrowser, QTreeWidget,
-                               QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QStackedWidget, QTableWidget, QTabWidget, QTextBrowser, QVBoxLayout,
+                               QWidget)
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -276,15 +277,22 @@ def config_dirs():
     return T.app_dirs()
 
 
-CONFIG_DIR, CACHE_DIR = config_dirs()
-CONFIG_FILE = CONFIG_DIR / "gui.json"
-RELEASE_CACHE = CACHE_DIR / "releases.json"
-PROJECT_CACHE = CACHE_DIR / "projects.json"        # {entry id: {"archived": bool, "checked": time}}
+def set_data_dirs():
+    """Set the folders below from T.app_dirs(): at import, and again in main() when the chosen
+    data folder isn't there and this run uses this computer's instead (T.DATA_FALLBACK)."""
+    global CONFIG_DIR, CACHE_DIR, CONFIG_FILE, RELEASE_CACHE, PROJECT_CACHE, DEFS_CACHE, ICON_DIR, USER_ICON_DIR
+    CONFIG_DIR, CACHE_DIR = config_dirs()
+    CONFIG_FILE = CONFIG_DIR / "gui.json"
+    RELEASE_CACHE = CACHE_DIR / "releases.json"
+    PROJECT_CACHE = CACHE_DIR / "projects.json"    # {entry id: {"archived": bool, "checked": time}}
+    DEFS_CACHE = CACHE_DIR / "definitions.json"    # last emulator list downloaded from APP_REPO
+    ICON_DIR = CACHE_DIR / "icons"
+    USER_ICON_DIR = CONFIG_DIR / "icons"           # your own icons: <kind>_<key>.png, always used
+
+
+set_data_dirs()
 PROJECT_RECHECK = 7 * 86400                        # ask again whether a repository is archived weekly
-DEFS_CACHE = CACHE_DIR / "definitions.json"      # last emulator list downloaded from APP_REPO
 REMOTE_CHECK_EVERY = 24 * 3600                   # app update + emulator list: once a day
-ICON_DIR = CACHE_DIR / "icons"
-USER_ICON_DIR = CONFIG_DIR / "icons"               # your own icons: <kind>_<key>.png, always used
 AUTO_CHECK_AFTER = 6 * 3600        # re-check releases on start-up when older than this
 FRESH_FOR_DOWNLOAD = 3600          # a cached release older than this is re-fetched before downloading
 
@@ -296,8 +304,7 @@ DEFAULTS = {"root": "", "token": "", "keep_archived": 3, "old_versions": "archiv
             "favorites": [], "hidden": [], "last_remote_check": 0,
             "collection": "normal",      # normal / hoard_lite / hoard - what Download all / Update all cover
             "show_trivia": True,         # retro trivia in the banner
-            "theme": "snes",             # colour theme (THEMES)
-            "bios_folder": ""}           # folder the BIOS checker looks at
+            "theme": "snes"}             # colour theme (THEMES)
 # The rows under Settings > Download location: their titles and default folder names
 FOLDER_TITLES = {"emulator": "Emulators", **{k: s["title"] for k, s in T.SIDE_LISTS.items()}}
 FOLDER_DIRS = {"emulator": T.EMULATORS_DIR, **{k: s["dir"] for k, s in T.SIDE_LISTS.items()}}
@@ -322,7 +329,8 @@ HOST_OS, HOST_CPU, best_for_this_pc = T.HOST_OS, T.HOST_CPU, T.best_for_this_pc
 
 
 class Config(dict):
-    """The GUI's settings (~/.config/emu-tracker/gui.json)."""
+    """The GUI's settings (gui.json in the settings folder: ~/.config/emu-tracker/, or the data
+    folder chosen in Settings > App data)."""
 
     _root_for = (None, None)          # (chosen folder, its emulators folder), for root
 
@@ -332,11 +340,15 @@ class Config(dict):
             self.update(json.loads(CONFIG_FILE.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             pass
+        self.pop("bios_folder", None)    # setting of the BIOS checker (removed after 1.4.0)
 
     def save(self):
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        data = dict(self)
+        if T.token_kept_apart():         # settings on a drive or NAS, token kept on this computer
+            data.pop("token", None)      # (in github_token.txt only)
         tmp = CONFIG_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self, indent=2), encoding="utf-8")
+        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
         try:
             os.chmod(tmp, 0o600)         # holds the GitHub token (no effect on Windows)
         except OSError:
@@ -541,7 +553,6 @@ class Bridge(QObject):
     definitions = Signal(object, str)                 # data, error
     usage_ready = Signal(object)                      # {entry id: (current bytes, archived bytes)}
     trim_done = Signal(int, object)                   # versions removed, bytes freed
-    bios_done = Signal(object, str)                   # check_bios result, error
     move_done = Signal(str, int, object)              # kind, folders moved, problems (list of text)
 
 
@@ -640,7 +651,7 @@ def make_progress_cls(bridge, job_id, worker):
 # --------------------------------------------------------------------------
 class Worker:
     """Everything that runs in the background: release checks, downloads (a queue of jobs),
-    icons, disk usage, BIOS checks, app-update checks. Results go back to the window through
+    icons, disk usage, app-update checks. Results go back to the window through
     the Bridge signals; nothing here touches widgets."""
     def __init__(self, cfg, store, bridge):
         self.cfg, self.store, self.bridge = cfg, store, bridge
@@ -699,16 +710,6 @@ class Worker:
                 folder = e.folder(root)
                 out[e.id] = T.folder_usage(folder) if folder.is_dir() else (0, 0)
             self.bridge.usage_ready.emit(out)
-        self.fetch_pool.submit(run)
-
-    def check_bios(self, folder, refresh=False):
-        def run():
-            try:
-                with contextlib_quiet():
-                    roms = T.bios_database(refresh)
-                self.bridge.bios_done.emit(T.check_bios(folder, roms), "")
-            except Exception as e:
-                self.bridge.bios_done.emit(None, str(e))
         self.fetch_pool.submit(run)
 
     def move_folder(self, kind, old, new):
@@ -1270,7 +1271,7 @@ def stylesheet(head, body):
     QPushButton[small="true"] {{ padding: 2px 10px; font-size: 9pt; border-radius: 8px;
                                 border-bottom-width: 3px; }}
     QPushButton[small="true"]:pressed {{ border-bottom-width: 1px; padding-top: 4px; }}
-    QLineEdit, QSpinBox, QComboBox, QPlainTextEdit, QTableWidget, QTextBrowser, QTreeWidget {{
+    QLineEdit, QSpinBox, QComboBox, QPlainTextEdit, QTableWidget, QTextBrowser {{
         background: {c['field']}; border: 2px solid {c['edge']}; border-radius: 6px; padding: 4px;
         selection-background-color: {c['purple']}; selection-color: white; }}
     QLineEdit:focus, QSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus {{ border-color: {c['purple']}; }}
@@ -2199,7 +2200,7 @@ class ListPage(QWidget):
 # Settings page
 # --------------------------------------------------------------------------
 class SettingsPage(QWidget):
-    """The Settings tab: download location, GitHub token, old versions, what's shown, BIOS files,
+    """The Settings tab: download location, GitHub token, old versions, what's shown,
     downloads, appearance, backup and about. Most choices are saved as soon as they change
     (through MainWindow.set_option)."""
     def __init__(self, app):
@@ -2279,9 +2280,9 @@ class SettingsPage(QWidget):
         # token
         v = section("GITHUB API TOKEN",
                     "Optional, but recommended: without one GitHub allows 60 checks an hour, with "
-                    "one 5,000. Make one at github.com > Settings > Developer settings > Personal "
-                    "access tokens > Fine-grained tokens. Repository access: \"Public repositories "
-                    "(read-only)\"; no permissions needed.")
+                    "one 5,000. Create token opens GitHub's page for a new token, already filled in "
+                    "(public repositories, read-only, no permissions): sign in, press Generate token "
+                    "and paste it here.")
         row = QHBoxLayout()
         self.token_edit = QLineEdit(cfg["token"])
         self.token_edit.setEchoMode(QLineEdit.Password)
@@ -2291,9 +2292,13 @@ class SettingsPage(QWidget):
         show.toggled.connect(lambda on: self.token_edit.setEchoMode(QLineEdit.Normal if on else QLineEdit.Password))
         test = face(QPushButton("Test"), "y")
         test.clicked.connect(self.test_token)
+        create = face(QPushButton("Create token"), "x")
+        create.setToolTip("Opens github.com in your web browser")
+        create.clicked.connect(lambda: open_url(QUrl(T.token_create_url())))
         row.addWidget(self.token_edit, 1)
         row.addWidget(show)
         row.addWidget(test)
+        row.addWidget(create)
         v.addLayout(row)
         self.token_msg = QLabel("")
         self.token_msg.setWordWrap(True)
@@ -2345,26 +2350,6 @@ class SettingsPage(QWidget):
         self.extras.setChecked(bool(cfg["show_extras"]))
         self.extras.toggled.connect(lambda on: self.app.set_option("show_extras", on))
         v.addWidget(self.extras)
-
-        # BIOS files
-        v = section("BIOS FILES",
-                    "Check the BIOS / firmware files in your folder: which are good, which have the "
-                    "wrong name, which have the wrong contents (bad dump or another version) - and "
-                    "what each system can use. Only the list of known files is downloaded (from "
-                    "libretro); your files are just read.")
-        row = QHBoxLayout()
-        self.bios_edit = QLineEdit(cfg["bios_folder"])
-        self.bios_edit.setPlaceholderText("Your BIOS folder")
-        self.bios_edit.editingFinished.connect(
-            lambda: self.app.set_option("bios_folder", self.bios_edit.text().strip()))
-        bios_browse = flat(QPushButton("Browse..."))
-        bios_browse.clicked.connect(self.browse_bios)
-        self.bios_btn = face(QPushButton("Check"), "x")
-        self.bios_btn.clicked.connect(lambda: self.app.check_bios())
-        row.addWidget(self.bios_edit, 1)
-        row.addWidget(bios_browse)
-        row.addWidget(self.bios_btn)
-        v.addLayout(row)
 
         # performance
         v = section("DOWNLOADS")
@@ -2444,6 +2429,61 @@ class SettingsPage(QWidget):
         row.addStretch()
         v.addLayout(row)
 
+        # app data
+        v = section("APP DATA",
+                    "Where Emu Tracker keeps its settings, favourites, hidden entries and your own icons. "
+                    "Keep them with your collection, e.g. on an external drive or NAS, and another "
+                    "computer can use the same setup: choose the same folder here on that computer. "
+                    "(Your downloads go where Download location says.)")
+        loc = T.data_location()
+        row = QHBoxLayout()
+        self.data_edit = QLineEdit(loc["folder"])
+        self.data_edit.setReadOnly(True)
+        self.data_edit.setPlaceholderText(f"This computer: {T.default_app_dirs()[0]}")
+        data_browse = face(QPushButton("Browse..."), "x")
+        data_browse.clicked.connect(self.browse_data)
+        with_coll = QPushButton("With my collection")
+        with_coll.setToolTip(f"The {T.DATA_IN_COLLECTION} folder inside your main download folder")
+        with_coll.clicked.connect(self.data_with_collection)
+        here = QPushButton("This computer")
+        here.setToolTip("The usual place on this computer (the default)")
+        here.clicked.connect(lambda: self.set_data_choice(""))
+        row.addWidget(self.data_edit, 1)
+        row.addWidget(data_browse)
+        row.addWidget(with_coll)
+        row.addWidget(here)
+        v.addLayout(row)
+        form = QFormLayout()
+        self.data_token = QComboBox()
+        self.data_token.addItem("On this computer (recommended)", "computer")
+        self.data_token.addItem("With the app data", "data")
+        self.data_token.setCurrentIndex(max(0, self.data_token.findData(loc["token"])))
+        self.data_token.setFixedWidth(300)
+        self.data_cache = QComboBox()
+        self.data_cache.addItem("On this computer", "computer")
+        self.data_cache.addItem("With the app data", "data")
+        self.data_cache.setCurrentIndex(max(0, self.data_cache.findData(loc["cache"])))
+        self.data_cache.setFixedWidth(300)
+        self.data_cache.setToolTip("Release information and icons. They can always be downloaded again;\n"
+                                   "on this computer they load faster than from a network share.")
+        form.addRow("GitHub token:", self.data_token)
+        form.addRow("Cache (release info, icons):", self.data_cache)
+        v.addLayout(form)
+        row = QHBoxLayout()
+        apply_data = face(QPushButton("Apply and restart"), "y")
+        apply_data.clicked.connect(lambda: self.app.change_data_location(
+            self.data_edit.text().strip(), self.data_token.currentData(), self.data_cache.currentData()))
+        row.addWidget(apply_data)
+        self.data_msg = QLabel("")
+        self.data_msg.setWordWrap(True)
+        row.addWidget(self.data_msg, 1)
+        v.addLayout(row)
+        self.set_data_choice(loc["folder"])
+        if T.DATA_FALLBACK:
+            self.data_msg.setText(f"{loc['folder']} isn't there, so this computer's settings are used this "
+                                  f"time. Connect the drive and restart, or choose This computer to stop using it.")
+            self.data_msg.setStyleSheet(f"color:{C['red']}; font-weight:bold;")
+
         # about
         v = section("ABOUT")
         about = QLabel(
@@ -2507,14 +2547,29 @@ class SettingsPage(QWidget):
             edit.setPlaceholderText(f"Default: {Path(master) / FOLDER_DIRS[kind]}" if master else
                                     f"Default: <main folder>/{FOLDER_DIRS[kind]}")
 
-    def browse_bios(self):
-        d = pick_directory(self, "Choose your BIOS folder", self.bios_edit.text() or str(Path.home()))
-        if d:
-            self.bios_edit.setText(d)
-            self.app.set_option("bios_folder", d)
-
     def save_token(self):
         self.app.set_token(self.token_edit.text().strip())
+
+    def set_data_choice(self, folder):
+        """Show a data folder choice ("" = this computer); nothing moves until Apply and restart."""
+        self.data_edit.setText(folder)
+        for combo in (self.data_token, self.data_cache):
+            combo.setEnabled(bool(folder))       # with the data on this computer, so are they
+            if not folder:
+                combo.setCurrentIndex(0)
+
+    def browse_data(self):
+        d = pick_directory(self, "Choose a folder for Emu Tracker's data",
+                           self.data_edit.text() or str(self.app.cfg.chosen or Path.home()))
+        if d:
+            self.set_data_choice(d)
+
+    def data_with_collection(self):
+        chosen = self.app.cfg.chosen
+        if not chosen:
+            QMessageBox.information(self, APP_NAME, "Choose a download location first (Download location above).")
+            return
+        self.set_data_choice(str(chosen / T.DATA_IN_COLLECTION))
 
     def test_token(self):
         self.save_token()
@@ -2847,85 +2902,6 @@ class NotesDialog(QDialog):
 
 
 # --------------------------------------------------------------------------
-# BIOS check results (Settings > BIOS files)
-# --------------------------------------------------------------------------
-class BiosDialog(QDialog):
-    """The BIOS check: a row per system (good / to fix / nothing), its files underneath."""
-    LABELS = {"ok": "Good", "renamed": "Right file, other name - rename or copy it to {name}",
-              "wrong": "Wrong contents (bad dump or another version)", "alias": "Same file, another name {name}",
-              "missing": "Missing"}
-
-    def __init__(self, parent, folder, result):
-        super().__init__(parent)
-        self.setWindowTitle("BIOS files")
-        self.resize(900, 640)
-        self.result, self.refresh_wanted = result, False
-        lay = QVBoxLayout(self)
-        counts = [T.bios_summary(files) for files in result.values()]
-        good = sum(1 for g, _r, _w in counts if g)
-        fix_r, fix_w = sum(r for _g, r, _w in counts), sum(w for _g, _r, w in counts)
-        head = QLabel(f"{_esc(folder)}<br><b>{good}</b> system(s) with a good BIOS file"
-                      + (f" · <b>{fix_r}</b> to rename" if fix_r else "")
-                      + (f" · <b>{fix_w}</b> with the wrong contents" if fix_w else ""))
-        head.setWordWrap(True)
-        lay.addWidget(head)
-        self.show_all = QCheckBox("Also show systems with nothing found (and what they can use)")
-        self.show_all.toggled.connect(self.fill)
-        lay.addWidget(self.show_all)
-        self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["System / file", "Status", "In your folder"])
-        self.tree.setColumnWidth(0, 330)
-        self.tree.setColumnWidth(1, 300)
-        lay.addWidget(self.tree, 1)
-        credit = QLabel(f"List of known files: libretro's <a href='{T.BIOS_DAT_PAGE}'>System.dat</a> "
-                        "(updated weekly). Emulators that aren't libretro cores may want other names or folders.")
-        credit.setObjectName("muted")
-        credit.setWordWrap(True)
-        credit.setOpenExternalLinks(False)
-        credit.linkActivated.connect(lambda url: open_url(QUrl(url)))
-        lay.addWidget(credit)
-        bb = QDialogButtonBox(QDialogButtonBox.Close)
-        again = bb.addButton("Get the latest list and check again", QDialogButtonBox.ActionRole)
-        again.clicked.connect(self.refresh)
-        bb.rejected.connect(self.reject)
-        lay.addWidget(bb)
-        self.fill()
-
-    def refresh(self):
-        self.refresh_wanted = True
-        self.accept()
-
-    def fill(self):
-        """(Re)build the list: a row per system with its summary, its files underneath (what needs
-        doing first). Systems with nothing found only when "Also show..." is ticked."""
-        self.tree.clear()
-        colour = {"ok": C["green"], "renamed": C["blue"], "wrong": C["red"], "alias": C["muted"],
-                  "missing": C["muted"]}
-        for system in sorted(self.result):
-            files = self.result[system]
-            good, renamed, wrong = T.bios_summary(files)
-            if not (good or renamed or wrong) and not self.show_all.isChecked():
-                continue
-            parts = ([f"{good} good"] if good else ["nothing good yet"]) + \
-                    ([f"{renamed} to rename"] if renamed else []) + ([f"{wrong} wrong"] if wrong else [])
-            top = QTreeWidgetItem([system, ", ".join(parts), ""])
-            top.setForeground(1, QColor(C["red"] if wrong else C["blue"] if renamed else
-                                        C["green"] if good else C["muted"]))
-            f = top.font(0)
-            f.setBold(True)
-            top.setFont(0, f)
-            order = ("wrong", "renamed", "ok", "alias", "missing")      # what needs doing first
-            for item in sorted(files, key=lambda f: order.index(f["status"])):
-                st = item["status"]
-                child = QTreeWidgetItem([item["name"], self.LABELS[st].format(name=item["name"]), item["path"]])
-                child.setForeground(1, QColor(colour[st]))
-                child.setToolTip(1, child.text(1))
-                top.addChild(child)
-            self.tree.addTopLevelItem(top)
-            top.setExpanded(bool(renamed or wrong))
-
-
-# --------------------------------------------------------------------------
 # Add a custom emulator, launcher or ROM tool
 # --------------------------------------------------------------------------
 class CustomDialog(QDialog):
@@ -3143,7 +3119,6 @@ class MainWindow(QMainWindow):
         b.usage_ready.connect(self.on_usage)
         b.trim_done.connect(self.on_trim_done)
         b.move_done.connect(self.on_move_done)
-        b.bios_done.connect(self.on_bios_done)
         self.usage = {}
         b.verify_done.connect(self.on_verify_done)
         b.token_checked.connect(lambda ok, msg: self.settings_page.token_result(ok, msg))
@@ -3513,6 +3488,106 @@ class MainWindow(QMainWindow):
     EXPORT_KEYS = {"keep_archived": int, "old_versions": str, "show_oses": list, "show_extras": bool,
                    "jobs": int, "channels": dict, "unpack": (bool, type(None)), "favorites": list,
                    "hidden": list, "theme": str}
+
+    def change_data_location(self, folder, token, cache):
+        """Settings > App data > Apply and restart: copy the app's data to the chosen place
+        ("" = this computer), point T.DATA_POINTER at it, then restart to use it."""
+        home = T.default_app_dirs()[0]
+        folder = str(Path(folder).expanduser()) if folder else ""
+        if folder and Path(folder).resolve() == home.resolve():
+            folder = ""                                   # that IS this computer's folder
+        if not folder:
+            token = cache = "computer"
+        old = T.data_location()
+        if {"folder": folder, "token": token, "cache": cache} == old and not T.DATA_FALLBACK:
+            self.statusBar().showMessage("The app data is already there - nothing to change.", 6000)
+            return
+        if any(not r.done for r in self.bottom.jobs.values()):
+            QMessageBox.information(self, APP_NAME, "Emu Tracker restarts to use the new place. "
+                                    "Let the downloads finish (or cancel them) first.")
+            return
+        dest = Path(folder) if folder else home
+        token_away = bool(folder) and token == "data"
+        if token_away and not (old["folder"] and old["token"] == "data" and Path(old["folder"]).expanduser() == dest):
+            box = QMessageBox(QMessageBox.Warning, APP_NAME, "Keep the GitHub token with the app data?")
+            box.setInformativeText(
+                f"It will be saved in {dest}.\n\n"
+                "External drives and network shares often can't keep a file private: anyone who can open "
+                "that folder, or who has the drive, can read the token and use it as you. A token made "
+                "with Create token can only read public repositories, but it is still yours.\n\n"
+                "Keep it on this computer unless you need it to move with the settings.")
+            keep = box.addButton("Keep it on this computer", QMessageBox.RejectRole)
+            box.addButton("Move it anyway", QMessageBox.AcceptRole)
+            box.setDefaultButton(keep)
+            box.exec()
+            if box.clickedButton() is keep:
+                token, token_away = "computer", False
+        try:
+            dest.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            QMessageBox.warning(self, APP_NAME, f"Couldn't use {dest}:\n{e}")
+            return
+        use_existing = False
+        if (dest / "gui.json").is_file() and dest.resolve() != CONFIG_DIR.resolve():
+            box = QMessageBox(QMessageBox.Question, APP_NAME, f"{dest} already has Emu Tracker settings.")
+            box.setInformativeText("They may be from another computer, or from before. Use the settings "
+                                   "that are there, or replace them with the ones you're using now?")
+            use = box.addButton("Use them", QMessageBox.AcceptRole)
+            replace = box.addButton("Replace them", QMessageBox.DestructiveRole)
+            box.addButton(QMessageBox.Cancel)
+            box.exec()
+            if box.clickedButton() not in (use, replace):
+                return
+            use_existing = box.clickedButton() is use
+        new_cache = dest / "cache" if (folder and cache == "data") else T.default_app_dirs()[1]
+        old_token = T.token_file()
+        new_token = (dest if token_away else home) / T.TOKEN_FILE
+        try:
+            if not use_existing:
+                data = dict(self.cfg)
+                if folder and not token_away:
+                    data.pop("token", None)       # the token stays on this computer
+                T.write_safely(dest / "gui.json", json.dumps(data, indent=2), private=True)
+                if USER_ICON_DIR.is_dir():
+                    shutil.copytree(USER_ICON_DIR, dest / "icons", dirs_exist_ok=True)
+            if self.cfg["token"] and new_token != old_token and not (use_existing and new_token.is_file()):
+                T._write_private(new_token, T.TOKEN_TEMPLATE + self.cfg["token"] + "\n")
+        except OSError as e:
+            QMessageBox.warning(self, APP_NAME, f"Couldn't copy the app data to {dest}:\n{e}\n\nNothing was changed.")
+            return
+        if new_cache.resolve() != CACHE_DIR.resolve() and CACHE_DIR.is_dir():
+            try:                                   # only a cache: if it fails it is rebuilt
+                shutil.copytree(CACHE_DIR, new_cache, dirs_exist_ok=True)
+            except (OSError, shutil.Error) as e:
+                print(f"!! couldn't copy the cache to {new_cache}: {e}")
+        T.save_data_location(folder, token, cache)
+        # a token left on a drive or share it no longer belongs on: remove it
+        if new_token != old_token and old_token.parent.resolve() != home.resolve():
+            with contextlib.suppress(OSError):
+                old_token.unlink()
+        QMessageBox.information(self, APP_NAME, "Emu Tracker will restart now to use "
+                                + (str(dest) if folder else "this computer's folder") + ".")
+        self.restart_app()
+
+    def restart_app(self):
+        """Start a new Emu Tracker and close this one (e.g. after the data folder changed: the
+        folders are read once, at start). If it can't be started, ask the user to do it."""
+        from PySide6.QtCore import QProcess
+        proc = QProcess()
+        if os.environ.get("APPIMAGE"):                    # the AppImage file itself
+            proc.setProgram(os.environ["APPIMAGE"])
+            proc.setArguments(sys.argv[1:])
+            _clean_process_env(proc)
+        elif getattr(sys, "frozen", False):               # PyInstaller builds (Windows, macOS)
+            proc.setProgram(sys.executable)
+            proc.setArguments(sys.argv[1:])
+        else:                                            # from source, .deb / .rpm / Nix ...
+            proc.setProgram(sys.executable)
+            proc.setArguments([str(Path(__file__).resolve()), *sys.argv[1:]])
+        started = proc.startDetached()
+        if not (started[0] if isinstance(started, tuple) else started):
+            QMessageBox.information(self, APP_NAME, "Please open Emu Tracker again to finish.")
+        self.close()
 
     def export_settings(self):
         """Save settings, favourites, custom emulators and the download location to a JSON file
@@ -3900,28 +3975,6 @@ class MainWindow(QMainWindow):
         self.settings_page.trim_btn.setEnabled(False)
         self.worker.trim(keep)
 
-    def check_bios(self, refresh=False):
-        folder = self.settings_page.bios_edit.text().strip()
-        if not folder or not Path(folder).expanduser().is_dir():
-            QMessageBox.information(self, APP_NAME, "Choose your BIOS folder first (Browse...).")
-            return
-        self.set_option("bios_folder", folder)
-        self._bios_folder = str(Path(folder).expanduser())
-        self.settings_page.bios_btn.setEnabled(False)
-        self.settings_page.bios_btn.setText("Checking...")
-        self.worker.check_bios(self._bios_folder, refresh)
-
-    def on_bios_done(self, result, err):
-        self.settings_page.bios_btn.setEnabled(True)
-        self.settings_page.bios_btn.setText("Check")
-        if err:
-            QMessageBox.warning(self, APP_NAME, f"Couldn't check the BIOS files:\n{err}")
-            return
-        dlg = BiosDialog(self, self._bios_folder, result)
-        dlg.exec()
-        if dlg.refresh_wanted:
-            self.check_bios(refresh=True)
-
     def on_trim_done(self, n, freed):
         self.settings_page.trim_btn.setEnabled(True)
         if n < 0:
@@ -3963,6 +4016,32 @@ Usage:
 """
 
 
+def check_data_folder():
+    """At start: if the app's data was moved to a folder that isn't there now (drive not
+    connected, NAS offline...), say so: try again, use this computer's settings this time
+    (T.DATA_FALLBACK), or quit (False)."""
+    while (missing := T.data_folder_missing()):
+        box = QMessageBox(QMessageBox.Warning, APP_NAME,
+                          f"Emu Tracker keeps its settings in\n{missing}\nbut that folder isn't there.")
+        box.setInformativeText("Is the drive connected, or the network share available?\n\n"
+                               "Using this computer's settings is for this time only: next time Emu "
+                               "Tracker looks for the folder again. To stop using it, choose "
+                               "Settings > App data > This computer.")
+        retry = box.addButton("Try again", QMessageBox.AcceptRole)
+        local = box.addButton("Use this computer's settings", QMessageBox.ActionRole)
+        box.addButton("Quit", QMessageBox.RejectRole)
+        box.setDefaultButton(retry)
+        box.exec()
+        if box.clickedButton() is retry:
+            continue
+        if box.clickedButton() is local:
+            T.DATA_FALLBACK = True
+            set_data_dirs()
+            return True
+        return False
+    return True
+
+
 def main():
     """Start the app: handle --version / --help / cli, pick the desktop's file dialogs, then build
     the window and run until it's closed."""
@@ -3990,10 +4069,17 @@ def main():
     if icon:
         app.setWindowIcon(QIcon(str(icon)))
     app.setStyle("Fusion")
-    apply_theme(Config().get("theme", DEFAULT_THEME))
-    app.setPalette(light_palette())         # keep everything light, even under a dark system theme
     head, body = pick_font()
-    app.setStyleSheet(stylesheet(head, body))
+
+    def style_app():
+        apply_theme(Config().get("theme", DEFAULT_THEME))
+        app.setPalette(light_palette())     # keep everything light, even under a dark system theme
+        app.setStyleSheet(stylesheet(head, body))
+    style_app()
+    if not check_data_folder():
+        return
+    if T.DATA_FALLBACK:
+        style_app()                         # this computer's settings may have another theme
     win = MainWindow(QFont(head))
     win.show()
     sys.exit(app.exec())

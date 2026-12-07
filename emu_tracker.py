@@ -20,7 +20,6 @@ QUICK START
     python emu_tracker.py --list       show what you have
     python emu_tracker.py --verify     check every downloaded / archived file is intact
     python emu_tracker.py --usage      how much space each emulator uses
-    python emu_tracker.py --bios DIR   check the BIOS files in a folder
     README.txt (written into the emulators folder) lists every command and option.
 
 
@@ -95,7 +94,6 @@ CODE MAP (sections, in order)
   Sources              one fetch_* function per kind of download site -> FETCHERS;
                        release notes, project_page, project_archived, release_page
   Online list          definitions as data: validate / apply, check_online (daily)
-  BIOS checker         bios_database (libretro System.dat), check_bios (--bios)
   Custom entries       custom_emulators.json (and _launchers / _tools), add_custom_emulator
                        (--add-github / --add-link [--add-as launcher|tool])
   Download / files     download_part (resume + verify), archive_or_delete, checksums.sha256,
@@ -177,6 +175,8 @@ C64, C128, VIC20, PET, PLUS4 = ("Commodore 64", "Commodore 128", "Commodore VIC-
                                 "Commodore Plus/4 / C16")
 ARCADE, CPS = "Arcade (many boards)", "Capcom CPS-1 / CPS-2 / CPS-3 (arcade)"
 DOS, INTV = "MS-DOS PC", "Mattel Intellivision"
+AMIGA, PC_VINTAGE = "Commodore Amiga", "IBM PC compatibles (vintage hardware)"
+MODEL3, FLASH = "Sega Model 3 (arcade)", "Adobe Flash"
 LIBRETRO_SYSTEMS = "Many systems (through libretro cores)"
 
 # --------------------------------------------------------------------------
@@ -369,6 +369,49 @@ EMULATORS = {
                     "page": "https://www.virtualdub.org/altirra.html",
                     "link_re": r"/downloads/Altirra-(\d+\.\d+)(?:-ARM64|-src)?\.(?:zip|7z)",
                     "systems": [ATARI8, ATARI5200]},
+    # --- Added Dec 2026 (all active in the last year) ---
+    # drhelius' emulators share Gearsystem's file names (.mcpb = MCP server bundles for AI assistants)
+    "gearboy":     {"name": "Gearboy",     "source": "github", "repo": "drhelius/Gearboy",
+                    "extra_re": [("unsorted", r"\.mcpb$")], "systems": [GB, GBC]},
+    "geargrafx":   {"name": "Geargrafx",   "source": "github", "repo": "drhelius/Geargrafx",
+                    "extra_re": [("unsorted", r"\.mcpb$")], "systems": [PCE, PCECD, SGX]},
+    "gearcoleco":  {"name": "Gearcoleco",  "source": "github", "repo": "drhelius/Gearcoleco",
+                    "extra_re": [("unsorted", r"\.mcpb$")], "systems": [COLECO]},
+    "gearlynx":    {"name": "Gearlynx",    "source": "github", "repo": "drhelius/Gearlynx",
+                    "extra_re": [("unsorted", r"\.mcpb$")], "systems": [LYNX]},
+    "hades":       {"name": "Hades",       "source": "github", "repo": "hades-emu/Hades",
+                    "systems": [GBA]},
+    "fceux":       {"name": "FCEUX",       "source": "github", "repo": "TASEmulators/fceux",
+                    "systems": [NES]},
+    "melonds_android": {"name": "melonDS Android", "source": "github",
+                    "repo": "rafaelvcaetano/melonDS-android", "systems": [NDS]},
+    # Hydra: macOS only for now (Arm / x86 SwiftUI builds)
+    "hydra":       {"name": "Hydra",       "source": "github", "repo": "SamoZ256/hydra",
+                    "default_os": "macOS", "systems": [SWITCH], "note": "early development; macOS only"},
+    "jgenesis":    {"name": "jgenesis",    "source": "github", "repo": "jsgroth/jgenesis",
+                    "systems": [MD, SCD, S32X, SMS, GG, SG1000, NES, SNES, GB, GBC, GBA]},
+    # Supermodel publishes a dated build for every change
+    "supermodel":  {"name": "Supermodel",  "source": "github", "repo": "trzy/Supermodel",
+                    "systems": [MODEL3]},
+    "xenia_canary": {"name": "Xenia Canary", "source": "github",
+                    "repo": "xenia-canary/xenia-canary-releases", "systems": [X360]},
+    "xenia_edge":  {"name": "Xenia Edge",  "source": "github", "repo": "has207/xenia-edge",
+                    "systems": [X360], "note": "fork of Xenia Canary"},
+    # DOSBox-X: mingw / vsbuild / hx-dos files don't say "win"
+    "dosbox_x":    {"name": "DOSBox-X",    "source": "github", "repo": "joncampbell123/dosbox-x",
+                    "default_os": "Windows", "systems": [DOS], "note": "also Windows 9x and PC-98"},
+    "86box":       {"name": "86Box",       "source": "github", "repo": "86Box/86Box",
+                    "systems": [PC_VINTAGE]},
+    "amiberry":    {"name": "Amiberry",    "source": "github", "repo": "BlitterStudio/amiberry",
+                    "extra_re": [("source", r"sources\.tar")], "systems": [AMIGA]},
+    "applewin":    {"name": "AppleWin",    "source": "github", "repo": "AppleWin/AppleWin",
+                    "default_os": "Windows", "systems": [APPLE2]},
+    "zesarux":     {"name": "ZEsarUX",     "source": "github", "repo": "chernandezba/zesarux",
+                    "exclude": r"^(LEEME|README|MD5SUM)$",       # text files without an extension
+                    "systems": [ZX], "note": "also other Sinclair, Amstrad and 8-bit computers"},
+    # Ruffle: occasional stable releases, a nightly build (pre-release) almost every day
+    "ruffle":      {"name": "Ruffle",      "source": "github", "repo": "ruffle-rs/ruffle",
+                    "systems": [FLASH]},
 }
 
 # --------------------------------------------------------------------------
@@ -400,6 +443,22 @@ LAUNCHERS = {
                   "platforms": "Android", "about": "Android launcher for RomM (self-hosted ROM library)"},
     "iisu":      {"name": "iiSU",      "source": "github", "repo": "iisu-network/iiSU",
                   "platforms": "Android", "about": "Android launcher (alpha)"},
+    # Pegasus: the rolling "continuous" build (its tagged releases stopped in 2024)
+    "pegasus":   {"name": "Pegasus",   "source": "github", "repo": "mmatyas/pegasus-frontend",
+                  "tag": "continuous", "default_os": "Linux",     # x11 / Raspberry Pi / ODROID builds
+                  "platforms": "Windows, Linux, Android", "about": "customisable game launcher (alpha)"},
+    "attractplus": {"name": "Attract-Mode Plus", "source": "github", "repo": "oomek/attractplus",
+                  "platforms": "Windows, macOS, Linux", "about": "arcade-style frontend for cabinets and TVs"},
+    "retrodeck": {"name": "RetroDECK", "source": "github", "repo": "RetroDECK/RetroDECK",
+                  "exclude": r"Artifact|\.sha$",                  # build artifacts for its updater
+                  "platforms": "Linux", "about": "all-in-one emulation suite (Flatpak), made for the Steam Deck"},
+    "shadps4_qtlauncher": {"name": "shadPS4 Qt Launcher", "source": "github",
+                  "repo": "shadps4-emu/shadps4-qtlauncher",
+                  "platforms": "Windows, macOS, Linux", "about": "game list and launcher for shadPS4"},
+    "lemuroid":  {"name": "Lemuroid",  "source": "github", "repo": "Swordfish90/Lemuroid",
+                  "platforms": "Android", "about": "Android frontend with built-in libretro emulators"},
+    "winlator":  {"name": "Winlator",  "source": "github", "repo": "brunodev85/winlator",
+                  "platforms": "Android", "about": "runs Windows games on Android (Wine + Box64)"},
 }
 for _cfg in LAUNCHERS.values():
     _cfg.update(kind="launcher", nightly_dir="pre-release", nightly_label="pre-release")
@@ -431,6 +490,39 @@ TOOLS = {
     "sabretools":  {"name": "SabreTools", "source": "github", "repo": "SabreTools/SabreTools",
                     "exclude": r"\.s?nupkg$", "platforms": "Windows, macOS, Linux",
                     "about": "converts, merges, splits and compares DAT files (command line)"},
+    "emudeck":     {"name": "EmuDeck", "source": "github", "repo": "EmuDeck/emudeck-electron",
+                    "platforms": "Windows, Linux",
+                    "about": "installs and configures emulators (Steam Deck / PC)"},
+    "steam_rom_manager": {"name": "Steam ROM Manager", "source": "github",
+                    "repo": "SteamGridDB/steam-rom-manager", "platforms": "Windows, macOS, Linux",
+                    "about": "adds ROMs and emulators to your Steam library, with artwork"},
+    "boilr":       {"name": "BoilR", "source": "github", "repo": "PhilipK/BoilR",
+                    "platforms": "Windows, Linux",
+                    "about": "adds games from other launchers and emulators to your Steam library"},
+    "skyscraper":  {"name": "Skyscraper", "source": "github", "repo": "Gemba/skyscraper",
+                    "platforms": "Linux", "about": "scrapes artwork and game info for frontends (command line)"},
+    "namdhc":      {"name": "namDHC", "source": "github", "repo": "umageddon/namDHC",
+                    "default_os": "Windows", "platforms": "Windows",
+                    "about": "converts disc images to and from CHD in batches (chdman with a window)"},
+    "psxpackager": {"name": "PSXPackager", "source": "github", "repo": "RupertAvery/PSXPackager",
+                    "default_os": "Windows",                       # PsxPackagerGUI.zip
+                    "platforms": "Windows, macOS, Linux",
+                    "about": "converts PlayStation disc images to PBP and back"},
+    "extract_xiso": {"name": "extract-xiso", "source": "github", "repo": "XboxDev/extract-xiso",
+                    "platforms": "Windows, macOS, Linux",
+                    "about": "creates and extracts Xbox ISO images (command line)"},
+    "repackinator": {"name": "Repackinator", "source": "github", "repo": "Team-Resurgent/Repackinator",
+                    "exclude": r"\.nfo$", "platforms": "Windows, macOS, Linux",
+                    "about": "converts Xbox games to CCI / CSO and keeps them organised"},
+    "nsz":         {"name": "nsz", "source": "github", "repo": "nicoboss/nsz",
+                    "platforms": "Windows, macOS, Linux",
+                    "about": "compresses and decompresses Switch game files (NSZ / XCZ)"},
+    "rahasher":    {"name": "RAHasher", "source": "github", "repo": "RetroAchievements/RALibretro",
+                    "platforms": "Windows, Linux",
+                    "about": "RetroAchievements' tool that checks which ROMs it supports (command line)"},
+    "rom_properties": {"name": "ROM Properties", "source": "github", "repo": "GerbilSoft/rom-properties",
+                    "default_os": "Windows", "platforms": "Windows",
+                    "about": "shows ROM details and icons in Windows Explorer"},
 }
 for _cfg in TOOLS.values():
     _cfg.update(kind="tool", nightly_dir="pre-release", nightly_label="pre-release")
@@ -669,8 +761,8 @@ def http_open(url, retries=2, timeout=20, plain_ua=False, extra_headers=None):
     raise last
 
 
-def app_dirs():
-    """(settings folder, cache folder) of the desktop app, in each OS's usual place:
+def default_app_dirs():
+    """(settings folder, cache folder) on this computer, in each OS's usual place:
     Linux    ~/.config/emu-tracker            ~/.cache/emu-tracker      (XDG_* respected)
     Windows  %APPDATA%\\Emu Tracker           %LOCALAPPDATA%\\Emu Tracker\\cache
     macOS    ~/Library/Application Support/Emu Tracker   ~/Library/Caches/Emu Tracker"""
@@ -683,6 +775,91 @@ def app_dirs():
         return home / "Library" / "Application Support" / "Emu Tracker", home / "Library" / "Caches" / "Emu Tracker"
     return (Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "emu-tracker",
             Path(os.environ.get("XDG_CACHE_HOME") or home / ".cache") / "emu-tracker")
+
+
+# Where the app keeps its data. By default everything is on this computer (default_app_dirs).
+# The app can keep it somewhere else instead - e.g. with the collection on an external drive
+# or NAS, so another computer picks up the same settings. Where it went is written in a small
+# file that always stays in this computer's settings folder (it can't be kept with the data:
+# it's how the data is found):
+#   data_location.json  {"folder": "<path>" or "" (this computer),
+#                        "token": "computer" | "data",   where the GitHub token is kept
+#                        "cache": "computer" | "data"}   where release info and icons are cached
+# The token stays on this computer unless chosen otherwise: shared drives often can't keep a
+# file private.
+DATA_POINTER = "data_location.json"
+DATA_DEFAULTS = {"folder": "", "token": "computer", "cache": "computer"}
+DATA_IN_COLLECTION = "app-data"     # "With my collection": <main download folder>/app-data
+DATA_FALLBACK = False               # True: the data folder isn't there; this run uses this computer's
+
+
+def data_location():
+    """The app's data location (see DATA_POINTER), with defaults filled in."""
+    loc = dict(DATA_DEFAULTS)
+    try:
+        saved = json.loads((default_app_dirs()[0] / DATA_POINTER).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return loc
+    if isinstance(saved, dict):
+        if isinstance(saved.get("folder"), str):
+            loc["folder"] = saved["folder"].strip()
+        for key in ("token", "cache"):
+            if saved.get(key) in ("computer", "data"):
+                loc[key] = saved[key]
+    return loc
+
+
+def save_data_location(folder, token="computer", cache="computer"):
+    """Choose where the app keeps its data ("" = this computer). Only writes the pointer:
+    moving the files is the app's job (it copies them first, then restarts)."""
+    loc = {"folder": str(folder or ""), "token": token, "cache": cache}
+    write_safely(default_app_dirs()[0] / DATA_POINTER, json.dumps(loc, indent=2) + "\n")
+
+
+def data_folder():
+    """The folder chosen for the app's data, or None when it's this computer's (the default,
+    or for this run only, because the chosen folder isn't there - DATA_FALLBACK)."""
+    folder = data_location()["folder"]
+    if not folder or DATA_FALLBACK:
+        return None
+    return Path(folder).expanduser()
+
+
+def data_folder_missing():
+    """The data folder that was chosen, if it isn't there now (drive not connected, NAS
+    offline...); else None."""
+    folder = data_location()["folder"]
+    if folder and not Path(folder).expanduser().is_dir():
+        return Path(folder).expanduser()
+    return None
+
+
+def app_dirs():
+    """(settings folder, cache folder) the app uses: this computer's (default_app_dirs), or
+    the chosen data folder, with the cache in its cache/ folder if that was chosen too."""
+    settings, cache = default_app_dirs()
+    folder = data_folder()
+    if folder is not None:
+        settings = folder
+        if data_location()["cache"] == "data":
+            cache = folder / "cache"
+    return settings, cache
+
+
+
+def token_create_url():
+    """GitHub's page for a new fine-grained token, filled in for Emu Tracker: a name (with this
+    computer's, as token names must be unique), a description and an expiry of a year. GitHub's
+    defaults do the rest: public repositories, read-only, no permissions."""
+    name = f"Emu Tracker ({platform.node() or 'this computer'})"[:40]
+    query = urllib.parse.urlencode({"name": name, "expires_in": 366,
+                                    "description": "Emu Tracker: checks emulator releases (read-only)"})
+    return f"https://github.com/settings/personal-access-tokens/new?{query}"
+
+def token_kept_apart():
+    """True when the settings are away from this computer but the token stays here - then the
+    app must not keep a copy of the token in its settings file (gui.json) either."""
+    return data_folder() is not None and data_location()["token"] == "computer"
 
 
 def app_folder_setting(key="root"):
@@ -866,10 +1043,11 @@ TOKEN_TEMPLATE = """# GitHub token for Emu Tracker - the app and the command lin
 
 
 def token_file():
-    """Where the GitHub token is kept: github_token.txt in the app's settings folder
-    (e.g. ~/.config/emu-tracker/), shared by the app and the command line. Never in the
-    download folder, which may be on a shared drive."""
-    return app_dirs()[0] / TOKEN_FILE
+    """Where the GitHub token is kept: github_token.txt in this computer's settings folder
+    (e.g. ~/.config/emu-tracker/), shared by the app and the command line. Only if the user
+    chose to keep it with the app's data (Settings > App data, after a warning) is it in the
+    data folder, which may be on a shared drive."""
+    return (default_app_dirs()[0] if token_kept_apart() else app_dirs()[0]) / TOKEN_FILE
 
 
 def write_safely(path, text, private=False):
@@ -1030,6 +1208,9 @@ def detect_os(name, default=None):
     # iOS before Linux: jailbreak builds ship as ".deb" (e.g. ...iphoneos-arm.deb)
     if re.search(r"\.ipa$|iphoneos|(?<![a-z])ios(?![a-z])", n):
         return "iOS"
+    # Builds for operating systems the app doesn't list (FreeBSD's .pkg isn't a Mac installer)
+    if re.search(r"(?<![a-z])(?:free|open|net)?bsd(?![a-z])|freebsd|haiku", n):
+        return None
     # macOS before Windows: "darwin" contains "win". "mac" must be a word of its own
     # (mac, macos, mac64, _mac.zip...) so names like "machine" don't count.
     if re.search(r"(?<![a-z])mac(?:os)?(?![a-z])|osx|darwin|cocoa|\.dmg$|\.pkg$", n):
@@ -2034,152 +2215,6 @@ def apply_definitions(data):
                 cur.update(cfg)          # in place: anything holding this dict sees the change
                 changed.append(key)
     return added, changed, problems
-
-
-# --------------------------------------------------------------------------
-# BIOS checker: which BIOS / firmware files in your folder are good, misnamed or damaged.
-# The list of known files (names, sizes, checksums) is libretro's System.dat, downloaded
-# at most weekly and cached. Nothing is ever downloaded except that list.
-# --------------------------------------------------------------------------
-BIOS_DAT_URL = "https://raw.githubusercontent.com/libretro/libretro-database/master/dat/System.dat"
-BIOS_DAT_PAGE = "https://github.com/libretro/libretro-database/blob/master/dat/System.dat"
-BIOS_DAT_EVERY = 7 * 86400
-BIOS_MAX_SIZE = 256 * 1024 ** 2   # bigger files aren't BIOS files: not read
-
-
-def parse_bios_dat(text):
-    """[{"system", "name", "size", "md5"}] from a clrmamepro .dat like libretro's System.dat,
-    where each system starts with a `comment "<system>"` line."""
-    roms, system = [], ""
-    for line in text.splitlines():
-        line = line.strip()
-        m = re.match(r'comment\s+"(.+)"$', line)
-        if m:
-            system = m.group(1)
-            continue
-        m = re.match(r'rom\s*\(\s*name\s+("([^"]+)"|(\S+))(?:\s+size\s+(\d+))?.*?\bmd5\s+([0-9a-fA-F]{32})', line)
-        if m and system:
-            roms.append({"system": system, "name": m.group(2) or m.group(3),
-                         "size": int(m.group(4)) if m.group(4) else None, "md5": m.group(5).lower()})
-    return roms
-
-
-def bios_database(refresh=False):
-    """The known BIOS files (see parse_bios_dat): from the cache, downloaded again when it is
-    over a week old (or refresh=True). A failed download falls back to the cached copy."""
-    cache = app_dirs()[1] / "bios_system.dat"
-    try:
-        fresh = time.time() - cache.stat().st_mtime < BIOS_DAT_EVERY
-    except OSError:
-        fresh = False
-    if refresh or not fresh:
-        try:
-            text = get_text(BIOS_DAT_URL)
-            if parse_bios_dat(text):
-                cache.parent.mkdir(parents=True, exist_ok=True)
-                cache.write_text(text, encoding="utf-8")
-        except Exception as e:
-            if not cache.exists():
-                raise RuntimeError(f"couldn't download the list of BIOS files: {e}")
-            print(f"(couldn't update the list of BIOS files, using the saved one: {e})")
-    return parse_bios_dat(cache.read_text(encoding="utf-8"))
-
-
-def check_bios(folder, roms):
-    """Compare a BIOS folder (and its subfolders) with the known files. Returns
-    {system: [{"name", "status", "path"}]}, status being:
-      ok       - the right file under the right name
-      renamed  - the right contents under another name (path says where)
-      wrong    - a file with this name, but other contents (bad dump / other version)
-      alias    - the same file is already "ok" under another name (some emulators look for
-                 it under this name instead - copy or rename it if one asks)
-      missing  - not found
-    Only files with the size of a known BIOS file are read, so big folders stay quick."""
-    folder = Path(folder)
-    sizes = {r["size"] for r in roms if r["size"]}
-    names = {r["name"].lower() for r in roms} | {r["name"].rsplit("/", 1)[-1].lower() for r in roms}
-    files = []                                    # (relative path, path, size)
-    for dp, dirs, fs in os.walk(folder):
-        dirs[:] = [d for d in dirs if not d.startswith(".")]
-        for f in fs:
-            p = Path(dp) / f
-            try:
-                size = p.stat().st_size
-            except OSError:
-                continue
-            files.append((p.relative_to(folder).as_posix(), p, size))
-    by_md5, by_name = {}, {}
-    for rel, p, size in files:
-        named = rel.rsplit("/", 1)[-1].lower() in names or rel.lower() in names
-        if size > BIOS_MAX_SIZE or not (named or size in sizes):
-            continue
-        try:
-            by_md5.setdefault(_hash_file(p, ("md5",))["md5"].hexdigest(), []).append(rel)
-        except OSError:
-            continue
-        by_name.setdefault(rel.lower(), []).append(rel)
-        by_name.setdefault(rel.rsplit("/", 1)[-1].lower(), []).append(rel)
-    out = {}
-    for r in roms:
-        want, base = r["name"].lower(), r["name"].rsplit("/", 1)[-1].lower()
-        hits = by_md5.get(r["md5"], [])
-        exact = [h for h in hits if h.lower() == want or h.lower().endswith("/" + want)
-                 or h.rsplit("/", 1)[-1].lower() == base]
-        named = by_name.get(want) or by_name.get(base) or []
-        if exact:
-            res = {"status": "ok", "path": exact[0]}
-        elif hits:
-            res = {"status": "renamed", "path": hits[0]}
-        elif named:
-            res = {"status": "wrong", "path": named[0]}
-        else:
-            res = {"status": "missing", "path": ""}
-        out.setdefault(r["system"], []).append(dict(res, name=r["name"], md5=r["md5"]))
-    for files in out.values():
-        good = {f["md5"]: f["path"] for f in files if f["status"] == "ok"}
-        for f in files:
-            if f["status"] == "renamed" and f["md5"] in good:
-                f["status"] = "alias"   # already good under another name some emulators use
-    return out
-
-
-def bios_summary(files):
-    """(good, renamed, wrong) counts for one system's results."""
-    return tuple(sum(1 for f in files if f["status"] == s) for s in ("ok", "renamed", "wrong"))
-
-
-def show_bios_report(folder, everything=False):
-    """--bios FOLDER: print which systems have good BIOS files, and anything to fix."""
-    if not Path(folder).is_dir():
-        sys.exit(f"--bios: {folder} isn't a folder")
-    roms = bios_database()
-    result = check_bios(folder, roms)
-    print(f"BIOS files in {folder}\n(list of known files: libretro's System.dat - {BIOS_DAT_PAGE})\n")
-    shown = 0
-    for system in sorted(result):
-        files = result[system]
-        good, renamed, wrong = bios_summary(files)
-        if not (good or renamed or wrong) and not everything:
-            continue
-        shown += 1
-        print(f"{system}: " + (f"{good} good" if good else "no good file")
-              + (f", {renamed} under another name" if renamed else "")
-              + (f", {wrong} with wrong contents" if wrong else ""))
-        for f in files:
-            if f["status"] == "ok":
-                print(f"    OK       {f['path']}")
-            elif f["status"] == "renamed":
-                print(f"    RENAME   {f['path']}  ->  {f['name']}   (right contents, the emulator looks for this name)")
-            elif f["status"] == "wrong":
-                print(f"    WRONG    {f['path']}   (not the known {f['name']}: bad dump or another version)")
-            elif f["status"] == "alias" and everything:
-                print(f"    also     {f['name']}   (same file as {f['path']}; some emulators use this name)")
-            elif everything:
-                print(f"    missing  {f['name']}")
-    if not shown:
-        print("No known BIOS files found here." + ("" if everything else " (--all lists what each system can use)"))
-    elif not everything:
-        print("\nSystems with nothing found aren't shown (add --all to list them and their files).")
 
 
 # --------------------------------------------------------------------------
@@ -4521,11 +4556,6 @@ EVERYDAY USE
       why. Marks the one file that fits this computer best. Downloads nothing.
       Useful when a file is missed or lands in the wrong folder.
 
-  python3 emu_tracker.py --bios <folder>
-      Check the BIOS files in a folder: which are good, which have the wrong
-      name or the wrong contents (add --all to see what each system can use).
-      Uses libretro's list of known files; your files are only read.
-
   python3 emu_tracker.py --add-github "My Emulator" owner/repo
   python3 emu_tracker.py --add-link "My Emulator" <download link> [<link> ...]
       Add your own emulator (saved in custom_emulators.json; the app shows it
@@ -5101,10 +5131,6 @@ def main():
                     help="add your own emulator from direct download links (NAME URL [URL...]), then exit")
     ap.add_argument("--add-as", choices=list(CUSTOM_FILES), default="emulator",
                     help="with --add-github / --add-link: add a launcher or ROM tool instead of an emulator")
-    ap.add_argument("--bios", metavar="FOLDER",
-                    help="check the BIOS files in FOLDER: which are good, misnamed or damaged, then exit "
-                         "(add --all to also list what's missing)")
-    ap.add_argument("--all", action="store_true", help="with --bios: list every system and file")
     ap.add_argument("--list", action="store_true", help="show locally installed versions and exit")
     ap.add_argument("--usage", action="store_true",
                     help="show the space each emulator uses (current files / old versions) and exit")
@@ -5123,10 +5149,9 @@ def main():
                             "checksums, libretro cores, servers...)")
     args = ap.parse_args()
 
-    if args.bios:                                # needs no download folder
-        prefer_ipv4()
-        show_bios_report(Path(args.bios).expanduser(), args.all)
-        return
+    if (missing := data_folder_missing()):          # the app's data is on a drive that isn't there
+        ap.error(f"the app's data folder {missing} isn't there (is the drive connected?). Connect it, "
+                 f"or in the app choose Settings > App data > This computer.")
     POLICY["mode"] = "delete" if args.prune else args.old_versions
     # The download folder you chose holds emulators/, launchers/ and rom-tools/.
     # `root` is the emulators folder inside it (see "Folder layout" near the top).
