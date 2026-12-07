@@ -77,6 +77,9 @@ class DetectCPU(unittest.TestCase):
             "emu-arm64.dmg": "arm64",
             "emu-armv7.tar.gz": "arm32",
             "emu-armhf.deb": "arm32",
+            "Ludo-Linux-wayland-arm-0.22.5.tar.gz": "arm32",      # plain "arm" = 32-bit ARM
+            "Ludo-Linux-x11-arm64-0.22.5.tar.gz": "arm64",
+            "charmed-emu-1.0.zip": None,                          # "arm" inside a word isn't a CPU
             "emu-i686.zip": "x86",
             "emu-win32.zip": "x86",
             "emu-x86.zip": "x86",
@@ -253,6 +256,35 @@ class Definitions(unittest.TestCase):
         for cfg, want in cases:
             with self.subTest(want=want):
                 self.assertIn(want, T.validate_definition(cfg) or "")
+
+
+class GitHubTagFilter(unittest.TestCase):
+    """tag_re: a repository that also publishes other things as releases (Provenance's PPSSPP
+    engine builds, which GitHub marks "latest") - only releases whose tag matches count."""
+    RELEASES = [
+        {"tag_name": "alpha", "prerelease": True, "assets": []},
+        {"tag_name": "ppsspp-engine-1.20.4-pv1", "prerelease": False, "assets": []},
+        {"tag_name": "3.3.1", "prerelease": True, "assets": []},
+        {"tag_name": "3.3.0", "prerelease": False, "assets": []},
+    ]
+
+    def pick(self, nightly, tag_re=r"^\d+\.\d+"):
+        with mock.patch.object(T, "get_json", return_value=self.RELEASES), mock.patch("builtins.print"):
+            return T._gh_release("o/r", nightly, None, tag_re)["tag_name"]
+
+    def test_stable_takes_the_newest_matching_release(self):
+        self.assertEqual(self.pick(False), "3.3.0")
+
+    def test_prerelease_takes_the_newest_matching_one_of_any_kind(self):
+        self.assertEqual(self.pick(True), "3.3.1")
+
+    def test_nothing_matches(self):
+        with self.assertRaisesRegex(RuntimeError, "no release"):
+            self.pick(False, r"^v\d")
+
+    def test_is_a_valid_key(self):
+        self.assertIsNone(T.validate_definition({**Definitions.good, "tag_re": r"^\d"}))
+        self.assertIn("bad pattern", T.validate_definition({**Definitions.good, "tag_re": "("}))
 
 
 class OnlineList(unittest.TestCase):

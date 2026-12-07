@@ -50,7 +50,7 @@ last few versions in case an update breaks something.
 
 ## What it does
 
-- **Tracks 71 emulators, 14 launchers / front ends and 17 tools**, from Atari to
+- **Tracks 74 emulators, 16 launchers / front ends and 17 tools**, from Atari to
   PlayStation 5 (the full list is [below](#supported-emulators-launchers-and-tools)). You can
   add your own emulators from any GitHub repository or direct download link.
 - **Lists every build of the latest release by operating system**, including Windows, Linux (AppImage,
@@ -553,17 +553,18 @@ data is kept elsewhere, unless you choose otherwise under **Settings → App dat
 
 ## Supported emulators, launchers and tools
 
-**Emulators (71):** 86Box, Altirra, Amiberry, AppleWin, ares, Azahar, AzaharPlus, BizHawk, bsnes,
+**Emulators (74):** 86Box, Altirra, Amiberry, AppleWin, ares, Azahar, AzaharPlus, BizHawk, bsnes,
 Cemu, Cxbx-Reloaded, Dolphin, DOSBox Staging, DOSBox-X, DuckStation, Eden, FCEUX, FinalBurn Neo,
 Flycast, Gearboy, Gearcoleco, Geargrafx, Gearlynx, Gearsystem, Genesis Plus GX, gopher64, Hades,
-Hydra, jgenesis, Kega Fusion, KytyPS5, MAME, Mednafen, melonDS, melonDS Android, Mesen, MesenCE,
-mGBA, Nestopia, NooDS, openMSX, Panda3DS, PCSX2, PicoDrive, PPSSPP, Project64, Redream, RetroArch,
-RMG, RPCS3, Ruffle, Ryubing, SameBoy, shadPS4, SkyEmu, Snes9x, SSF, Stella, Supermodel, uoYabause,
-VICE, Virtual Jaguar Rx, Vita3K, xbased, xemu, Xenia Canary, Xenia Edge, Xenia Manager, Yabause,
-Ymir, ZEsarUX.
+Hydra, jgenesis, Kega Fusion, KytyPS5, Ludo, MAME, Mednafen, melonDS, melonDS Android, Mesen,
+MesenCE, mGBA, Nestopia, NooDS, openMSX, Panda3DS, PCSX2, PicoDrive, PPSSPP, Project64, Provenance,
+Redream, RetroArch, RMG, RPCS3, Ruffle, Ryubing, SameBoy, ScummVM, shadPS4, SkyEmu, Snes9x, SSF,
+Stella, Supermodel, uoYabause, VICE, Virtual Jaguar Rx, Vita3K, xbased, xemu, Xenia Canary, Xenia
+Edge, Xenia Manager, Yabause, Ymir, ZEsarUX.
 
-**Launchers / front ends (14):** Argosy Launcher, Attract-Mode Plus, CocoonFE, Daijishou, ES-DE,
-iiSU, Lemuroid, Lutris, Pegasus, Playnite, RetroBat, RetroDECK, shadPS4 Qt Launcher, Winlator.
+**Launchers / front ends (16):** Argosy Launcher, Attract-Mode Plus, CocoonFE, Daijishou, ES-DE,
+iiSU, Lemuroid, Lutris, Pegasus, Playnite, RetroBat, RetroDECK, Retrom, shadPS4 Qt Launcher, Simple
+Launcher, Winlator.
 
 **Tools (17):** BoilR, EmuDeck, extract-xiso, Igir, JRomManager, namDHC, nsz, oxyromon, PSXPackager,
 RAHasher, Repackinator, Retool, ROM Properties, RomVault, SabreTools, Skyscraper, Steam ROM

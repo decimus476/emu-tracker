@@ -70,7 +70,8 @@
     "pc_vintage": "IBM PC compatibles (vintage hardware)",
     "model3": "Sega Model 3 (arcade)",
     "flash": "Adobe Flash",
-    "libretro": "Many systems (through libretro cores)"
+    "libretro": "Many systems (through libretro cores)",
+    "adventure": "Classic adventure and role-playing games (ScummVM's engines)"
   },
   "emulators": {
     "dolphin": {
@@ -618,6 +619,34 @@
       "repo": "ruffle-rs/ruffle",
       "systems": ["flash"],
       "why": "Ruffle: occasional stable releases, a nightly build (pre-release) almost every day"
+    },
+    "scummvm": {
+      "name": "ScummVM",
+      "source": "page_versions",
+      "page": "https://www.scummvm.org/downloads/",
+      "link_re": "https://downloads\\.scummvm\\.org/frs/scummvm/(\\d+\\.\\d+\\.\\d+)/scummvm-[\\d.]+-(?:win32-x86_64\\.zip|win32\\.exe|macosx\\.dmg|ios[\\w.-]*\\.ipa|android-(?:arm64-v8a|armeabi-v7a|x86_64)\\.apk)",
+      "flathub": "org.scummvm.ScummVM",
+      "systems": ["adventure"],
+      "note": "runs the original data files of classic adventure games (LucasArts, Sierra...)",
+      "why": "GitHub releases hold no files; builds come from downloads.scummvm.org, linked from the downloads page (which lists every version). link_re keeps the Windows, macOS, iOS and Android builds; Linux gets the Flathub app (the .debs come per distribution release)."
+    },
+    "provenance": {
+      "name": "Provenance",
+      "icon": "https://raw.githubusercontent.com/Provenance-Emu/Provenance/HEAD/Provenance/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon512x512.png",
+      "source": "github",
+      "repo": "Provenance-Emu/Provenance",
+      "tag_re": "^\\d+\\.\\d+",
+      "systems": ["nes", "snes", "n64", "gb", "gbc", "gba", "nds", "vb", "sg1000", "sms", "gg", "md", "scd", "s32x", "sat", "dc", "ps1", "psp", "pce", "pcecd", "pcfx", "sgx", "ws", "wsc", "ngp", "ngpc", "lynx", "jag", "atari2600", "atari5200", "atari7800", "coleco"],
+      "note": "iOS and tvOS (sideloaded .ipa)",
+      "why": "tag_re: the repository also publishes its PPSSPP engine builds as releases (ppsspp-engine-...), which GitHub marks \"latest\"; the app's own releases are tagged with plain version numbers. Its pre-release is the rolling \"alpha\" tag."
+    },
+    "ludo": {
+      "name": "Ludo",
+      "icon": "https://raw.githubusercontent.com/kivutar/ludo-assets/HEAD/icon.png",
+      "source": "github",
+      "repo": "libretro/ludo",
+      "systems": ["libretro"],
+      "note": "simple frontend for libretro cores"
     }
   },
   "launchers": {
@@ -738,6 +767,27 @@
       "repo": "brunodev85/winlator",
       "platforms": "Android",
       "about": "runs Windows games on Android (Wine + Box64)"
+    },
+    "simplelauncher": {
+      "name": "Simple Launcher",
+      "icon": "https://raw.githubusercontent.com/purelogiccode/SimpleLauncher/HEAD/SimpleLauncher/icon/icon.png",
+      "source": "github",
+      "repo": "purelogiccode/SimpleLauncher",
+      "exclude": "^updater_|^release_[\\d.]+_linux-[\\w-]+\\.zip$",
+      "platforms": "Windows, macOS, Linux",
+      "about": "emulator frontend with RetroAchievements built in",
+      "why": "exclude: updater_*.zip are the app's own self-updater, not the app; each Linux build also comes as both .zip and .tar.gz with the same contents - the .tar.gz is kept (it keeps the program runnable)."
+    },
+    "retrom": {
+      "name": "Retrom",
+      "icon": "https://raw.githubusercontent.com/JMBeresford/retrom/HEAD/packages/client/icons/icon.png",
+      "source": "github",
+      "repo": "JMBeresford/retrom",
+      "exclude": "\\.sig$|^cargo-deps|^desktop-frontend-dist",
+      "platforms": "Windows, macOS, Linux",
+      "about": "game library service and client: one collection, played from any computer",
+      "why": "The desktop client; the server itself runs in Docker (ghcr.io/jmberesford/retrom-service). exclude: update signatures and build inputs. default_os: the macOS builds (Retrom_aarch64.app.tar.gz) are the only files without an OS in the name.",
+      "default_os": "macOS"
     }
   },
   "tools": {

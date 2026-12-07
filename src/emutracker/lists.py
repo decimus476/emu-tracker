@@ -24,6 +24,7 @@ from pathlib import Path
 #     icon        a logo link ("" = no logo: the letter tile); else Flathub / Forgejo / favicon
 #     why         notes for whoever maintains the list (not shown in the app)
 #     Optional:   nightly_repo, fallback_repo, tag (pin a rolling release tag), tags / tag_os,
+#                 tag_re (GitHub: only releases whose tag matches this regex count),
 #                 exclude (regex of file names to skip), extra_re ([category, regex] pairs),
 #                 default_os (OS to assume when a file name gives no hint), flathub (app id),
 #                 note (shown in emulators.txt), retired (reason: no download source any more;
@@ -105,11 +106,11 @@ SIDE_VERSIONS = {"stable": "stable releases only",
 # as code - and it can only add or change entries, not remove them.
 # --------------------------------------------------------------------------
 DEFINITION_KEYS = {"name", "source", "systems", "repo", "repos", "nightly_repo", "fallback_repo",
-                   "tag", "tags", "tag_os", "exclude", "default_os", "flathub", "note", "retired",
+                   "tag", "tags", "tag_os", "tag_re", "exclude", "default_os", "flathub", "note", "retired",
                    "manual", "host", "project", "sf_path", "sf_version_re", "page", "link_re",
                    "os_rules", "urls", "version", "workflows", "extra_re", "about", "platforms",
                    "homepage", "icon", "why"}
-_REGEX_KEYS = ("exclude", "link_re", "sf_version_re")
+_REGEX_KEYS = ("exclude", "link_re", "sf_version_re", "tag_re")
 _URL_KEYS = ("host", "page", "homepage")
 
 

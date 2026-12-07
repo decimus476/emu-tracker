@@ -50,14 +50,24 @@ def build_assets(cfg, items):
     return assets
 
 
-def _gh_release(repo, nightly, tag=None):
+def _gh_release(repo, nightly, tag=None, tag_re=None):
     """One GitHub release as JSON: a pinned tag, the newest release of any kind
     (nightly), or the one GitHub marks "latest" (stable), falling back to the newest
     non-draft release when a project only publishes pre-releases.
+    tag_re: only releases whose tag matches count - for a repository that also publishes
+    other things as releases (Provenance's PPSSPP engine builds, marked "latest").
     """
     api = f"https://api.github.com/repos/{repo}/releases"
     if tag:
         return _net.get_json(f"{api}/tags/{tag}")
+    if tag_re:
+        fits = [r for r in _net.get_json(f"{api}?per_page=30")
+                if not r.get("draft") and re.search(tag_re, r.get("tag_name", ""))]
+        rel = next((r for r in fits if nightly or not r.get("prerelease")), None) \
+            or (fits[0] if fits and not nightly else None)     # (only pre-releases: the newest)
+        if rel is None:
+            raise RuntimeError(f"no release in {repo} has a tag matching {tag_re}")
+        return rel
     if not nightly:
         try:
             return _net.get_json(f"{api}/latest")
@@ -127,7 +137,7 @@ def fetch_github(cfg, nightly):
         for want in pinned:
             label = f"{repo}@{want}" if want else repo
             try:
-                rel = _gh_release(repo, nightly, want)
+                rel = _gh_release(repo, nightly, want, None if want else cfg.get("tag_re"))
             except Exception as e:       # tolerate one missing repo/tag when several are configured
                 e = github_error(repo, e)
                 errors.append(f"{label}: {e}")
