@@ -48,6 +48,7 @@ jobs:
       packages: write                # publishing to ghcr.io (tags only)
     env:
       IMAGE: ghcr.io/decimus476/emutracker
+      DOCKER_BUILD_RECORD_UPLOAD: false   # no build-record artifact (the release job would trip on it)
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-qemu-action@v3
@@ -236,6 +237,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: dist
+          pattern: "{linux,windows,macos-*}"   # the packages only
           merge-multiple: true
 
       - name: Check the tag matches the app version
