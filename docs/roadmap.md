@@ -55,7 +55,7 @@ using the workflow's own token.
 - One image, **command line only** (no GUI): `ghcr.io/decimus476/emutracker`, built at each
   release for x86-64 and ARM64, with 7-Zip. A browser-viewable GUI image may come later if wanted.
 - Files are written as `PUID` / `PGID` (Unraid's 99:100 in its template).
-- The GitHub token can come from `EMU_TRACKER_GITHUB_TOKEN` (the token file still works).
+- The GitHub token can come from `EMUTRACKER_GITHUB_TOKEN` (the token file still works).
 - Started on a schedule: Unraid's User Scripts plugin nightly (e.g. 4 am); cron or a systemd timer
   elsewhere. The README gets an Unraid template, a `compose.yaml` and a Podman / `docker run`
   example.
@@ -81,7 +81,7 @@ using the workflow's own token.
         "Emu Tracker" stay.
   - [x] **Launch files `emutracker.py` and `emutracker_gui.py`**, with the code in
         `src/emutracker/` (moved in as it is). No forwarding files with the old names.
-  - [ ] **Token from `EMU_TRACKER_GITHUB_TOKEN`.**
+  - [x] **Token from `EMUTRACKER_GITHUB_TOKEN`.**
   - [ ] **Docker image** with `PUID` / `PGID`, the release workflow building it, and the docs.
   - [ ] **SMB lock test** on the maintainer's network.
   - [ ] **The list as the single source:** `definitions/emulators.json`, with short system codes

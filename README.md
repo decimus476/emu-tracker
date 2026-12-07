@@ -536,7 +536,9 @@ read-only, no permissions). Sign in, press **Generate token**, and copy it. Or b
 token**, with **Repository access** set to **"Public repositories (read-only)"**. Paste it into
 **Settings → GitHub API token** in the app, or into `github_token.txt` in the app settings folder
 (see [Where files are kept](#where-files-are-kept); on Linux `~/.config/emutracker/github_token.txt`).
-The app and the command-line tool both use that file. It stays on this computer even when the app's
+The app and the command-line tool both use that file. The command-line tool also reads the
+token from the `EMUTRACKER_GITHUB_TOKEN` environment variable, which wins over the file (handy
+in a container). It stays on this computer even when the app's
 data is kept elsewhere, unless you choose otherwise under **Settings → App data**.
 
 ---

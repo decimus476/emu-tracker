@@ -939,8 +939,8 @@ def app_version():
 
 
 def app_repo():
-    """The GitHub repository the app updates from (EMU_TRACKER_REPO overrides it, for forks)."""
-    return (os.environ.get("EMU_TRACKER_REPO") or APP_REPO).strip()
+    """The GitHub repository the app updates from (EMUTRACKER_REPO overrides it, for forks)."""
+    return (os.environ.get("EMUTRACKER_REPO") or APP_REPO).strip()
 
 
 def version_tuple(v):
@@ -1128,9 +1128,18 @@ def save_github_token(token):
     _write_private(token_file(), TOKEN_TEMPLATE + (token + "\n" if token else ""))
 
 
+TOKEN_ENV = "EMUTRACKER_GITHUB_TOKEN"       # e.g. set in a container's settings
+
+
 def load_github_token():
-    """Read the GitHub token from token_file(), creating the file (with instructions,
-    no token) if it doesn't exist. Returns the file path, or "" if no token is in it."""
+    """The GitHub token: from the TOKEN_ENV environment variable if it's set (how containers
+    are usually given settings), else from token_file() - creating that file (with
+    instructions, no token) if it doesn't exist. Returns where it came from, or "" if there's
+    no token."""
+    env = os.environ.get(TOKEN_ENV, "").strip()
+    if env:
+        GITHUB.update(token=env, source=f"the {TOKEN_ENV} environment variable")
+        return GITHUB["source"]
     path = token_file()
     if not path.exists():
         try:

@@ -57,7 +57,7 @@ APP_ID = "emutracker"
 OLD_APP_IDS = ("emu-tracker",)              # before 1.7.0: still accepted in Backup files
 # The project's GitHub repository ("owner/repo"). Set this when the project is published:
 # it switches on the app-update check and downloading the emulator list from
-# definitions/emulators.json. EMU_TRACKER_REPO overrides it (for testing).
+# definitions/emulators.json. EMUTRACKER_REPO overrides it (for testing).
 APP_REPO = T.APP_REPO
 FROZEN = getattr(sys, "frozen", False)      # running from a PyInstaller build
 

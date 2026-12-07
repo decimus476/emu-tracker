@@ -9,6 +9,7 @@ Run from the project folder:  python3 -m unittest discover -s tests
 """
 import _isolate  # noqa: F401  (first: throwaway settings folders)
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -85,6 +86,30 @@ class DataLocation(unittest.TestCase):
         name = dict(p.split("=", 1) for p in url.split("?", 1)[1].split("&"))["name"]
         self.assertLessEqual(len(T.urllib.parse.unquote_plus(name)), 40)   # GitHub's limit
 
+
+
+class TokenSources(unittest.TestCase):
+    """The token: the EMUTRACKER_GITHUB_TOKEN environment variable (containers), else the file."""
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name)
+        for p in (mock.patch.object(T, "default_app_dirs", return_value=(home, home / "cache")),
+                  mock.patch.object(T, "DATA_FALLBACK", False),
+                  mock.patch.dict(T.GITHUB, {"token": "", "source": ""})):
+            p.start()
+            self.addCleanup(p.stop)
+        T.save_github_token("github_pat_FROMFILE")
+
+    def test_environment_variable_wins(self):
+        with mock.patch.dict(os.environ, {T.TOKEN_ENV: " github_pat_FROMENV "}):
+            self.assertIn(T.TOKEN_ENV, T.load_github_token())
+        self.assertEqual(T.GITHUB["token"], "github_pat_FROMENV")
+
+    def test_file_without_the_variable(self):
+        with mock.patch.dict(os.environ, {T.TOKEN_ENV: ""}):
+            self.assertEqual(T.load_github_token(), str(T.token_file()))
+        self.assertEqual(T.GITHUB["token"], "github_pat_FROMFILE")
 
 
 class RenameFrom16(unittest.TestCase):
