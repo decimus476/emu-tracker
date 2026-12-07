@@ -51,7 +51,8 @@ starting work, and tick items off there as they land.
     dropped connections, checksums.
   Also run them on Python 3.10 (see the syntax check below):
   `podman run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/src:ro,Z" -w /src docker.io/library/python:3.10-slim python -m unittest discover -s tests`
-- The GUI has no unit tests. GUI changes have been verified with small headless driver scripts:
+- GUI tests: `tests/test_gui.py` (offscreen Qt, no network; skipped without PySide6 – on NixOS run the
+  tests with `nix develop -c python3 -m unittest discover -s tests`). Add to it for GUI changes. How it works:
   - Run the GUI with `QT_QPA_PLATFORM=offscreen` and **temporary** `XDG_CONFIG_HOME` / `XDG_CACHE_HOME`
     so the real settings and cache are untouched; drive it from Python (click buttons, call methods),
     and check results; `window.grab().save(...)` gives a screenshot to look at.
