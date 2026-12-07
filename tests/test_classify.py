@@ -7,6 +7,7 @@ its file names here before fixing the rule.
 
 Run from the project folder:  python3 -m unittest discover -s tests
 """
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -245,6 +246,29 @@ class Definitions(unittest.TestCase):
         for cfg, want in cases:
             with self.subTest(want=want):
                 self.assertIn(want, T.validate_definition(cfg) or "")
+
+
+class OnlineList(unittest.TestCase):
+    """The emulator list the app downloads (definitions/emulators.json): a list older than the
+    running version must not undo its built-in one (1.6.0 lost its new logo links that way)."""
+    def test_which_lists_are_used(self):
+        with mock.patch.object(T, "APP_VERSION", "1.6.1"):
+            self.assertFalse(T.definitions_usable({"schema": 1}))                      # before 1.6.1: no stamp
+            self.assertFalse(T.definitions_usable({"app_version": "1.6.0"}))           # older
+            self.assertTrue(T.definitions_usable({"app_version": "1.6.1"}))            # this version's fixes
+            self.assertTrue(T.definitions_usable({"app_version": "1.7.0"}))            # newer
+            self.assertFalse(T.definitions_usable({"app_version": "1.7.0", "min_app_version": "1.7.0"}))
+            self.assertFalse(T.definitions_usable("not a dict"))
+
+    def test_committed_list_matches_the_code_and_version(self):
+        # run packaging/export_definitions.py after changing the tables or __version__
+        path = Path(__file__).resolve().parent.parent / "definitions" / "emulators.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(data.get("app_version"), T.app_version())
+        snap = T.definitions_snapshot()
+        for section in ("emulators", "launchers", "tools"):
+            with self.subTest(section=section):
+                self.assertEqual(data.get(section), json.loads(json.dumps(snap[section])))
 
 
 class Versions(unittest.TestCase):

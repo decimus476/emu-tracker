@@ -2138,9 +2138,22 @@ def validate_definition(cfg):
 ONLINE_EVERY = 86400       # the CLI checks the online emulator list / app version once a day
 
 
+def definitions_usable(data):
+    """True if a downloaded (or cached) emulator list is for this version of Emu Tracker:
+    not too new (min_app_version) and not older than this version ("app_version", the version
+    it was exported from). An older list would undo this version's own changes - e.g. a list
+    from 1.5.0 has none of 1.6.0's logo links - so this version's built-in list is used instead.
+    Lists from before 1.6.1 have no "app_version" and are always older."""
+    if not isinstance(data, dict):
+        return False
+    mine = version_tuple(app_version())
+    return (version_tuple(data.get("min_app_version", "0")) <= mine
+            and version_tuple(str(data.get("app_version", "0"))) >= mine)
+
+
 def use_definitions(data):
     """Apply a downloaded emulator list if this version can use it. Returns (added, changed)."""
-    if not isinstance(data, dict) or version_tuple(data.get("min_app_version", "0")) > version_tuple(app_version()):
+    if not definitions_usable(data):
         return [], []
     try:
         added, changed, problems = apply_definitions(data)

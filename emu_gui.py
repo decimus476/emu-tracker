@@ -52,7 +52,7 @@ import emu_tracker as T  # noqa: E402
 
 APP_NAME = "Emu Tracker"
 APP_ID = "emu-tracker"
-__version__ = "1.6.0"
+__version__ = "1.6.1"
 T.APP_VERSION = __version__     # so the command line (run through the app) knows it
 # The project's GitHub repository ("owner/repo"). Set this when the project is published:
 # it switches on the app-update check and downloading the emulator list from
@@ -3802,7 +3802,7 @@ class MainWindow(QMainWindow):
 
     def _apply_definitions(self, data, quiet=False):
         """Merge a downloaded emulator list. Returns (added ids, changed ids)."""
-        if not isinstance(data, dict) or version_tuple(data.get("min_app_version", "0")) > version_tuple(__version__):
+        if not T.definitions_usable(data):          # too new, or older than this version
             return [], []
         try:
             added, changed, problems = T.apply_definitions(data)

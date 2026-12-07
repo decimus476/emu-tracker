@@ -2,7 +2,8 @@
 
     python3 packaging/export_definitions.py
 
-Run it after changing EMULATORS / LAUNCHERS / TOOLS and commit the result. Once the project is on
+Run it after changing EMULATORS / LAUNCHERS / TOOLS, and after raising __version__ in
+emu_gui.py, and commit the result. Once the project is on
 GitHub, the app downloads this file (see APP_REPO in emu_tracker.py), so fixes to it reach
 everyone without a new release. You can also edit the JSON directly for a quick fix -
 but copy the change into emu_tracker.py too, or the next export overwrites it."""
@@ -16,6 +17,9 @@ import emu_tracker as T  # noqa: E402
 
 data = T.definitions_snapshot()
 data["min_app_version"] = "1.0.0"      # older apps ignore the file
+# The version this list comes from: apps newer than it keep their own built-in list (see
+# T.definitions_usable). Export again after raising __version__.
+data["app_version"] = T.app_version()
 out = ROOT / "definitions" / "emulators.json"
 out.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 print(f"wrote {out}: {len(data['emulators'])} emulators, {len(data['launchers'])} launchers, "
