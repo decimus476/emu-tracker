@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Emu Tracker authors
+"""The command line, run for real as a separate program (emutracker.py), offline: it starts,
+answers --help, lists every entry, and --list shows an empty collection.
+
+Run from the project folder:  python3 -m unittest discover -s tests
+"""
+import _isolate  # noqa: F401  (first: throwaway settings folders)
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+PROJECT = Path(__file__).resolve().parent.parent
+
+
+def run(*args, folder):
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    return subprocess.run([sys.executable, str(PROJECT / "emutracker.py"), *args, "--dir", str(folder)],
+                          capture_output=True, text=True, timeout=60, env=env, stdin=subprocess.DEVNULL)
+
+
+class CommandLine(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+
+    def test_help(self):
+        r = subprocess.run([sys.executable, str(PROJECT / "emutracker.py"), "--help"],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("--explain", r.stdout)
+
+    def test_list_keys(self):
+        r = run("--offline", "--list-keys", folder=self.dir)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for key in ("dolphin", "lutris", "igir"):
+            self.assertIn(key, r.stdout)
+
+    def test_list_an_empty_collection(self):
+        r = run("--offline", "--list", folder=self.dir)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertTrue((self.dir / "emulators" / "emulators.txt").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()

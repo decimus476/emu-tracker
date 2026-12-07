@@ -6,7 +6,10 @@ import re
 import sys
 from pathlib import Path
 
+from PyInstaller.utils.hooks import collect_submodules
+
 ROOT = Path(SPECPATH).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))              # so collect_submodules finds emutracker
 VERSION = re.search(r'^__version__ = "([^"]+)"', (ROOT / "src" / "emutracker" / "__init__.py").read_text(), re.M).group(1)
 icon_name = {"win32": "emutracker.ico", "darwin": "emutracker.icns"}.get(sys.platform)
 icon = str(ROOT / "assets" / icon_name) if icon_name and (ROOT / "assets" / icon_name).exists() else None
@@ -18,7 +21,8 @@ a = Analysis(
            (str(ROOT / "assets" / "trivia.txt"), "assets"),
            (str(ROOT / "definitions" / "emulators.json"), "definitions"),     # the emulator list
            (str(ROOT / "assets" / "fonts"), "assets/fonts")],
-    hiddenimports=["emutracker.tracker", "emutracker.gui", "certifi", "py7zr"],
+    # every module of the package: tracker loads them by name, which PyInstaller can't see
+    hiddenimports=collect_submodules("emutracker") + ["certifi", "py7zr"],
     # Qt modules the app doesn't use (smaller download)
     excludes=["tkinter", "PySide6.QtNetwork", "PySide6.QtQml", "PySide6.QtQuick",
               "PySide6.QtQuickWidgets", "PySide6.QtSql", "PySide6.QtTest", "PySide6.QtPdf",

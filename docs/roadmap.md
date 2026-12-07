@@ -90,7 +90,7 @@ using the workflow's own token.
         The Python tables and the export step go. The list's minimum app version becomes 1.7.0,
         so 1.6.x apps ignore the new format and use their built-in list.
   - [x] **GUI tests** – the headless checks used in development, made permanent.
-  - [ ] **Split the command-line code** into modules in `src/emutracker/`.
+  - [x] **Split the command-line code** into modules in `src/emutracker/`.
   - [ ] **Split the GUI** into modules.
   - [ ] **Try CI's packages**, then `packaging/release.sh 1.7.0`.
   - [ ] **The maintainer's NixOS config:** rename the flake input, module and file to

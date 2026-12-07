@@ -264,7 +264,7 @@ class Gui(unittest.TestCase):
             return part, hashlib.sha256(data).hexdigest()
 
         states = []
-        w.bridge.job_state.connect(lambda _job, state, _detail: states.append(state))
+        w.bridge.job_state.connect(lambda _job, state, detail: states.append(state) or (detail and print("JOB", state, detail)))
         with mock.patch.object(T, "download_part", fake_download):
             w.worker.enqueue(entry, False, {"gearboy-9.9.9-windows-x64.zip"}, "test")
             deadline = time.time() + 20

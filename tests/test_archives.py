@@ -105,7 +105,7 @@ class TarOlderPython(Tar):
 
     def setUp(self):
         super().setUp()
-        hide = mock.patch.object(T, "tarfile", self.NoFilter())
+        hide = mock.patch.object(sys.modules["emutracker.unpack"], "tarfile", self.NoFilter())   # where extract_archive is
         hide.start()
         self.addCleanup(hide.stop)
 
