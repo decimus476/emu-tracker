@@ -16,8 +16,8 @@ share="$dest$prefix/share"
 install -Dm644 "$src/emutracker_gui.py"               "$share/emutracker/emutracker_gui.py"
 install -Dm644 "$src/emutracker.py"                   "$share/emutracker/emutracker.py"
 install -Dm644 "$src/definitions/emulators.json"      "$share/emutracker/definitions/emulators.json"
-for f in "$src"/src/emutracker/*.py; do
-    install -Dm644 "$f" "$share/emutracker/src/emutracker/$(basename "$f")"
+for f in "$src"/src/emutracker/*.py "$src"/src/emutracker/app/*.py; do
+    install -Dm644 "$f" "$share/emutracker/${f#"$src"/}"
 done
 install -Dm644 "$src/assets/emutracker.png"          "$share/emutracker/assets/emutracker.png"
 install -Dm644 "$src/assets/trivia.txt"               "$share/emutracker/assets/trivia.txt"
