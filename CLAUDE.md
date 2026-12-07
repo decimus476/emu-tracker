@@ -8,6 +8,10 @@ date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and 
 what people use the emulators with (BIOS / firmware checks, ROM management, emulator setup) are
 out of scope; a BIOS checker was removed after 1.4.0 for that reason.
 
+**Plan:** `docs/roadmap.md` holds the agreed direction, list rules, release rules and the work for
+1.7.0 (the rename to `emutracker`, Docker, the list as JSON, the module split). Read it before
+starting work, and tick items off there as they land.
+
 ## Layout
 
 | Path | What it is |

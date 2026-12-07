@@ -1,0 +1,96 @@
+# Emu Tracker roadmap
+
+The plan agreed on 7 December 2026. Tick items off as they land, and keep this file up to date when
+a decision changes. Every session working on Emu Tracker should read it (CLAUDE.md links here).
+
+## Direction
+
+- **For the maintainer first, the public second.** Decisions favour the maintainer's own collection
+  and machines; things only strangers would need come last.
+- **An archival tool only.** It collects emulators, launchers and tools from their official release
+  pages and keeps an archive going forward from when you start: the current builds plus the last
+  N old versions. Fetching a project's older releases (backfilling) may come later as an opt-in.
+- **Maintained regularly:** a monthly routine, driven by the weekly List health check.
+- **Legal line:** official sources only; never games, BIOS files, firmware or keys. Entries whose
+  source is taken down are retired, not removed.
+- **Outside contributions are welcome** under the list rules below, through issue templates for
+  "suggest an entry" and "broken entry".
+
+## List rules
+
+- **Add** an entry when the project has official downloads (not source code only), a release in
+  the last 12 months, and fits the scope (emulators, launchers, tools; nothing that ships games,
+  BIOS files or keys).
+- **QUIET** badge: no release in 2 years.
+- **Retire** an entry when its source is gone, archived or taken down. Its files stay; it's no
+  longer checked.
+- **Review** quiet and archived entries once a quarter.
+
+## Weekly List health check
+
+A scheduled GitHub Actions workflow checks every entry without downloading (like `--explain`),
+using the workflow's own token.
+
+- **Broken:** the source fails, the newest release has no files, or a main download is sorted into
+  "Other".
+- **For review:** QUIET, archived repositories, sources failing 3 weeks in a row.
+- Reported in **one GitHub issue, "List health"**, rewritten each week: it opens (or reopens) when
+  something is wrong and closes itself when everything passes.
+
+## Releases
+
+- **Two channels.** List changes (`definitions/emulators.json`) reach every app within a day, with
+  no release. Code changes need a release: made in the monthly routine, or at once for serious bugs.
+- **Version numbers:** patch = bug fixes; minor = new features, list-format or folder changes (raise
+  the list's minimum app version when old apps can't read it); major = changes that break existing
+  setups.
+- **One command:** `packaging/release.sh X.Y.Z` sets the version, stamps the list, runs the tests,
+  commits and tags. The maintainer pushes.
+- The macOS builds stay required for a release. If the Apple Silicon job waits too long for a
+  GitHub runner, use "Re-run failed jobs".
+- Python 3.10 stays the oldest supported version (the AppImage is built on Ubuntu 22.04).
+
+## Docker
+
+- One image, **command line only** (no GUI): `ghcr.io/decimus476/emutracker`, built at each
+  release for x86-64 and ARM64, with 7-Zip. A browser-viewable GUI image may come later if wanted.
+- Files are written as `PUID` / `PGID` (Unraid's 99:100 in its template).
+- The GitHub token can come from `EMU_TRACKER_GITHUB_TOKEN` (the token file still works).
+- Started on a schedule: Unraid's User Scripts plugin nightly (e.g. 4 am); cron or a systemd timer
+  elsewhere. The README gets an Unraid template, a `compose.yaml` and a Podman / `docker run`
+  example.
+- The first run is interactive (`--select`), saving `selection.json` in the collection.
+- The app and the container are kept apart by timing (the container runs at night). The collection
+  lock is tested over SMB on the maintainer's network; a network-aware lock is built only if that
+  test shows the lock isn't shared.
+
+## Work, in order
+
+- [x] **1.6.1** – the icon fix (lists older than the running version are ignored). Released.
+- [ ] **Repository only (no release):** the weekly List health check, the list rules in CLAUDE.md
+      and the README, issue templates for suggestions and broken entries.
+- [ ] **1.7.0** – everything below, in small steps on `main`, tests passing after each step.
+      CI builds every package on each push, so steps can be tried before the release. The
+      maintainer's own machine stays on 1.6.1 until 1.7.0 is released.
+  - [ ] **Release script** `packaging/release.sh`.
+  - [ ] **Identity rename to `emutracker`:** the command, package names (Nix, .deb, .rpm, Arch,
+        each replacing `emu-tracker`), app ID, desktop file and icon name; settings and cache
+        folders on every OS (moved once at the first start); the collection's `.emutracker.lock`
+        and `emutracker.log` (the old log renamed once; the old lock is not honoured). Backup files
+        from older versions are still accepted. The GitHub repository and the display name
+        "Emu Tracker" stay.
+  - [ ] **Launch files `emutracker.py` and `emutracker_gui.py`**, with the code in
+        `src/emutracker/` (moved in as it is). No forwarding files with the old names.
+  - [ ] **Token from `EMU_TRACKER_GITHUB_TOKEN`.**
+  - [ ] **Docker image** with `PUID` / `PGID`, the release workflow building it, and the docs.
+  - [ ] **SMB lock test** on the maintainer's network.
+  - [ ] **The list as the single source:** `definitions/emulators.json`, with short system codes
+        defined once in a `"systems"` table and a `"why"` note on entries that need explaining.
+        The Python tables and the export step go. The list's minimum app version becomes 1.7.0,
+        so 1.6.x apps ignore the new format and use their built-in list.
+  - [ ] **GUI tests** – the headless checks used in development, made permanent.
+  - [ ] **Split the command-line code** into modules in `src/emutracker/`.
+  - [ ] **Split the GUI** into modules.
+  - [ ] **Try CI's packages**, then `packaging/release.sh 1.7.0`.
+  - [ ] **The maintainer's NixOS config:** rename the flake input, module and file to
+        `emutracker`, then update and rebuild.
