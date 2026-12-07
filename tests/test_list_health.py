@@ -5,6 +5,7 @@ report, and the weeks-broken count it keeps in the issue. Offline: releases are 
 
 Run from the project folder:  python3 -m unittest discover -s tests
 """
+import _isolate  # noqa: F401  (first: throwaway settings folders)
 import importlib.util
 import sys
 import unittest

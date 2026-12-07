@@ -5,7 +5,7 @@
 # There is no changelog section, so take the build date from SOURCE_DATE_EPOCH / now
 %global source_date_epoch_from_changelog 0
 
-Name:           emu-tracker
+Name:           emutracker
 Version:        %{app_version}
 Release:        1%{?dist}
 Summary:        Download emulators from their official release pages and keep them up to date
@@ -21,11 +21,14 @@ Requires:       python3dist(pyside6)
 Requires:       ca-certificates
 Recommends:     7zip
 Suggests:       python3dist(py7zr)
+# called emu-tracker before 1.7.0
+Obsoletes:      emu-tracker < 1.7.0
+Provides:       emu-tracker = %{version}-%{release}
 
 %description
 Emu Tracker downloads emulators and emulator front ends from their official
 release pages, keeps them up to date and archives old versions. Retro,
-console-styled desktop app with a command-line mode (emu-tracker cli).
+console-styled desktop app with a command-line mode (emutracker cli).
 Emulators and launchers are third-party software under their own licences;
 this tool is not affiliated with any of them.
 
@@ -39,12 +42,12 @@ this tool is not affiliated with any of them.
 sh packaging/linux/install.sh %{buildroot} %{_prefix}
 
 %check
-desktop-file-validate %{buildroot}%{_datadir}/applications/emu-tracker.desktop
+desktop-file-validate %{buildroot}%{_datadir}/applications/emutracker.desktop
 
 %files
 %license LICENSE
 %doc README.md
-%{_bindir}/emu-tracker
-%{_datadir}/emu-tracker/
-%{_datadir}/applications/emu-tracker.desktop
-%{_datadir}/icons/hicolor/*/apps/emu-tracker.png
+%{_bindir}/emutracker
+%{_datadir}/emutracker/
+%{_datadir}/applications/emutracker.desktop
+%{_datadir}/icons/hicolor/*/apps/emutracker.png

@@ -1,7 +1,7 @@
 # Build the Windows app.
 # Run from the project folder, with Python 3.10+ installed (python.org, or the py launcher):
 #   powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1
-# Output: dist\Emu_Tracker-<version>-windows-x64.zip (unzip anywhere, run emu-tracker.exe)
+# Output: dist\Emu_Tracker-<version>-windows-x64.zip (unzip anywhere, run emutracker.exe)
 # Also used by the GitHub Actions workflow (.github/workflows/build.yml).
 $ErrorActionPreference = "Stop"
 $version = (Select-String -Path src\emutracker\__init__.py -Pattern '^__version__ = "(.+)"').Matches[0].Groups[1].Value
@@ -28,10 +28,10 @@ Invoke-Checked $python[0] (@($python | Select-Object -Skip 1) + @("-m", "venv", 
 Invoke-Checked "build\venv\Scripts\python.exe" @("-m", "pip", "install", "--upgrade", "pip")
 Invoke-Checked "build\venv\Scripts\pip.exe" @("install", "-r", "packaging\pyinstaller\requirements.txt")
 Invoke-Checked "build\venv\Scripts\pyinstaller.exe" @("--noconfirm", "--distpath", "build\dist", "--workpath",
-    "build\work", "packaging\pyinstaller\emu-tracker.spec")
+    "build\work", "packaging\pyinstaller\emutracker.spec")
 
-Copy-Item LICENSE build\dist\emu-tracker\LICENSE.txt
+Copy-Item LICENSE build\dist\emutracker\LICENSE.txt
 New-Item -ItemType Directory -Force dist | Out-Null
 $zip = "dist\Emu_Tracker-$version-windows-x64.zip"
-Compress-Archive -Path build\dist\emu-tracker -DestinationPath $zip -Force
+Compress-Archive -Path build\dist\emutracker -DestinationPath $zip -Force
 Write-Host "Built $zip"

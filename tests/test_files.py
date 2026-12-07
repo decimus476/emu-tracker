@@ -5,6 +5,7 @@ the one-copy-at-a-time lock. Everything happens in temporary folders.
 
 Run from the project folder:  python3 -m unittest discover -s tests
 """
+import _isolate  # noqa: F401  (first: throwaway settings folders)
 import subprocess
 import sys
 import tempfile

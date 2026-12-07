@@ -4,14 +4,15 @@
 # Emu Tracker is free software under the GNU General Public License, version 3 or later;
 # it comes with NO WARRANTY. See the LICENSE file for details.
 """
-emu_gui.py - a retro (SNES-styled) desktop front end for emu_tracker.py.
+emutracker.gui - Emu Tracker's retro (SNES-styled) desktop app.
 
 Run it:
-    python3 emu_gui.py           (after: pip install PySide6; optional: certifi, py7zr)
+    python3 emutracker_gui.py    (from the project folder, after: pip install PySide6;
+                                  optional: certifi, py7zr)
     nix run .                    (NixOS / Nix, from the project folder)
-    emu-tracker                  (when installed from a package)
+    emutracker                   (when installed from a package)
 
-emu_tracker.py must sit in the same folder; it does all the real work (fetching releases,
+emutracker.tracker (tracker.py beside this file) does all the real work (fetching releases,
 downloading, verifying, archiving). The GUI keeps its own settings and caches release data
 and icons in the usual per-user folders for each OS (see config_dirs() below).
 Downloads use the same folder layout, manifests and archive as the command-line script, so
@@ -52,7 +53,8 @@ from . import __version__  # noqa: E402
 from . import tracker as T  # noqa: E402
 
 APP_NAME = "Emu Tracker"
-APP_ID = "emu-tracker"
+APP_ID = "emutracker"
+OLD_APP_IDS = ("emu-tracker",)              # before 1.7.0: still accepted in Backup files
 # The project's GitHub repository ("owner/repo"). Set this when the project is published:
 # it switches on the app-update check and downloading the emulator list from
 # definitions/emulators.json. EMU_TRACKER_REPO overrides it (for testing).
@@ -279,7 +281,7 @@ def pick_file(parent, title, start, label, patterns, save=False):
 # Where the GUI keeps its own files
 # --------------------------------------------------------------------------
 def config_dirs():
-    """(settings folder, cache folder): see emu_tracker.app_dirs (the CLI reads them too)."""
+    """(settings folder, cache folder): see tracker.app_dirs (the CLI reads them too)."""
     return T.app_dirs()
 
 
@@ -329,13 +331,13 @@ COLLECTIONS = {
 }
 
 # This computer, and the app's own repository: shared with the command line, so they live in
-# emu_tracker.py; the names here are short aliases.
+# tracker.py; the names here are short aliases.
 linux_distro, linux_order, app_repo, version_tuple = T.linux_distro, T.linux_order, T.app_repo, T.version_tuple
 HOST_OS, HOST_CPU, best_for_this_pc = T.HOST_OS, T.HOST_CPU, T.best_for_this_pc
 
 
 class Config(dict):
-    """The GUI's settings (gui.json in the settings folder: ~/.config/emu-tracker/, or the data
+    """The GUI's settings (gui.json in the settings folder: ~/.config/emutracker/, or the data
     folder chosen in Settings > App data)."""
 
     _root_for = (None, None)          # (chosen folder, its emulators folder), for root
@@ -368,7 +370,7 @@ class Config(dict):
 
     @property
     def root(self):
-        """The emulators folder - what emu_tracker calls root: the folder of their own if
+        """The emulators folder - what tracker calls root: the folder of their own if
         they have one, else the one inside the chosen folder. Worked out once per setting:
         it looks at the disk, and this is asked for often."""
         chosen = self.chosen
@@ -385,7 +387,7 @@ class Config(dict):
 # --------------------------------------------------------------------------
 class Entry:
     """One emulator, launcher or tool as the app sees it: its kind ("emulator" / "launcher"
-    / "tool"), key and definition (cfg, from emu_tracker), plus helpers for its name, folders
+    / "tool"), key and definition (cfg, from tracker), plus helpers for its name, folders
     and search text."""
     def __init__(self, kind, key, cfg):
         self.kind, self.key, self.cfg = kind, key, cfg
@@ -423,7 +425,7 @@ class Entry:
 
 
 # --------------------------------------------------------------------------
-# Cached release data (~/.cache/emu-tracker/releases.json)
+# Cached release data (~/.cache/emutracker/releases.json)
 # --------------------------------------------------------------------------
 class ReleaseStore:
     """The latest release of every entry and channel, as last checked - kept in memory and saved
@@ -601,7 +603,7 @@ class JobCancelled(Exception):
 
 
 def make_progress_cls(bridge, job_id, worker):
-    """A drop-in for emu_tracker.Progress that reports to the download queue panel, and
+    """A drop-in for tracker.Progress that reports to the download queue panel, and
     stops the download when the job is paused (partial file kept, resumed later) or
     cancelled (partial file deleted)."""
     def check():
@@ -612,7 +614,7 @@ def make_progress_cls(bridge, job_id, worker):
             raise JobCancelled("cancelled")
 
     class GuiProgress:
-        """Download progress for one job, in the shape emu_tracker's process() expects: reports
+        """Download progress for one job, in the shape tracker's process() expects: reports
         each file's progress to the Downloads panel, and stops the download when the job
         is paused or cancelled."""
         def __init__(self, planned_sizes):
@@ -834,7 +836,7 @@ class Worker:
                     pass
 
     def _job(self, job_id, entry, nightly, names, exact=False):
-        """Run one download job: the chosen files of one entry and channel, through emu_tracker's
+        """Run one download job: the chosen files of one entry and channel, through tracker's
         process(). One job per emulator at a time (a lock each); reports its state to the
         Downloads panel, and handles pause / cancel."""
         with self.locks_lock:
@@ -1052,7 +1054,7 @@ class Worker:
 
 
 def contextlib_quiet():
-    """Hide emu_tracker's "GET ..." lines for background checks."""
+    """Hide tracker's "GET ..." lines for background checks."""
     import contextlib
     import io
     return contextlib.redirect_stdout(io.StringIO())
@@ -1502,7 +1504,7 @@ class Banner(QWidget):
         self.head_font = head_font
         self.title_font = load_title_font(head_font)
         self.setFixedHeight(78)
-        path = resource("emu-tracker.png")
+        path = resource("emutracker.png")
         self.logo = QPixmap(str(path)) if path else QPixmap()
         self.facts, self.index, self.alpha = load_trivia(), 0, 1.0
         self.trivia_rect = QRectF()
@@ -2313,7 +2315,7 @@ class SettingsPage(QWidget):
         v = section("DOWNLOAD LOCATION",
                     f"The main folder. Everything is saved in it, in three folders: {T.EMULATORS_DIR}, "
                     f"{T.LAUNCHERS_DIR} and {T.TOOLS_DIR}, with one folder inside for each program. "
-                    "The layout is the same as emu_tracker.py uses, so the command-line script can share "
+                    "The layout is the same as emutracker.py uses, so the command-line script can share "
                     "it. The emulators, launchers and tools can each have a folder of their own "
                     "instead, e.g. on another drive; leave a row empty to use the main folder.")
         row = QHBoxLayout()
@@ -2581,7 +2583,7 @@ class SettingsPage(QWidget):
         if not app_repo():
             self.update_check.setEnabled(False)
             self.update_msg.setText("Update checks and emulator-list updates start once the project is "
-                                    "published on GitHub (APP_REPO in emu_tracker.py).")
+                                    "published on GitHub (APP_REPO in src/emutracker/tracker.py).")
             self.update_msg.setObjectName("muted")
         row.addWidget(self.update_check)
         row.addWidget(self.update_msg, 1)
@@ -2593,7 +2595,7 @@ class SettingsPage(QWidget):
         root = self.app.cfg.root
         if root and (root / T.SELECTION_FILE).exists():
             self.sel_note.setText(f"Folder layout, unpacking and extra-file choices come from "
-                                  f"{root / T.SELECTION_FILE} (change them with emu_tracker.py --select).")
+                                  f"{root / T.SELECTION_FILE} (change them with emutracker.py --select).")
         else:
             self.sel_note.setText("Files are saved in OS folders, e.g. Dolphin/Windows/...")
 
@@ -3260,7 +3262,7 @@ class MainWindow(QMainWindow):
             print(f"!! couldn't update {T.token_file()}: {e}")
 
     def apply_backend(self):
-        """Pass the app's settings on to emu_tracker (SETTINGS, the download folder's
+        """Pass the app's settings on to tracker (SETTINGS, the download folder's
         selection.json, the log file and the GitHub token), after any change."""
         cfg = self.cfg
         chosen = cfg.chosen
@@ -3367,7 +3369,7 @@ class MainWindow(QMainWindow):
             self.worker.enqueue(entry, nightly, names, "unpack downloaded files", exact=True)
 
     def mirror_selection(self, **values):
-        """Keep emu_tracker.py's selection.json in step (only if it exists already)."""
+        """Keep emutracker.py's selection.json in step (only if it exists already)."""
         root = self.cfg.root
         p = root / T.SELECTION_FILE if root else None
         if not p or not p.exists():
@@ -3662,7 +3664,7 @@ class MainWindow(QMainWindow):
     def export_settings(self):
         """Save settings, favourites, custom emulators and the download location to a JSON file
         (to set up another computer the same way); the GitHub token too if that box is ticked."""
-        path = pick_json_file(self, "Export settings", str(Path.home() / "emu-tracker-settings.json"), save=True)
+        path = pick_json_file(self, "Export settings", str(Path.home() / "emutracker-settings.json"), save=True)
         if not path:
             return
         data = {"app": APP_ID, "format": 1, "app_version": __version__,
@@ -3694,7 +3696,7 @@ class MainWindow(QMainWindow):
             return
         try:
             data = json.loads(Path(path).read_text(encoding="utf-8"))
-            if data.get("app") != APP_ID or not isinstance(data.get("settings"), dict):
+            if data.get("app") not in (APP_ID, *OLD_APP_IDS) or not isinstance(data.get("settings"), dict):
                 raise ValueError("this isn't an Emu Tracker settings file")
         except (OSError, ValueError) as e:
             QMessageBox.warning(self, APP_NAME, f"Couldn't import {path}:\n{e}")
@@ -4121,10 +4123,10 @@ class MainWindow(QMainWindow):
 USAGE = f"""{APP_NAME} {__version__}
 
 Usage:
-  emu-tracker                 start the app
-  emu-tracker cli [OPTIONS]   run the command-line tracker (emu_tracker.py), e.g.
-                              emu-tracker cli --dir ~/Emulators --check
-  emu-tracker --version       show the version
+  emutracker                  start the app
+  emutracker cli [OPTIONS]    run the command line (what emutracker.py runs), e.g.
+                              emutracker cli --dir ~/Emulators --check
+  emutracker --version        show the version
 """
 
 
@@ -4164,8 +4166,8 @@ def main():
     if args[:1] in (["--help"], ["-h"]):
         print(USAGE)
         return
-    if args[:1] == ["cli"]:                  # the bundled builds can't run emu_tracker.py directly
-        sys.argv = ["emu-tracker cli"] + args[1:]
+    if args[:1] == ["cli"]:                  # the bundled builds can't run emutracker.py directly
+        sys.argv = ["emutracker cli"] + args[1:]
         try:
             T.main()
         except KeyboardInterrupt:
@@ -4176,8 +4178,8 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(__version__)
-    app.setDesktopFileName(APP_ID)          # Wayland: match the window to emu-tracker.desktop
-    icon = resource("emu-tracker.png")
+    app.setDesktopFileName(APP_ID)          # Wayland: match the window to emutracker.desktop
+    icon = resource("emutracker.png")
     if icon:
         app.setWindowIcon(QIcon(str(icon)))
     app.setStyle("Fusion")

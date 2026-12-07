@@ -3,7 +3,7 @@
 # Build a native .rpm (noarch - pure Python, uses the distro's own PySide6) in a Fedora container.
 #   packaging/rpm/build.sh            needs podman (or docker: CONTAINER=docker)
 # Runs on: Fedora 39+, openSUSE Tumbleweed / Leap 16 (anything that packages PySide6).
-# Output: dist/emu-tracker-<version>-1.noarch.rpm
+# Output: dist/emutracker-<version>-1.noarch.rpm
 set -eu
 src=$(cd "$(dirname "$0")/../.." && pwd)
 engine=${CONTAINER:-podman}
@@ -14,6 +14,6 @@ tarball=$("$src/packaging/source-tarball.sh")
     mkdir -p /work/SOURCES
     cp '/src/dist/$(basename "$tarball")' /work/SOURCES/
     rpmbuild -bb --quiet --define '_topdir /work' --define 'dist %{nil}' \
-        --define 'app_version $version' /src/packaging/rpm/emu-tracker.spec
+        --define 'app_version $version' /src/packaging/rpm/emutracker.spec
     cp /work/RPMS/noarch/*.rpm /src/dist/"
-ls -la "$src"/dist/emu-tracker-"$version"-*.noarch.rpm
+ls -la "$src"/dist/emutracker-"$version"-*.noarch.rpm

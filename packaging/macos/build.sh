@@ -12,14 +12,14 @@ pip install --upgrade pip
 pip install -r packaging/pyinstaller/requirements.txt
 
 # .icns from the PNG (sips / iconutil come with macOS)
-iconset=build/emu-tracker.iconset
+iconset=build/emutracker.iconset
 mkdir -p "$iconset"
 for s in 16 32 64 128 256 512; do
-    sips -z $s $s assets/emu-tracker.png --out "$iconset/icon_${s}x${s}.png" >/dev/null
+    sips -z $s $s assets/emutracker.png --out "$iconset/icon_${s}x${s}.png" >/dev/null
 done
-iconutil -c icns "$iconset" -o assets/emu-tracker.icns
+iconutil -c icns "$iconset" -o assets/emutracker.icns
 
-pyinstaller --noconfirm --distpath build/dist --workpath build/work packaging/pyinstaller/emu-tracker.spec
+pyinstaller --noconfirm --distpath build/dist --workpath build/work packaging/pyinstaller/emutracker.spec
 cp LICENSE "build/dist/Emu Tracker.app/Contents/Resources/LICENSE"
 mkdir -p dist
 # hdiutil sometimes fails with "Resource busy" right after a build (macOS services such as

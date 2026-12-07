@@ -7,6 +7,7 @@ app_dirs() / token_file(), so these decide where everything is read and written.
 
 Run from the project folder:  python3 -m unittest discover -s tests
 """
+import _isolate  # noqa: F401  (first: throwaway settings folders)
 import json
 import sys
 import tempfile
@@ -83,6 +84,51 @@ class DataLocation(unittest.TestCase):
         self.assertIn("expires_in=366", url)
         name = dict(p.split("=", 1) for p in url.split("?", 1)[1].split("&"))["name"]
         self.assertLessEqual(len(T.urllib.parse.unquote_plus(name)), 40)   # GitHub's limit
+
+
+
+class RenameFrom16(unittest.TestCase):
+    """1.7.0 renamed the app's folders and the collection's log ("emu-tracker" -> "emutracker")."""
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+
+    def test_old_folders_are_moved(self):
+        old, new = self.tmp / "emu-tracker", self.tmp / "emutracker"
+        (old / "icons").mkdir(parents=True)
+        (old / "gui.json").write_text("{}")
+        self.assertEqual(T.move_old_app_dirs([(old, new)]), [new])
+        self.assertTrue((new / "gui.json").is_file() and (new / "icons").is_dir())
+        self.assertFalse(old.exists())
+        self.assertEqual(T.move_old_app_dirs([(old, new)]), [])          # once only
+
+    def test_new_folder_wins(self):
+        old, new = self.tmp / "emu-tracker", self.tmp / "emutracker"
+        old.mkdir()
+        new.mkdir()
+        self.assertEqual(T.move_old_app_dirs([(old, new)]), [])
+        self.assertTrue(old.exists())                                    # left alone
+
+    def test_windows_cache_parent_removed_when_empty(self):
+        old = self.tmp / T.OLD_APP_DIR_NAME / "cache"
+        new = self.tmp / "emutracker" / "cache"
+        old.mkdir(parents=True)
+        T.move_old_app_dirs([(old, new)])
+        self.assertTrue(new.is_dir())
+        self.assertFalse((self.tmp / T.OLD_APP_DIR_NAME).exists())
+
+    def test_log_renamed_once(self):
+        for n in ("", ".1"):
+            (self.tmp / (T.OLD_LOG_FILE + n)).write_text("old" + n)
+        T.setup_log(self.tmp)
+        for h in list(T.LOG.handlers):
+            if getattr(h, "baseFilename", "").startswith(str(self.tmp)):
+                T.LOG.removeHandler(h)
+                h.close()
+        self.assertEqual((self.tmp / (T.LOG_FILE + ".1")).read_text(), "old.1")
+        self.assertTrue((self.tmp / T.LOG_FILE).read_text().startswith("old"))
+        self.assertFalse((self.tmp / T.OLD_LOG_FILE).exists())
 
 
 if __name__ == "__main__":

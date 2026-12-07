@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icons/256x256/emu-tracker.png" width="160" alt="Emu Tracker logo: an emu with binoculars">
+  <img src="assets/icons/256x256/emutracker.png" width="160" alt="Emu Tracker logo: an emu with binoculars">
 </p>
 
 # Emu Tracker
@@ -111,8 +111,8 @@ emulators/
                            custom_tools.json: launchers and tools you added)
   selection.json           the command-line tool's saved choices
   source_status.json       which sources keep failing (shown as ⚠ FAILING)
-  emu_tracker.log          what each run downloaded, archived or deleted
-  .emu-tracker.lock        stops two copies of Emu Tracker updating at once (see below)
+  emutracker.log           what each run downloaded, archived or deleted
+  .emutracker.lock         stops two copies of Emu Tracker updating at once (see below)
 launchers/                 launchers / front ends, laid out the same way
   ES-DE/ ...
 tools/                     tools (ROM managers, converters...), laid out the same way
@@ -148,7 +148,7 @@ page, but it can't check what the program does. Treat a download as you would on
 from that page yourself.
 
 **The app and the command line share everything.** The desktop app is a front end for
-`emu_tracker.py`. It uses the same folder layout, manifests and archive, so you can use either
+`emutracker.py`. It uses the same folder layout, manifests and archive, so you can use either
 one, or both, on the same folder. Only one works on a folder at a time: if the app is
 downloading when a scheduled command-line run starts, the run is skipped with a message (and the
 other way round), rather than both writing the same files. An open app that isn't downloading
@@ -158,7 +158,7 @@ doesn't block anything. The lock is let go when the program ends, even after a c
 `definitions/emulators.json` in this repository, and the app can fetch it once a day, so a fixed
 or newly added emulator reaches you without installing a new version. The file is plain data,
 checked entry by entry; it is never run as code. The app reads it from this repository on
-GitHub (set by `APP_REPO` in `emu_tracker.py`).
+GitHub (set by `APP_REPO` in `emutracker.py`).
 
 ---
 
@@ -174,7 +174,7 @@ GitHub (set by `APP_REPO` in `emu_tracker.py`).
 | Windows 10 / 11 (x64) | `.zip` | built and start-up tested automatically; not yet tried on a real PC |
 | macOS 12+ (Apple Silicon and Intel) | `.dmg` | built and start-up tested automatically; not yet tried on a real Mac |
 
-After installing, start **Emu Tracker** from your applications menu, or run `emu-tracker` in a
+After installing, start **Emu Tracker** from your applications menu, or run `emutracker` in a
 terminal.
 
 ### NixOS / Nix
@@ -191,7 +191,7 @@ nix run github:decimus476/emu-tracker
 
 ```nix
 # flake.nix
-inputs.emu-tracker = {
+inputs.emutracker = {
   url = "github:decimus476/emu-tracker";
   inputs.nixpkgs.follows = "nixpkgs";
 };
@@ -199,12 +199,12 @@ inputs.emu-tracker = {
 # a NixOS module
 { inputs, pkgs, ... }: {
   environment.systemPackages = [
-    inputs.emu-tracker.packages.${pkgs.stdenv.hostPlatform.system}.default
+    inputs.emutracker.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 }
 ```
 
-Then `sudo nixos-rebuild switch`. To update later: `nix flake update emu-tracker`, then rebuild.
+Then `sudo nixos-rebuild switch`. To update later: `nix flake update emutracker`, then rebuild.
 
 ### Debian and Ubuntu (.deb)
 
@@ -212,11 +212,11 @@ Needs **Debian 13 (trixie) or newer, or Ubuntu 24.10 or newer**, which are the f
 in their repositories. On older versions, use the [AppImage](#any-linux-distribution-appimage).
 
 ```sh
-sudo apt install ./emu-tracker_1.4.0_all.deb
+sudo apt install ./emutracker_1.4.0_all.deb
 ```
 
 `apt` installs the dependencies (Python and PySide6) for you. The package is small (about
-600 KB) because it uses your system's Qt. To remove it: `sudo apt remove emu-tracker`.
+600 KB) because it uses your system's Qt. To remove it: `sudo apt remove emutracker`.
 
 ### Fedora and openSUSE (.rpm)
 
@@ -224,19 +224,19 @@ Needs **Fedora 39 or newer, or openSUSE Tumbleweed / Leap 16**, which package Py
 rpm-based distributions, use the [AppImage](#any-linux-distribution-appimage).
 
 ```sh
-sudo dnf install ./emu-tracker-1.4.0-1.noarch.rpm          # Fedora
-sudo zypper install ./emu-tracker-1.4.0-1.noarch.rpm       # openSUSE
+sudo dnf install ./emutracker-1.4.0-1.noarch.rpm          # Fedora
+sudo zypper install ./emutracker-1.4.0-1.noarch.rpm       # openSUSE
 ```
 
 The dependencies (Python, PySide6 and 7-Zip) are installed for you. To remove it:
-`sudo dnf remove emu-tracker` / `sudo zypper remove emu-tracker`.
+`sudo dnf remove emutracker` / `sudo zypper remove emutracker`.
 
 ### Arch Linux
 
 **Install a built package:**
 
 ```sh
-sudo pacman -U emu-tracker-1.4.0-1-any.pkg.tar.zst
+sudo pacman -U emutracker-1.4.0-1-any.pkg.tar.zst
 ```
 
 **Or build it yourself** from a copy of this repository:
@@ -246,7 +246,7 @@ sudo pacman -S --needed base-devel git
 git clone https://github.com/decimus476/emu-tracker.git
 cd emu-tracker
 packaging/arch/build.sh
-sudo pacman -U dist/emu-tracker-*-any.pkg.tar.zst
+sudo pacman -U dist/emutracker-*-any.pkg.tar.zst
 ```
 
 Recommended, to check and unpack every kind of `.7z` download: `sudo pacman -S 7zip`.
@@ -281,8 +281,8 @@ warn the first time you open the app. This is expected:
 **Windows 10 / 11 (64-bit):**
 
 1. Download `Emu_Tracker-<version>-windows-x64.zip` and unzip it anywhere, e.g. in your
-   Documents folder. Keep the files of the `emu-tracker` folder together.
-2. Open `emu-tracker.exe` in that folder.
+   Documents folder. Keep the files of the `emutracker` folder together.
+2. Open `emutracker.exe` in that folder.
 3. If Windows shows **"Windows protected your PC"**, click **More info**, then **Run anyway**.
    It only asks the first time.
 
@@ -317,8 +317,8 @@ cd emu-tracker
 python3 -m venv .venv
 . .venv/bin/activate              # Windows: .venv\Scripts\activate
 pip install PySide6 certifi py7zr
-python emu_gui.py                 # the app
-python emu_tracker.py --help      # the command-line tool
+python emutracker_gui.py          # the app
+python emutracker.py --help       # the command-line tool
 ```
 
 `certifi` supplies HTTPS certificates where the system's aren't found (macOS in particular).
@@ -450,18 +450,18 @@ project; with no icon found, the entry shows a letter tile.
 
 The command-line tool tracks the emulators you select and downloads everything new for the operating systems,
 Linux package types and CPU types you choose. It's ideal for scheduled runs. Run it as
-`python emu_tracker.py` from source, or as `emu-tracker cli` when installed:
+`python emutracker.py` from source, or as `emutracker cli` when installed:
 
 ```sh
-emu-tracker cli              # first run: choose emulators, OSes etc., then download
-emu-tracker cli              # later runs: download anything new
-emu-tracker cli --select     # change your choices
-emu-tracker cli --check      # dry run: show what's new, download nothing
-emu-tracker cli --list       # show what you have
-emu-tracker cli --verify     # check every file against its checksum
-emu-tracker cli --usage      # how much space each emulator uses
-emu-tracker cli --this-pc    # only the one build of each emulator that fits this computer
-emu-tracker cli --explain --only pcsx2   # how each file is sorted, and why it would (not) be downloaded
+emutracker cli              # first run: choose emulators, OSes etc., then download
+emutracker cli              # later runs: download anything new
+emutracker cli --select     # change your choices
+emutracker cli --check      # dry run: show what's new, download nothing
+emutracker cli --list       # show what you have
+emutracker cli --verify     # check every file against its checksum
+emutracker cli --usage      # how much space each emulator uses
+emutracker cli --this-pc    # only the one build of each emulator that fits this computer
+emutracker cli --explain --only pcsx2   # how each file is sorted, and why it would (not) be downloaded
 ```
 
 Like the app, it checks once a day for an updated emulator list (fixes for moved download
@@ -513,8 +513,8 @@ The `emulators` folder also gets a `README.txt` and an `emulators.txt` describin
 
 | | Linux | Windows | macOS |
 |---|---|---|---|
-| App settings (incl. GitHub token) | `~/.config/emu-tracker/` | `%APPDATA%\Emu Tracker\` | `~/Library/Application Support/Emu Tracker/` |
-| Cache (release data, icons) | `~/.cache/emu-tracker/` | `%LOCALAPPDATA%\Emu Tracker\cache\` | `~/Library/Caches/Emu Tracker/` |
+| App settings (incl. GitHub token) | `~/.config/emutracker/` | `%APPDATA%\emutracker\` | `~/Library/Application Support/emutracker/` |
+| Cache (release data, icons) | `~/.cache/emutracker/` | `%LOCALAPPDATA%\emutracker\cache\` | `~/Library/Caches/emutracker/` |
 | Downloads | the folder you choose | the folder you choose | the folder you choose |
 
 These are the defaults. **Settings → App data** can keep the settings (and, if you choose, the token
@@ -535,7 +535,7 @@ read-only, no permissions). Sign in, press **Generate token**, and copy it. Or b
 **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new
 token**, with **Repository access** set to **"Public repositories (read-only)"**. Paste it into
 **Settings → GitHub API token** in the app, or into `github_token.txt` in the app settings folder
-(see [Where files are kept](#where-files-are-kept); on Linux `~/.config/emu-tracker/github_token.txt`).
+(see [Where files are kept](#where-files-are-kept); on Linux `~/.config/emutracker/github_token.txt`).
 The app and the command-line tool both use that file. It stays on this computer even when the app's
 data is kept elsewhere, unless you choose otherwise under **Settings → App data**.
 
@@ -594,8 +594,8 @@ Everything needed to build the packages is in `packaging/`. Build output goes to
 [`packaging/README.md`](packaging/README.md) has the details, including how to make a release
 and update the online emulator list.
 
-The version number is `__version__` in `emu_gui.py`. Raise it for every release, so package
-managers treat a new build as an upgrade.
+The version number is `__version__` in `src/emutracker/__init__.py`; `packaging/release.sh`
+raises it for each release, so package managers treat a new build as an upgrade.
 
 ---
 

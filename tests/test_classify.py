@@ -7,6 +7,7 @@ its file names here before fixing the rule.
 
 Run from the project folder:  python3 -m unittest discover -s tests
 """
+import _isolate  # noqa: F401  (first: throwaway settings folders)
 import json
 import sys
 import unittest

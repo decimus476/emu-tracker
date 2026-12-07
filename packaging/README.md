@@ -1,13 +1,13 @@
 # Building Emu Tracker
 
-All build output goes to `dist/`. The version comes from `__version__` in `emu_gui.py`.
+All build output goes to `dist/`. The version comes from `__version__` in `src/emutracker/__init__.py`.
 
 | Package | Command | Build on | Runs on | Tested |
 |---|---|---|---|---|
 | Nix / NixOS | `nix build` (or `nix run`) | NixOS / any Nix | NixOS / Nix | ✅ |
 | `.deb` (native) | `packaging/deb/build.sh` (NixOS: `nix-shell -p dpkg --run packaging/deb/build.sh`) | anywhere with `dpkg-deb` | Debian 13+, Ubuntu 24.10+ | ✅ Debian 13 |
 | `.rpm` (native) | `packaging/rpm/build.sh` (needs podman or `CONTAINER=docker`; builds in a Fedora container) | any Linux with podman/docker | Fedora 39+, openSUSE Tumbleweed / Leap 16 | ✅ Fedora 45, Tumbleweed |
-| Arch (native) | `packaging/arch/build.sh`, then `sudo pacman -U dist/emu-tracker-*-any.pkg.tar.zst` | Arch | Arch and derivatives | ✅ Arch |
+| Arch (native) | `packaging/arch/build.sh`, then `sudo pacman -U dist/emutracker-*-any.pkg.tar.zst` | Arch | Arch and derivatives | ✅ Arch |
 | AppImage | `packaging/appimage/build.sh` (needs podman or `CONTAINER=docker`) | any Linux with podman/docker | most distros from ~2022 on (glibc 2.35+) | ✅ Debian 12, Arch |
 | Windows | `packaging\windows\build.ps1` | Windows | Windows 10/11 | CI: starts and runs; not on a real PC yet |
 | macOS | `packaging/macos/build.sh` | macOS | macOS (the Mac's own CPU type; CI builds Apple Silicon and Intel) | CI: starts and runs; not on a real Mac yet |
@@ -19,21 +19,22 @@ Notes
   Fedora (`python3-pyside6`) and openSUSE (`python3xx-pyside6`) provide, so one package fits both.
 - The AppImage is built in an Ubuntu 22.04 container: an AppImage only runs on systems with a
   glibc at least as new as the one it was built against, so it is built on an old one.
-- Bundled builds can run the command-line tracker as `emu-tracker cli [options]`
+- Bundled builds can run the command-line tracker as `emutracker cli [options]`
   (on Windows this prints nothing, as the .exe is a GUI app).
-- `packaging/make_icons.py` redraws `assets/emu-tracker.png` / `.ico`.
+- `packaging/make_icons.py` redraws `assets/emutracker.png` / `.ico`.
 - Bundled builds include Qt / PySide6 (LGPL-3.0); their licence files are copied into the
-  AppImage (`usr/share/licenses/emu-tracker`).
+  AppImage (`usr/share/licenses/emutracker`).
 
 ## Releases and the online emulator list
 
-The app checks this GitHub repository (`APP_REPO` in `emu_tracker.py`) for two things.
+The app checks this GitHub repository (`APP_REPO` in `src/emutracker/tracker.py`) for two things.
 
-**Making a release.** Raise `__version__` in `emu_gui.py`, commit and push. Then tag the commit
-and push the tag:
+**Making a release.** One command sets the version, stamps the emulator list, runs the tests,
+commits and tags; then push what it prints:
 
 ```sh
-git tag v1.4.0 && git push origin v1.4.0
+packaging/release.sh 1.7.0
+git push origin main && git push origin v1.7.0
 ```
 
 The tag must match `__version__` (with a `v` in front), or the release job stops. The workflow
@@ -47,7 +48,7 @@ available" button linking to the release page when there's a newer one.
 
 **Online emulator list.** `definitions/emulators.json` on the `main` branch is downloaded once
 a day, so emulator entries can be added or fixed without a new release. Regenerate it after
-changing `EMULATORS` / `LAUNCHERS` in `emu_tracker.py`, and commit it:
+changing `EMULATORS` / `LAUNCHERS` / `TOOLS` in `src/emutracker/tracker.py`, and commit it:
 
 ```sh
 python3 packaging/export_definitions.py

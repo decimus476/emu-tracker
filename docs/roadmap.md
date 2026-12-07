@@ -73,13 +73,13 @@ using the workflow's own token.
       CI builds every package on each push, so steps can be tried before the release. The
       maintainer's own machine stays on 1.6.1 until 1.7.0 is released.
   - [x] **Release script** `packaging/release.sh`.
-  - [ ] **Identity rename to `emutracker`:** the command, package names (Nix, .deb, .rpm, Arch,
+  - [x] **Identity rename to `emutracker`:** the command, package names (Nix, .deb, .rpm, Arch,
         each replacing `emu-tracker`), app ID, desktop file and icon name; settings and cache
         folders on every OS (moved once at the first start); the collection's `.emutracker.lock`
         and `emutracker.log` (the old log renamed once; the old lock is not honoured). Backup files
         from older versions are still accepted. The GitHub repository and the display name
         "Emu Tracker" stay.
-  - [ ] **Launch files `emutracker.py` and `emutracker_gui.py`**, with the code in
+  - [x] **Launch files `emutracker.py` and `emutracker_gui.py`**, with the code in
         `src/emutracker/` (moved in as it is). No forwarding files with the old names.
   - [ ] **Token from `EMU_TRACKER_GITHUB_TOKEN`.**
   - [ ] **Docker image** with `PUID` / `PGID`, the release workflow building it, and the docs.

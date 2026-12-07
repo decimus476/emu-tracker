@@ -1,20 +1,20 @@
 # -*- mode: python -*-
 # PyInstaller spec shared by the AppImage, Windows and macOS builds.
-#   pyinstaller packaging/pyinstaller/emu-tracker.spec
-# Output: dist/emu-tracker/ (a folder with the program and Qt), plus "Emu Tracker.app" on macOS.
+#   pyinstaller packaging/pyinstaller/emutracker.spec
+# Output: dist/emutracker/ (a folder with the program and Qt), plus "Emu Tracker.app" on macOS.
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(SPECPATH).resolve().parent.parent
 VERSION = re.search(r'^__version__ = "([^"]+)"', (ROOT / "src" / "emutracker" / "__init__.py").read_text(), re.M).group(1)
-icon_name = {"win32": "emu-tracker.ico", "darwin": "emu-tracker.icns"}.get(sys.platform)
+icon_name = {"win32": "emutracker.ico", "darwin": "emutracker.icns"}.get(sys.platform)
 icon = str(ROOT / "assets" / icon_name) if icon_name and (ROOT / "assets" / icon_name).exists() else None
 
 a = Analysis(
-    [str(ROOT / "emutracker_gui.py")],
+    [str(ROOT / "packaging" / "pyinstaller" / "entry.py")],   # see entry.py for why not emutracker_gui.py
     pathex=[str(ROOT / "src")],
-    datas=[(str(ROOT / "assets" / "emu-tracker.png"), "assets"),     # not the source artwork
+    datas=[(str(ROOT / "assets" / "emutracker.png"), "assets"),     # not the source artwork
            (str(ROOT / "assets" / "trivia.txt"), "assets"),
            (str(ROOT / "assets" / "fonts"), "assets/fonts")],
     hiddenimports=["emutracker.tracker", "emutracker.gui", "certifi", "py7zr"],
@@ -31,11 +31,11 @@ if sys.platform.startswith("linux"):
     a.binaries = [b for b in a.binaries if not Path(b[0]).name.startswith(SYSTEM_LIBS)]
 
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="emu-tracker",
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="emutracker",
           console=False, icon=icon, upx=False)
-coll = COLLECT(exe, a.binaries, a.datas, name="emu-tracker", upx=False)
+coll = COLLECT(exe, a.binaries, a.datas, name="emutracker", upx=False)
 
 if sys.platform == "darwin":
-    app = BUNDLE(coll, name="Emu Tracker.app", icon=icon, bundle_identifier="io.github.emu-tracker",
+    app = BUNDLE(coll, name="Emu Tracker.app", icon=icon, bundle_identifier="io.github.emutracker",
                  version=VERSION,
                  info_plist={"CFBundleShortVersionString": VERSION, "NSHighResolutionCapable": True})

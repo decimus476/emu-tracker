@@ -8,6 +8,7 @@ data/dotdot.7z holds one file stored as "../evil.txt". It was made with py7zr
 
 Run from the project folder:  python3 -m unittest discover -s tests
 """
+import _isolate  # noqa: F401  (first: throwaway settings folders)
 import io
 import os
 import shutil

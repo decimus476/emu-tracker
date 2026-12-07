@@ -14,12 +14,12 @@
     in
     {
       packages = forAll (pkgs: rec {
-        emu-tracker = pkgs.callPackage ./packaging/nix/package.nix { };
-        default = emu-tracker;
+        emutracker = pkgs.callPackage ./packaging/nix/package.nix { };
+        default = emutracker;
       });
 
       overlays.default = final: prev: {
-        emu-tracker = final.callPackage ./packaging/nix/package.nix { };
+        emutracker = final.callPackage ./packaging/nix/package.nix { };
       };
 
       # `nix develop`: a shell with everything needed to run emutracker_gui.py from source

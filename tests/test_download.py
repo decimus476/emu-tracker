@@ -5,6 +5,7 @@ A small web server on this computer stands in for the download sites; nothing go
 
 Run from the project folder:  python3 -m unittest discover -s tests
 """
+import _isolate  # noqa: F401  (first: throwaway settings folders)
 import hashlib
 import json
 import os

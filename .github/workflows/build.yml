@@ -61,9 +61,9 @@ jobs:
       - name: Smoke test the .rpm (install it in a clean Fedora)
         run: |
           docker run --rm -v "$PWD/dist:/d:ro" docker.io/library/fedora:latest sh -euc '
-            dnf -q -y install /d/emu-tracker-*.noarch.rpm >/dev/null
-            emu-tracker --version
-            QT_QPA_PLATFORM=offscreen timeout 15 emu-tracker || [ $? -eq 124 ]'
+            dnf -q -y install /d/emutracker-*.noarch.rpm >/dev/null
+            emutracker --version
+            QT_QPA_PLATFORM=offscreen timeout 15 emutracker || [ $? -eq 124 ]'
 
       - name: AppImage (in an Ubuntu 22.04 container)
         run: CONTAINER=docker packaging/appimage/build.sh
@@ -104,11 +104,11 @@ jobs:
         shell: pwsh
         run: |
           $env:QT_QPA_PLATFORM = "offscreen"
-          $p = Start-Process -FilePath "build\dist\emu-tracker\emu-tracker.exe" -PassThru
+          $p = Start-Process -FilePath "build\dist\emutracker\emutracker.exe" -PassThru
           Start-Sleep -Seconds 20
-          if ($p.HasExited) { throw "emu-tracker.exe exited early (exit code $($p.ExitCode))" }
+          if ($p.HasExited) { throw "emutracker.exe exited early (exit code $($p.ExitCode))" }
           Stop-Process -Id $p.Id
-          Write-Host "emu-tracker.exe started and ran for 20 seconds"
+          Write-Host "emutracker.exe started and ran for 20 seconds"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -140,7 +140,7 @@ jobs:
 
       - name: Smoke test
         run: |
-          app="build/dist/Emu Tracker.app/Contents/MacOS/emu-tracker"
+          app="build/dist/Emu Tracker.app/Contents/MacOS/emutracker"
           "$app" --version
           QT_QPA_PLATFORM=offscreen "$app" & pid=$!
           sleep 20
@@ -150,7 +150,7 @@ jobs:
 
       - name: Check the CPU type
         run: |
-          file "build/dist/Emu Tracker.app/Contents/MacOS/emu-tracker"
+          file "build/dist/Emu Tracker.app/Contents/MacOS/emutracker"
           ls dist/*.dmg
 
       - uses: actions/upload-artifact@v7
@@ -178,7 +178,7 @@ jobs:
         run: |
           version=$(packaging/version.sh)
           if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
-            echo "::error::tag ${GITHUB_REF_NAME} does not match __version__ ${version} in emu_gui.py"
+            echo "::error::tag ${GITHUB_REF_NAME} does not match __version__ ${version} in src/emutracker/__init__.py"
             exit 1
           fi
 

@@ -22,7 +22,7 @@ let
   ]);
 in
 stdenv.mkDerivation {
-  pname = "emu-tracker";
+  pname = "emutracker";
   inherit version;
 
   src = lib.fileset.toSource {
@@ -55,15 +55,15 @@ stdenv.mkDerivation {
 
   # Qt plugin paths (Wayland, platform themes / native file dialogs) come from qtWrapperArgs
   preFixup = ''
-    makeWrapper ${pythonEnv}/bin/python3 $out/bin/emu-tracker \
-      --add-flags $out/share/emu-tracker/emutracker_gui.py \
+    makeWrapper ${pythonEnv}/bin/python3 $out/bin/emutracker \
+      --add-flags $out/share/emutracker/emutracker_gui.py \
       --prefix PATH : ${lib.makeBinPath [ _7zz ]} \
       "''${qtWrapperArgs[@]}"
   '';
 
   meta = {
     description = "Download emulators from their official release pages and keep them up to date";
-    mainProgram = "emu-tracker";
+    mainProgram = "emutracker";
     license = lib.licenses.gpl3Plus;
     platforms = lib.platforms.linux;
   };

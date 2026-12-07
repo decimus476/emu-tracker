@@ -4,7 +4,7 @@
 # Emu Tracker is free software under the GNU General Public License, version 3 or later;
 # it comes with NO WARRANTY. See the LICENSE file for details.
 """
-emu_tracker.py - download emulators (and launchers / frontends, and tools)
+emutracker.py - download emulators (and launchers / frontends, and tools)
 from their official release pages, keep them up to date, and build an archive of every version.
 
 Requires Python 3.9+ and nothing else. Optional: py7zr (pip install py7zr) or 7-Zip,
@@ -12,14 +12,14 @@ to unpack / check .7z files.
 
 
 QUICK START
-    python emu_tracker.py              first run: asks for a GitHub token (optional),
+    python emutracker.py              first run: asks for a GitHub token (optional),
                                        then which emulators, OSes etc. you want; then downloads
-    python emu_tracker.py              later runs: download anything new
-    python emu_tracker.py --select     change your choices
-    python emu_tracker.py --check      dry run: show what's new, download nothing
-    python emu_tracker.py --list       show what you have
-    python emu_tracker.py --verify     check every downloaded / archived file is intact
-    python emu_tracker.py --usage      how much space each emulator uses
+    python emutracker.py              later runs: download anything new
+    python emutracker.py --select     change your choices
+    python emutracker.py --check      dry run: show what's new, download nothing
+    python emutracker.py --list       show what you have
+    python emutracker.py --verify     check every downloaded / archived file is intact
+    python emutracker.py --usage      how much space each emulator uses
     README.txt (written into the emulators folder) lists every command and option.
 
 
@@ -29,9 +29,9 @@ FOLDERS IT CREATES (in the download folder you choose)
       README.txt          what the script does + every command
       emulators.txt       your emulators, launchers and tools: versions, OSes, systems
       selection.json      your saved choices (emulators, OSes, CPU types, unpacking...)
-      emu_tracker.log     what each run downloaded / archived / deleted / failed on
+      emutracker.log      what each run downloaded / archived / deleted / failed on
       source_status.json  when each download source last worked / how often it failed
-      .emu-tracker.lock   lets only one copy (app or command line) update at a time
+      .emutracker.lock    lets only one copy (app or command line) update at a time
       PCSX2/
         manifest.json     what the script saved here (release, SHA-256 of each file...)
         Windows/          pcsx2-v2.4.0-windows-x64-Qt.7z
@@ -108,7 +108,7 @@ CODE MAP (sections, in order)
   Your selection       load/save selection.json, and every picker question
   Reference files      emulators.txt, README.txt
   Folder layout        is_emulators_folder, emulators_folder, upgrade_layout (pre-1.3.0 setups)
-  One copy at a time   COLLECTION_LOCK / FolderBusy (.emu-tracker.lock)
+  One copy at a time   COLLECTION_LOCK / FolderBusy (.emutracker.lock)
   Entry point          the CLI: add_custom_from_cli, explain (--explain), run_jobs, run_once, main
 """
 
@@ -146,7 +146,7 @@ from pathlib import Path
 TOKEN_FILE = "github_token.txt"
 GITHUB = {"token": "", "source": ""}      # filled in by load_github_token()
 
-UA = "Mozilla/5.0 (compatible; emu-tracker/1.0)"
+UA = "Mozilla/5.0 (compatible; emutracker/1.0)"
 ALL_OSES = ["Windows", "Linux", "macOS", "Android", "iOS"]
 
 # --------------------------------------------------------------------------
@@ -731,7 +731,7 @@ def _notes(text):
 # --------------------------------------------------------------------------
 # HTTP helpers
 # --------------------------------------------------------------------------
-PLAIN_UA = "emu-tracker/1.0"
+PLAIN_UA = "emutracker/1.0"
 # Sites that answer browsers (anything with "Mozilla" in the user agent) with a web page
 # instead of the file or data: SourceForge ("your download will start shortly") and
 # git.ryujinx.app (an Anubis "making sure you're not a bot" check).
@@ -770,20 +770,57 @@ def http_open(url, retries=2, timeout=20, plain_ua=False, extra_headers=None):
     raise last
 
 
-def default_app_dirs():
-    """(settings folder, cache folder) on this computer, in each OS's usual place:
-    Linux    ~/.config/emu-tracker            ~/.cache/emu-tracker      (XDG_* respected)
-    Windows  %APPDATA%\\Emu Tracker           %LOCALAPPDATA%\\Emu Tracker\\cache
-    macOS    ~/Library/Application Support/Emu Tracker   ~/Library/Caches/Emu Tracker"""
+APP_DIR_NAME = "emutracker"
+# The folders' name before 1.7.0: "Emu Tracker" on Windows and macOS, "emu-tracker" on Linux
+OLD_APP_DIR_NAME = "Emu Tracker" if sys.platform in ("win32", "darwin") else "emu-tracker"
+_OLD_DIRS_CHECKED = []          # the move below is tried once per run
+
+
+def _os_app_dirs(name):
+    """(settings folder, cache folder) called `name`, in this OS's usual places."""
     home = Path.home()
     if sys.platform == "win32":
         roaming = Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming")
         local = Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
-        return roaming / "Emu Tracker", local / "Emu Tracker" / "cache"
+        return roaming / name, local / name / "cache"
     if sys.platform == "darwin":
-        return home / "Library" / "Application Support" / "Emu Tracker", home / "Library" / "Caches" / "Emu Tracker"
-    return (Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "emu-tracker",
-            Path(os.environ.get("XDG_CACHE_HOME") or home / ".cache") / "emu-tracker")
+        return home / "Library" / "Application Support" / name, home / "Library" / "Caches" / name
+    return (Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / name,
+            Path(os.environ.get("XDG_CACHE_HOME") or home / ".cache") / name)
+
+
+def move_old_app_dirs(pairs):
+    """Rename folders from before 1.7.0 to their new names: [(old, new), ...]. Only when the
+    old one exists and the new one doesn't; a folder left empty by the move (Windows keeps the
+    cache inside "Emu Tracker") is removed. Returns the folders moved."""
+    moved = []
+    for old, new in pairs:
+        if not old.is_dir() or new.exists():
+            continue
+        try:
+            new.parent.mkdir(parents=True, exist_ok=True)
+            old.rename(new)
+            moved.append(new)
+        except OSError as e:
+            print(f"(couldn't move {old} to {new}: {e} - starting with empty settings there)")
+            continue
+        if old.parent.name == OLD_APP_DIR_NAME:
+            with contextlib.suppress(OSError):
+                old.parent.rmdir()                  # only if empty
+    return moved
+
+
+def default_app_dirs():
+    """(settings folder, cache folder) on this computer, in each OS's usual place:
+    Linux    ~/.config/emutracker                        ~/.cache/emutracker   (XDG_* respected)
+    Windows  %APPDATA%\\emutracker                       %LOCALAPPDATA%\\emutracker\\cache
+    macOS    ~/Library/Application Support/emutracker   ~/Library/Caches/emutracker
+    The first time, folders with the names used before 1.7.0 are moved to these."""
+    new = _os_app_dirs(APP_DIR_NAME)
+    if not _OLD_DIRS_CHECKED:
+        _OLD_DIRS_CHECKED.append(True)
+        move_old_app_dirs(zip(_os_app_dirs(OLD_APP_DIR_NAME), new))
+    return new
 
 
 # Where the app keeps its data. By default everything is on this computer (default_app_dirs).
@@ -955,7 +992,7 @@ def linux_order():
 
 
 def host_platform():
-    """(OS, CPU type) of this computer, in emu_tracker's terms."""
+    """(OS, CPU type) of this computer, in tracker's terms."""
     os_name = {"win32": "Windows", "darwin": "macOS"}.get(sys.platform, "Linux")
     m = platform.machine().lower()
     if m in ("arm64", "aarch64"):
@@ -1048,7 +1085,7 @@ TOKEN_TEMPLATE = """# GitHub token for Emu Tracker - the app and the command lin
 
 def token_file():
     """Where the GitHub token is kept: github_token.txt in this computer's settings folder
-    (e.g. ~/.config/emu-tracker/), shared by the app and the command line. Only if the user
+    (e.g. ~/.config/emutracker/), shared by the app and the command line. Only if the user
     chose to keep it with the app's data (Settings > App data, after a warning) is it in the
     data folder, which may be on a shared drive."""
     return (default_app_dirs()[0] if token_kept_apart() else app_dirs()[0]) / TOKEN_FILE
@@ -1290,17 +1327,24 @@ def cpu_wanted(asset):
 
 
 # --------------------------------------------------------------------------
-# Log file (<root>/emu_tracker.log)
+# Log file (<root>/emutracker.log)
 # --------------------------------------------------------------------------
-LOG_FILE = "emu_tracker.log"
-LOG = logging.getLogger("emu_tracker")
+LOG_FILE = "emutracker.log"
+OLD_LOG_FILE = "emu_tracker.log"            # its name before 1.7.0 (renamed once, by setup_log)
+LOG = logging.getLogger("emutracker")
 LOG.addHandler(logging.NullHandler())
 LOG.propagate = False
 
 
 def setup_log(root):
-    """Start writing to <root>/emu_tracker.log (rotated at 1 MB, three old logs kept)."""
+    """Start writing to <root>/emutracker.log (rotated at 1 MB, three old logs kept). A log from
+    before 1.7.0 (emu_tracker.log, .1 to .3) is renamed to the new name first."""
     root.mkdir(parents=True, exist_ok=True)
+    for n in ("", ".1", ".2", ".3"):
+        old, new = root / (OLD_LOG_FILE + n), root / (LOG_FILE + n)
+        if old.is_file() and not new.exists():
+            with contextlib.suppress(OSError):
+                old.rename(new)
     h = logging.handlers.RotatingFileHandler(root / LOG_FILE, maxBytes=1_000_000, backupCount=3,
                                              encoding="utf-8")
     h.setFormatter(logging.Formatter("%(asctime)s  %(levelname)-7s %(message)s", "%Y-%m-%d %H:%M:%S"))
@@ -3868,7 +3912,7 @@ def _record_status(root, cfg, nightly, status, error):
     if status == "failed":
         st["fails"] = st.get("fails", 0) + 1
         st.setdefault("since", now)
-        st["error"] = (error or "a download failed - see emu_tracker.log")[:300]
+        st["error"] = (error or "a download failed - see emutracker.log")[:300]
     else:
         st = {"fails": 0, "last_ok": now}
     data[key] = st if st.get("fails") else {"fails": 0, "last_ok": st.get("last_ok", now)}
@@ -4355,7 +4399,7 @@ def run_picker(root, current):
 
 def ask_missing_settings(root, sel):
     """A selection saved by an older version of this script: ask only the new questions."""
-    print("\nThis version of emu_tracker has new settings. Your other choices are kept.")
+    print("\nThis version of Emu Tracker has new settings. Your other choices are kept.")
     ask_settings(sel, sel["_missing"])
     sel["_missing"] = []
     save_selection(root, sel)
@@ -4405,7 +4449,7 @@ def write_systems_file(root, selected, sel):
     width = 120
     mine = sorted(selected, key=lambda k: EMULATORS[k]["name"].lower())
     others = sorted((k for k in EMULATORS if k not in selected), key=lambda k: EMULATORS[k]["name"].lower())
-    lines = ["Emulators, launchers and tools tracked by emu_tracker.py",
+    lines = ["Emulators, launchers and tools tracked by emutracker.py",
              f"Updated {datetime.now():%Y-%m-%d %H:%M}"]
     if sel:
         lines.append(f"Downloading for: {', '.join(sel['oses'])}"
@@ -4515,10 +4559,10 @@ def readme_text():
         return "\n".join(f"    {k:<18} {table[k]['name']:<17} {table[k]['platforms']}"
                          + ("  (manual download)" if table[k].get("manual") else "")
                          for k in sorted(table, key=lambda k: table[k]["name"].lower()))
-    return f"""emu_tracker.py - read me
+    return f"""emutracker.py - read me
 ========================
 
-emu_tracker.py downloads emulators (and launchers / frontends, and tools) from
+emutracker.py downloads emulators (and launchers / frontends, and tools) from
 their official release pages and keeps them up to date. When a new version comes out, the version
 it replaces is moved to an _archive folder (or deleted, if you prefer), so you build
 up an archive of every version you have downloaded.
@@ -4528,7 +4572,7 @@ This file lists every command and option. It is rewritten each time the script r
 
 HOW TO RUN IT
 -------------
-Run these from the folder that contains emu_tracker.py. On Windows use "py" or
+Run these from the folder that contains emutracker.py. On Windows use "py" or
 "python" instead of "python3" if that is how Python is installed.
 
 The first time you run the script it asks which emulators, operating systems and
@@ -4538,49 +4582,49 @@ Later runs use that selection without asking.
 
 EVERYDAY USE
 ------------
-  python3 emu_tracker.py
+  python3 emutracker.py
       Check every selected emulator and download anything new.
 
-  python3 emu_tracker.py --check
+  python3 emutracker.py --check
       Dry run: show what is new without downloading anything.
 
-  python3 emu_tracker.py --list
+  python3 emutracker.py --list
       Show which versions you have on disk, and any download source that has
       been failing.
 
-  python3 emu_tracker.py --verify
+  python3 emutracker.py --verify
       Check every downloaded and archived file against the SHA-256 checksum
       recorded when it was downloaded. Reports files that are MISSING or whose
       contents CHANGED (disk errors, accidental edits). Files that have no
       checksum yet get one recorded, so they are checked from then on.
       Downloads nothing. Worth running every few months on an archive.
 
-  python3 emu_tracker.py --usage
+  python3 emutracker.py --usage
       Show how much space each emulator uses: current files and old versions.
 
-  python3 emu_tracker.py --trim --keep 3
+  python3 emutracker.py --trim --keep 3
       Remove all but the last 3 old versions from every _archive folder now
       (the limit otherwise applies only when another version is archived).
       Add --check to see how much it would free first.
 
-  python3 emu_tracker.py --this-pc
+  python3 emutracker.py --this-pc
       Download only the one build of each emulator that fits this computer
       (its OS, CPU and, on Linux, your distribution's package type).
 
-  python3 emu_tracker.py --explain --only pcsx2
+  python3 emutracker.py --explain --only pcsx2
       Show how each file of PCSX2's latest release is sorted (OS, Linux package
       type, CPU type, extras) and whether a run would download it - and if not,
       why. Marks the one file that fits this computer best. Downloads nothing.
       Useful when a file is missed or lands in the wrong folder.
 
-  python3 emu_tracker.py --add-github "My Emulator" owner/repo
-  python3 emu_tracker.py --add-link "My Emulator" <download link> [<link> ...]
+  python3 emutracker.py --add-github "My Emulator" owner/repo
+  python3 emutracker.py --add-link "My Emulator" <download link> [<link> ...]
       Add your own emulator (saved in custom_emulators.json; the app shows it
       too). Then download it with --only custom_my_emulator (--list-keys shows
       every name). Add --add-as launcher or --add-as tool to add a launcher or
       tool instead (custom_launchers.json / custom_tools.json).
 
-  python3 emu_tracker.py --select
+  python3 emutracker.py --select
       Change your saved choices: emulators, OSes, Linux package types, CPU types,
       folder layout (one folder per OS, or all files together), how many archived
       versions to keep, whether to unpack downloads, and which extra files to keep
@@ -4696,10 +4740,10 @@ saves and settings outside them, or back them up.
 
 RUNNING ON A SCHEDULE
 ---------------------
-  python3 emu_tracker.py --watch 6
+  python3 emutracker.py --watch 6
       Keep running and check every 6 hours (Ctrl+C to stop).
 
-  python3 emu_tracker.py --old-versions archive
+  python3 emutracker.py --old-versions archive
       Good for Task Scheduler / cron: never stops to ask a question.
 
 
@@ -4740,10 +4784,10 @@ OTHER OPTIONS
 
 EXAMPLES
 --------
-  python3 emu_tracker.py --only rpcs3 --os windows --check
-  python3 emu_tracker.py --os linux --linux-formats appimage flatpak
-  python3 emu_tracker.py --nightly --only eden ryubing
-  python3 emu_tracker.py --watch 12 --old-versions delete
+  python3 emutracker.py --only rpcs3 --os windows --check
+  python3 emutracker.py --os linux --linux-formats appimage flatpak
+  python3 emutracker.py --nightly --only eden ryubing
+  python3 emutracker.py --watch 12 --old-versions delete
 
 
 FOLDERS
@@ -4901,7 +4945,7 @@ def write_reference_files(root, selected, sel):
 # folder, and the other is told to try later. The operating system lets go of the lock when
 # the program ends, even after a crash or power cut, so a leftover file never blocks anything.
 # --------------------------------------------------------------------------
-LOCK_FILE = ".emu-tracker.lock"
+LOCK_FILE = ".emutracker.lock"
 
 
 class FolderBusy(RuntimeError):

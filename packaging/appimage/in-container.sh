@@ -22,27 +22,27 @@ pip install -q -r /src/packaging/pyinstaller/requirements.txt
 
 echo "== PyInstaller"
 pyinstaller --noconfirm --log-level WARN --distpath /build/dist --workpath /build/work \
-    /src/packaging/pyinstaller/emu-tracker.spec
+    /src/packaging/pyinstaller/emutracker.spec
 
 echo "== AppDir"
 appdir=/build/AppDir
 mkdir -p "$appdir/usr/lib"
-cp -a /build/dist/emu-tracker "$appdir/usr/lib/emu-tracker"
-install -Dm644 /src/packaging/linux/emu-tracker.desktop "$appdir/usr/share/applications/emu-tracker.desktop"
-install -Dm644 /src/assets/emu-tracker.png "$appdir/usr/share/icons/hicolor/512x512/apps/emu-tracker.png"
-cp /src/packaging/linux/emu-tracker.desktop "$appdir/emu-tracker.desktop"
-cp /src/assets/emu-tracker.png "$appdir/emu-tracker.png"
-cp /src/assets/emu-tracker.png "$appdir/.DirIcon"
+cp -a /build/dist/emutracker "$appdir/usr/lib/emutracker"
+install -Dm644 /src/packaging/linux/emutracker.desktop "$appdir/usr/share/applications/emutracker.desktop"
+install -Dm644 /src/assets/emutracker.png "$appdir/usr/share/icons/hicolor/512x512/apps/emutracker.png"
+cp /src/packaging/linux/emutracker.desktop "$appdir/emutracker.desktop"
+cp /src/assets/emutracker.png "$appdir/emutracker.png"
+cp /src/assets/emutracker.png "$appdir/.DirIcon"
 # licences of the bundled Qt / PySide6 (LGPL-3.0)
-mkdir -p "$appdir/usr/share/licenses/emu-tracker"
-cp /src/LICENSE "$appdir/usr/share/licenses/emu-tracker/LICENSE"
+mkdir -p "$appdir/usr/share/licenses/emutracker"
+cp /src/LICENSE "$appdir/usr/share/licenses/emutracker/LICENSE"
 cp -r /opt/venv/lib/python3*/site-packages/pyside6_essentials-*.dist-info/LICENSES* \
       /opt/venv/lib/python3*/site-packages/shiboken6-*.dist-info/LICENSES* \
-      "$appdir/usr/share/licenses/emu-tracker/" 2>/dev/null || true
+      "$appdir/usr/share/licenses/emutracker/" 2>/dev/null || true
 cat > "$appdir/AppRun" <<'APPRUN'
 #!/bin/sh
 HERE=$(dirname "$(readlink -f "$0")")
-exec "$HERE/usr/lib/emu-tracker/emu-tracker" "$@"
+exec "$HERE/usr/lib/emutracker/emutracker" "$@"
 APPRUN
 chmod 755 "$appdir/AppRun"
 
