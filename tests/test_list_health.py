@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-import emu_tracker as T  # noqa: E402
+sys.path.insert(0, str(ROOT / "src"))
+from emutracker import tracker as T  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("list_health", ROOT / "scripts" / "list_health.py")
 LH = importlib.util.module_from_spec(spec)

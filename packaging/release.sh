@@ -12,7 +12,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-VERSION_FILE=emu_gui.py               # where __version__ is (packaging/version.sh reads it)
+VERSION_FILE=src/emutracker/__init__.py   # where __version__ is (packaging/version.sh reads it)
 
 new=${1:-}
 die() { echo "release.sh: $*" >&2; exit 1; }

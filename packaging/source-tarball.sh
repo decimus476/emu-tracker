@@ -6,5 +6,5 @@ version=$("$src/packaging/version.sh")
 mkdir -p "$src/dist"
 out="$src/dist/emu-tracker-$version.tar.gz"
 tar -C "$src" --transform "s,^,emu-tracker-$version/," --exclude='__pycache__' \
-    -czf "$out" emu_gui.py emu_tracker.py assets packaging flake.nix LICENSE README.md
+    -czf "$out" emutracker.py emutracker_gui.py src definitions assets packaging flake.nix LICENSE README.md
 echo "$out"

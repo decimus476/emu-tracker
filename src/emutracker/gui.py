@@ -46,14 +46,13 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QStackedWidget, QTableWidget, QTabWidget, QTextBrowser, QVBoxLayout,
                                QWidget)
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-import emu_tracker as T  # noqa: E402
+HERE = Path(__file__).resolve().parent         # src/emutracker
+PROJECT = HERE.parent.parent                    # the folder with emutracker_gui.py and assets/
+from . import __version__  # noqa: E402
+from . import tracker as T  # noqa: E402
 
 APP_NAME = "Emu Tracker"
 APP_ID = "emu-tracker"
-__version__ = "1.6.1"
-T.APP_VERSION = __version__     # so the command line (run through the app) knows it
 # The project's GitHub repository ("owner/repo"). Set this when the project is published:
 # it switches on the app-update check and downloading the emulator list from
 # definitions/emulators.json. EMU_TRACKER_REPO overrides it (for testing).
@@ -64,7 +63,7 @@ FROZEN = getattr(sys, "frozen", False)      # running from a PyInstaller build
 def resource(name):
     """A file shipped with the app (assets/...): next to this script, inside a PyInstaller
     bundle, or in the installed share folder."""
-    for base in (Path(getattr(sys, "_MEIPASS", HERE)), HERE, HERE.parent / "share" / APP_ID):
+    for base in (Path(getattr(sys, "_MEIPASS", PROJECT)), PROJECT):
         p = base / "assets" / name
         if p.exists():
             return p
@@ -3654,7 +3653,7 @@ class MainWindow(QMainWindow):
             proc.setArguments(sys.argv[1:])
         else:                                            # from source, .deb / .rpm / Nix ...
             proc.setProgram(sys.executable)
-            proc.setArguments([str(Path(__file__).resolve()), *sys.argv[1:]])
+            proc.setArguments([str(Path(sys.argv[0]).resolve()), *sys.argv[1:]])   # emutracker_gui.py
         started = proc.startDetached()
         if not (started[0] if isinstance(started, tuple) else started):
             QMessageBox.information(self, APP_NAME, "Please open Emu Tracker again to finish.")

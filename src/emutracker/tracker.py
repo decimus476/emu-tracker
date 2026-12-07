@@ -890,20 +890,15 @@ def app_download_folder():
 # The app's own project, this computer, networking (shared by the app and the CLI)
 # --------------------------------------------------------------------------
 APP_REPO = "decimus476/emu-tracker"   # GitHub repo: app releases + definitions/emulators.json
-APP_VERSION = None                    # set by emu_gui (its __version__ is the one source)
+APP_VERSION = None                    # tests may set it; else the package's __version__
 
 
 def app_version():
-    """The app's version: emu_gui's __version__ (read from emu_gui.py when only the
-    command line is running), or "0" if it can't be found."""
-    global APP_VERSION
-    if not APP_VERSION:
-        try:
-            text = (Path(__file__).resolve().parent / "emu_gui.py").read_text(encoding="utf-8")
-            APP_VERSION = re.search(r'^__version__ = "([^"]+)"', text, re.M).group(1)
-        except (OSError, AttributeError):
-            APP_VERSION = "0"
-    return APP_VERSION
+    """The app's version: __version__ in src/emutracker/__init__.py (the one place it's set)."""
+    if APP_VERSION:
+        return APP_VERSION
+    from . import __version__
+    return __version__
 
 
 def app_repo():

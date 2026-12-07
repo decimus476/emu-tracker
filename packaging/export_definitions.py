@@ -1,19 +1,19 @@
-"""Write definitions/emulators.json from the built-in lists in emu_tracker.py.
+"""Write definitions/emulators.json from the built-in lists in src/emutracker/tracker.py.
 
     python3 packaging/export_definitions.py
 
 Run it after changing EMULATORS / LAUNCHERS / TOOLS, and after raising __version__ in
-emu_gui.py, and commit the result. Once the project is on
-GitHub, the app downloads this file (see APP_REPO in emu_tracker.py), so fixes to it reach
+src/emutracker/__init__.py, and commit the result. Once the project is on
+GitHub, the app downloads this file (see APP_REPO in src/emutracker/tracker.py), so fixes to it reach
 everyone without a new release. You can also edit the JSON directly for a quick fix -
-but copy the change into emu_tracker.py too, or the next export overwrites it."""
+but copy the change into src/emutracker/tracker.py too, or the next export overwrites it."""
 import json
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-import emu_tracker as T  # noqa: E402
+sys.path.insert(0, str(ROOT / "src"))
+from emutracker import tracker as T  # noqa: E402
 
 data = T.definitions_snapshot()
 data["min_app_version"] = "1.0.0"      # older apps ignore the file

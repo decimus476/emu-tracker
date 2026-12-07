@@ -4,7 +4,7 @@
 # Output: dist\Emu_Tracker-<version>-windows-x64.zip (unzip anywhere, run emu-tracker.exe)
 # Also used by the GitHub Actions workflow (.github/workflows/build.yml).
 $ErrorActionPreference = "Stop"
-$version = (Select-String -Path emu_gui.py -Pattern '^__version__ = "(.+)"').Matches[0].Groups[1].Value
+$version = (Select-String -Path src\emutracker\__init__.py -Pattern '^__version__ = "(.+)"').Matches[0].Groups[1].Value
 
 function Invoke-Checked([string]$exe, [string[]]$arguments) {
     & $exe @arguments

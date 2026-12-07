@@ -9,10 +9,10 @@
 
 let
   src = ../..;
-  # single source of the version: __version__ in emu_gui.py
+  # single source of the version: __version__ in src/emutracker/__init__.py
   version = lib.head (
     lib.match ''.*__version__ = "([^"]+)".*'' (
-      lib.replaceStrings [ "\n" ] [ " " ] (builtins.readFile (src + "/emu_gui.py"))
+      lib.replaceStrings [ "\n" ] [ " " ] (builtins.readFile (src + "/src/emutracker/__init__.py"))
     )
   );
   pythonEnv = python3.withPackages (ps: [
@@ -28,8 +28,9 @@ stdenv.mkDerivation {
   src = lib.fileset.toSource {
     root = src;
     fileset = lib.fileset.unions [
-      (src + "/emu_gui.py")
-      (src + "/emu_tracker.py")
+      (src + "/emutracker_gui.py")
+      (src + "/emutracker.py")
+      (src + "/src")
       (src + "/assets")
       (src + "/packaging/linux")
     ];
@@ -55,7 +56,7 @@ stdenv.mkDerivation {
   # Qt plugin paths (Wayland, platform themes / native file dialogs) come from qtWrapperArgs
   preFixup = ''
     makeWrapper ${pythonEnv}/bin/python3 $out/bin/emu-tracker \
-      --add-flags $out/share/emu-tracker/emu_gui.py \
+      --add-flags $out/share/emu-tracker/emutracker_gui.py \
       --prefix PATH : ${lib.makeBinPath [ _7zz ]} \
       "''${qtWrapperArgs[@]}"
   '';

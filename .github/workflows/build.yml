@@ -1,7 +1,7 @@
 # Builds every package on GitHub's machines.
 #   push to main / manual run  -> packages kept as downloadable workflow artifacts
 #   push a tag like v1.0.0     -> also publishes a GitHub Release with all packages attached
-#                                 (the tag must match __version__ in emu_gui.py)
+#                                 (the tag must match __version__ in src/emutracker/__init__.py)
 name: Build
 
 on:

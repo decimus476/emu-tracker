@@ -22,7 +22,7 @@
         emu-tracker = final.callPackage ./packaging/nix/package.nix { };
       };
 
-      # `nix develop`: a shell with everything needed to run emu_gui.py from source
+      # `nix develop`: a shell with everything needed to run emutracker_gui.py from source
       devShells = forAll (pkgs: {
         default = pkgs.mkShell {
           packages = [

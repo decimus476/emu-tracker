@@ -7,17 +7,17 @@ import sys
 from pathlib import Path
 
 ROOT = Path(SPECPATH).resolve().parent.parent
-VERSION = re.search(r'^__version__ = "([^"]+)"', (ROOT / "emu_gui.py").read_text(), re.M).group(1)
+VERSION = re.search(r'^__version__ = "([^"]+)"', (ROOT / "src" / "emutracker" / "__init__.py").read_text(), re.M).group(1)
 icon_name = {"win32": "emu-tracker.ico", "darwin": "emu-tracker.icns"}.get(sys.platform)
 icon = str(ROOT / "assets" / icon_name) if icon_name and (ROOT / "assets" / icon_name).exists() else None
 
 a = Analysis(
-    [str(ROOT / "emu_gui.py")],
-    pathex=[str(ROOT)],
+    [str(ROOT / "emutracker_gui.py")],
+    pathex=[str(ROOT / "src")],
     datas=[(str(ROOT / "assets" / "emu-tracker.png"), "assets"),     # not the source artwork
            (str(ROOT / "assets" / "trivia.txt"), "assets"),
            (str(ROOT / "assets" / "fonts"), "assets/fonts")],
-    hiddenimports=["emu_tracker", "certifi", "py7zr"],
+    hiddenimports=["emutracker.tracker", "emutracker.gui", "certifi", "py7zr"],
     # Qt modules the app doesn't use (smaller download)
     excludes=["tkinter", "PySide6.QtNetwork", "PySide6.QtQml", "PySide6.QtQuick",
               "PySide6.QtQuickWidgets", "PySide6.QtSql", "PySide6.QtTest", "PySide6.QtPdf",

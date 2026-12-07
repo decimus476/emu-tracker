@@ -13,8 +13,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import emu_tracker as T  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from emutracker import tracker as T  # noqa: E402
 
 PROJECT = Path(__file__).resolve().parent.parent
 
@@ -167,7 +167,7 @@ class FolderLayout(TempFolder):
 HOLDER = """
 import sys
 sys.path.insert(0, sys.argv[1])
-import emu_tracker as T
+from emutracker import tracker as T
 with T.COLLECTION_LOCK.hold(sys.argv[2]):
     print("held", flush=True)
     sys.stdin.read()
@@ -176,7 +176,7 @@ with T.COLLECTION_LOCK.hold(sys.argv[2]):
 
 class OneCopyAtATime(TempFolder):
     def other_program(self):
-        p = subprocess.Popen([sys.executable, "-c", HOLDER, str(PROJECT), str(self.dir)],
+        p = subprocess.Popen([sys.executable, "-c", HOLDER, str(PROJECT / "src"), str(self.dir)],
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         self.addCleanup(self.finish, p)
         self.assertEqual(p.stdout.readline().strip(), "held")

@@ -19,8 +19,8 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import emu_tracker as T  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from emutracker import tracker as T  # noqa: E402
 
 DATA = Path(__file__).resolve().parent / "data"
 
