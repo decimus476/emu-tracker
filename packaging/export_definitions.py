@@ -19,4 +19,4 @@ data["min_app_version"] = "1.0.0"      # older apps ignore the file
 out = ROOT / "definitions" / "emulators.json"
 out.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 print(f"wrote {out}: {len(data['emulators'])} emulators, {len(data['launchers'])} launchers, "
-      f"{len(data['tools'])} ROM tools")
+      f"{len(data['tools'])} tools")

@@ -5,7 +5,7 @@
 # Emu Tracker
 
 > **Emu Tracker is an archival tool, and only that.** It keeps a complete, verified archive of
-> emulators, launchers and ROM tools – the current builds and the versions before them – and
+> emulators, launchers and tools – the current builds and the versions before them – and
 > doesn't set up, check or manage anything you use them with.
 
 Emu Tracker downloads emulators and emulator front ends from their **official release pages**,
@@ -43,15 +43,15 @@ last few versions in case an update breaks something.
 - [Using the command line](#using-the-command-line)
 - [Where files are kept](#where-files-are-kept)
 - [GitHub token](#github-token)
-- [Supported emulators, launchers and ROM tools](#supported-emulators-launchers-and-rom-tools)
+- [Supported emulators, launchers and tools](#supported-emulators-launchers-and-tools)
 - [Building the packages yourself](#building-the-packages-yourself)
 
 ---
 
 ## What it does
 
-- **Tracks 71 emulators, 13 launchers / front ends and 17 ROM tools**, from Atari to
-  PlayStation 5 (the full list is [below](#supported-emulators-launchers-and-rom-tools)). You can
+- **Tracks 71 emulators, 14 launchers / front ends and 17 tools**, from Atari to
+  PlayStation 5 (the full list is [below](#supported-emulators-launchers-and-tools)). You can
   add your own emulators from any GitHub repository or direct download link.
 - **Lists every build of the latest release by operating system**, including Windows, Linux (AppImage,
   Flatpak, .deb, .rpm, archives), macOS, Android and iOS. Download exactly the files you want.
@@ -77,7 +77,7 @@ last few versions in case an update breaks something.
 - **Stable, nightly or both**, per emulator, where the project publishes development builds.
 - **Favourites, hiding and search**, by emulator name or by system (e.g. "SNES", "PlayStation 2").
 - **Download queue** with pause, resume and cancel.
-- **Data hoard modes** for people who want everything: every emulator, launcher and ROM tool,
+- **Data hoard modes** for people who want everything: every emulator, launcher and tool,
   stable *and* nightly builds, optionally with all extra files.
 - **Backup**: export and import your settings, favourites and custom entries to set up another
   computer the same way.
@@ -93,7 +93,7 @@ system, Linux package type and CPU, based on the file names. Nothing is download
 unofficial mirrors.
 
 **Your download folder.** You choose one folder. Emu Tracker makes three folders inside it:
-`emulators`, `launchers` and `rom-tools`. Inside those, every program gets a folder of its
+`emulators`, `launchers` and `tools`. Inside those, every program gets a folder of its
 own, with one sub-folder per operating system:
 
 ```
@@ -108,22 +108,24 @@ emulators/
       dolphin-2512-x64.AppImage
   PCSX2/ ...
   custom_emulators.json    emulators you added yourself (custom_launchers.json and
-                           custom_tools.json: launchers and ROM tools you added)
+                           custom_tools.json: launchers and tools you added)
   selection.json           the command-line tool's saved choices
   source_status.json       which sources keep failing (shown as ⚠ FAILING)
   emu_tracker.log          what each run downloaded, archived or deleted
   .emu-tracker.lock        stops two copies of Emu Tracker updating at once (see below)
 launchers/                 launchers / front ends, laid out the same way
   ES-DE/ ...
-rom-tools/                 ROM tools, laid out the same way
+tools/                     tools (ROM managers, converters...), laid out the same way
   Igir/ ...
 ```
 
 Before version 1.3.0 you chose the emulators folder itself, and the launchers were kept inside it
 in `_Launchers`. The first time 1.3.0 runs it moves `_Launchers` out, beside the emulators folder,
 as `launchers`, and the app's setting becomes the folder above. Nothing is downloaded again.
+Before 1.6.0 the tools folder was called `rom-tools`; the app and the command-line tool rename it
+to `tools` the first time they run (if it can't be renamed yet, it keeps being used as it is).
 
-The emulators, launchers and ROM tools can each have a folder of their own instead, for example
+The emulators, launchers and tools can each have a folder of their own instead, for example
 on another drive: **Settings → Download location** has a row for each under the main folder. An
 empty row means the default folder inside the main folder. Changing one offers to move what you
 already have.
@@ -336,19 +338,19 @@ On NixOS, `nix develop` in the repository gives you a shell with everything inst
 **First start.** Open **Settings** and:
 
 1. Choose a **download location**: the main folder. Emu Tracker makes `emulators`, `launchers`
-   and `rom-tools` folders inside it. If you don't choose one, you're asked on your first
+   and `tools` folders inside it. If you don't choose one, you're asked on your first
    download.
-2. Optionally, give the emulators, launchers or ROM tools a folder of their own (on another
-   drive, say) in the **Emulators**, **Launchers** and **ROM Tools** rows below it. Leave a row
+2. Optionally, give the emulators, launchers or tools a folder of their own (on another
+   drive, say) in the **Emulators**, **Launchers** and **Tools** rows below it. Leave a row
    empty to use the main folder.
 3. Paste a **GitHub token** (optional, but recommended; see [below](#github-token)), then
    press **Test**.
 
-Then press **Check for updates** on the **Emulators**, **Launchers** or **ROM Tools** tab.
+Then press **Check for updates** on the **Emulators**, **Launchers** or **Tools** tab.
 
 ![The Settings tab](docs/screenshots/settings.png)
 
-**Emulators, Launchers and ROM Tools tabs.** Each entry shows its icon, the systems it
+**Emulators, Launchers and Tools tabs.** Each entry shows its icon, the systems it
 emulates (or what it does), and badges:
 
 | Badge | Meaning |
@@ -361,7 +363,7 @@ emulates (or what it does), and badges:
 | `QUIET 3Y+` | no new release for over two years: finished, paused or abandoned (hover for the date) |
 | `CUSTOM` / `HIDDEN` | an entry you added / an entry you've hidden |
 
-![The ROM Tools tab, with Igir, JRomManager, oxyromon, Retool, RomVault and SabreTools](docs/screenshots/tools.png)
+![The Tools tab, with Igir, JRomManager, oxyromon, Retool, RomVault and SabreTools](docs/screenshots/tools.png)
 
 Click an entry to expand it:
 
@@ -383,7 +385,7 @@ Click an entry to expand it:
 
 The toolbar has search, filters (**★ Favourites**, **Installed**, **Updates**,
 **Show hidden**), **Check for updates**, **Update all**, **+ Custom** (add your own emulator,
-launcher or ROM tool from a GitHub repository or download links, on each tab) and **Verify
+launcher or tool from a GitHub repository or download links, on each tab) and **Verify
 files** (checks that tab's downloaded and archived files against their checksums;
 `--verify` on the command line checks all three folders).
 
@@ -394,8 +396,8 @@ deleted). The **Activity log** tab shows what's happening in detail.
 ![Downloads in progress, with Pause and Cancel](docs/screenshots/downloads.png)
 
 **Settings** also has:
-- **Download location:** the main folder, which holds `emulators`, `launchers` and `rom-tools`.
-  Below it is a row each for **Emulators**, **Launchers** and **ROM Tools**: leave a row empty to
+- **Download location:** the main folder, which holds `emulators`, `launchers` and `tools`.
+  Below it is a row each for **Emulators**, **Launchers** and **Tools**: leave a row empty to
   use its folder inside the main folder (shown greyed out), or press **Browse...** to keep that
   kind somewhere else, such as another drive. **Default** empties the row again. Changing a folder
   offers to move what you already have there.
@@ -410,7 +412,7 @@ deleted). The **Activity log** tab shows what's happening in detail.
   | Collection | Download all / Update all cover |
   |---|---|
   | **Normal** | the stable builds of everything on the current tab, without extra files |
-  | **Data hoard lite** | every emulator, launcher **and** ROM tool, stable **and** nightly builds, without extra files |
+  | **Data hoard lite** | every emulator, launcher **and** tool, stable **and** nightly builds, without extra files |
   | **Data hoard** | the same, **plus** extra files (source code, debug symbols, checksums, libretro cores, servers…) |
 
   All three only include the operating systems ticked under **Show downloads for**. In the hoard
@@ -430,10 +432,17 @@ deleted). The **Activity log** tab shows what's happening in detail.
   private). **Apply and restart** copies everything over. If the folder isn't there when the app
   starts (drive not connected), it asks whether to try again or use this computer's settings for now.
 
-**Your own icons.** If an emulator has no icon, or you'd like a different one, save a PNG as
-`<settings folder>/icons/emulator_<name>.png` (e.g. `emulator_kega_fusion.png`;
-`launcher_<name>.png` for launchers, `tool_<name>.png` for ROM tools). It's used instead of the
-downloaded one.
+**Your own icons.** If an entry has no icon, or you'd like a different one, right-click it and
+choose **Use my own icon...**. A square image works best: **256 × 256 pixels** is ideal, and at least
+**88 × 88** (icons are shown at 44 × 44, which is 88 × 88 pixels on high-resolution screens).
+PNG with a transparent background looks best; JPG, ICO, BMP, GIF and WebP work too. Other shapes
+get transparent edges, and bigger images are scaled down. **Remove my own icon** in the same menu
+goes back to the downloaded one. The app keeps them as `<settings folder>/icons/emulator_<name>.png`
+(`launcher_<name>.png`, `tool_<name>.png`); you can also put PNGs there yourself.
+
+Icons are otherwise downloaded from the entry's own logo link, Flathub, or the project's website.
+A project owner's GitHub profile picture is never used, since it's often a person rather than the
+project; with no icon found, the entry shows a letter tile.
 
 ---
 
@@ -461,7 +470,7 @@ pages) and tells you when a new Emu Tracker is out; `--offline` skips that.
 It uses the download folder chosen in the app (**Settings > Download location**) and the app's
 GitHub token, so the app and the command line share one collection. If the app has no
 folder set, it uses the current folder; `--dir ~/somewhere` picks any other folder. Either way,
-the folder holds `emulators`, `launchers` and `rom-tools`.
+the folder holds `emulators`, `launchers` and `tools`.
 
 Your choices are saved in `selection.json` in the `emulators` folder. The most useful options
 (`--help` lists them all):
@@ -469,11 +478,11 @@ Your choices are saved in `selection.json` in the `emulators` folder. The most u
 | Option | Effect (this run only, unless noted) |
 |---|---|
 | `--dir DIR` | the download folder (default: the one set in the app, else the current folder) |
-| `--emulators-dir DIR` / `--launchers-dir DIR` / `--tools-dir DIR` | keep the emulators / launchers / ROM tools in a folder of their own (default: as set in the app, else inside the download folder) |
+| `--emulators-dir DIR` / `--launchers-dir DIR` / `--tools-dir DIR` | keep the emulators / launchers / tools in a folder of their own (default: as set in the app, else inside the download folder) |
 | `--select` | change your saved choices (saved) |
-| `--only dolphin pcsx2 igir …` | limit to these emulators / launchers / ROM tools (`--list-keys` shows the names) |
-| `--no-launchers` / `--no-tools` | skip the launchers / the ROM tools |
-| `--launcher-versions` / `--tool-versions stable\|prerelease\|both` | which releases of the launchers / ROM tools to check |
+| `--only dolphin pcsx2 igir …` | limit to these emulators / launchers / tools (`--list-keys` shows the names) |
+| `--no-launchers` / `--no-tools` | skip the launchers / the tools |
+| `--launcher-versions` / `--tool-versions stable\|prerelease\|both` | which releases of the launchers / tools to check |
 | `--this-pc` | only the build of each emulator that fits this computer (like **Get for this PC**) |
 | `--explain` | for each file of the latest release: the OS, Linux package type, CPU type and extras category it was given, whether a run would download it and if not why, and the best file for this computer. Downloads nothing |
 | `--os windows linux …` | limit to these operating systems |
@@ -487,13 +496,13 @@ Your choices are saved in `selection.json` in the `emulators` folder. The most u
 | `--jobs N` | files downloaded at the same time (default 3) |
 | `--force` | download again even if up to date |
 | `--watch HOURS` | keep running and check again every N hours |
-| `--hoard-lite` | data hoard: every emulator, launcher and ROM tool, stable **and** nightly, every CPU and Linux package type, for your selected OSes (or `--os`); no extras |
+| `--hoard-lite` | data hoard: every emulator, launcher and tool, stable **and** nightly, every CPU and Linux package type, for your selected OSes (or `--os`); no extras |
 | `--hoard` | like `--hoard-lite`, plus all extra files |
-| `--usage` | show the space each emulator, launcher and ROM tool uses (current files and old versions), then stop |
+| `--usage` | show the space each emulator, launcher and tool uses (current files and old versions), then stop |
 | `--trim` | apply the `--keep N` (or saved) limit to every `_archive` folder now, then stop; with `--check`, only say what it would free |
 | `--add-github NAME owner/repo` | add your own emulator from a GitHub repository (saved; the app shows it too) |
 | `--add-link NAME URL [URL…]` | add your own emulator from direct download links |
-| `--add-as launcher\|tool` | with `--add-github` / `--add-link`: add a launcher or ROM tool instead |
+| `--add-as launcher\|tool` | with `--add-github` / `--add-link`: add a launcher or tool instead |
 | `--offline` | don't check online for an updated emulator list or a new Emu Tracker |
 
 The `emulators` folder also gets a `README.txt` and an `emulators.txt` describing what you have.
@@ -532,7 +541,7 @@ data is kept elsewhere, unless you choose otherwise under **Settings → App dat
 
 ---
 
-## Supported emulators, launchers and ROM tools
+## Supported emulators, launchers and tools
 
 **Emulators (71):** 86Box, Altirra, Amiberry, AppleWin, ares, Azahar, AzaharPlus, BizHawk, bsnes,
 Cemu, Cxbx-Reloaded, Dolphin, DOSBox Staging, DOSBox-X, DuckStation, Eden, FCEUX, FinalBurn Neo,
@@ -543,16 +552,16 @@ RMG, RPCS3, Ruffle, Ryubing, SameBoy, shadPS4, SkyEmu, Snes9x, SSF, Stella, Supe
 VICE, Virtual Jaguar Rx, Vita3K, xbased, xemu, Xenia Canary, Xenia Edge, Xenia Manager, Yabause,
 Ymir, ZEsarUX.
 
-**Launchers / front ends (13):** Argosy Launcher, Attract-Mode Plus, CocoonFE, Daijishou, ES-DE,
-iiSU, Lemuroid, Pegasus, Playnite, RetroBat, RetroDECK, shadPS4 Qt Launcher, Winlator.
+**Launchers / front ends (14):** Argosy Launcher, Attract-Mode Plus, CocoonFE, Daijishou, ES-DE,
+iiSU, Lemuroid, Lutris, Pegasus, Playnite, RetroBat, RetroDECK, shadPS4 Qt Launcher, Winlator.
 
-**ROM tools (17):** BoilR, EmuDeck, extract-xiso, Igir, JRomManager, namDHC, nsz, oxyromon, PSXPackager,
+**Tools (17):** BoilR, EmuDeck, extract-xiso, Igir, JRomManager, namDHC, nsz, oxyromon, PSXPackager,
 RAHasher, Repackinator, Retool, ROM Properties, RomVault, SabreTools, Skyscraper, Steam ROM
 Manager. They manage, convert and dress up ROM collections: DAT managers (No-Intro, Redump...),
 disc image converters (CHD, PBP, Xbox ISO, NSZ), scrapers and library tools. Emu Tracker keeps the
 tools up to date; the ROM work itself is done in them.
 
-Missing one? Use **+ Custom** in the app to add any emulator, launcher or ROM tool published on
+Missing one? Use **+ Custom** in the app to add any emulator, launcher or tool published on
 GitHub or at a direct download link. To add it for everyone, add it to `EMULATORS` (or
 `LAUNCHERS` / `TOOLS`) in `emu_tracker.py` and run
 `python3 packaging/export_definitions.py`.
@@ -600,5 +609,5 @@ emulators and launchers it downloads are separate projects under their own licen
 - Built with Python and [Qt for Python (PySide6)](https://doc.qt.io/qtforpython/), LGPL-3.0.
 - Title font: [Russo One](https://fonts.google.com/specimen/Russo+One) by Jovanny Lemonad,
   SIL Open Font License (`assets/fonts/OFL.txt`).
-- Emulator icons are downloaded at runtime from each project's own repository or website and
-  belong to their respective projects.
+- Emulator icons are downloaded at runtime from each project's own logo link, Flathub or website,
+  and belong to their respective projects.

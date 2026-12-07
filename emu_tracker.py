@@ -4,7 +4,7 @@
 # Emu Tracker is free software under the GNU General Public License, version 3 or later;
 # it comes with NO WARRANTY. See the LICENSE file for details.
 """
-emu_tracker.py - download emulators (and launchers / frontends, and ROM tools)
+emu_tracker.py - download emulators (and launchers / frontends, and tools)
 from their official release pages, keep them up to date, and build an archive of every version.
 
 Requires Python 3.9+ and nothing else. Optional: py7zr (pip install py7zr) or 7-Zip,
@@ -27,7 +27,7 @@ FOLDERS IT CREATES (in the download folder you choose)
 
     emulators/
       README.txt          what the script does + every command
-      emulators.txt       your emulators, launchers and ROM tools: versions, OSes, systems
+      emulators.txt       your emulators, launchers and tools: versions, OSes, systems
       selection.json      your saved choices (emulators, OSes, CPU types, unpacking...)
       emu_tracker.log     what each run downloaded / archived / deleted / failed on
       source_status.json  when each download source last worked / how often it failed
@@ -40,7 +40,7 @@ FOLDERS IT CREATES (in the download folder you choose)
         Linux/  macOS/ ...
     launchers/            launchers / frontends, laid out the same way
       ES-DE/ ...
-    rom-tools/            ROM tools, laid out the same way
+    tools/                tools (ROM managers, converters...), laid out the same way
       Igir/ ...
 
 
@@ -50,7 +50,7 @@ HOW IT WORKS (one run)
      (GitHub token first, then the picker or settings added since your last run), and
      works out this run's settings.
   2. run_once() (holding COLLECTION_LOCK, so only one copy works at a time) goes through
-     each selected emulator, launcher and ROM tool and calls process(),
+     each selected emulator, launcher and tool and calls process(),
      which does the real work for one of them:
        a. A fetcher (FETCHERS, chosen by the entry's "source") asks the project's
           download site for its latest release: GitHub, Forgejo, GitLab, SourceForge,
@@ -212,7 +212,7 @@ EMULATORS = {
                     "systems": [NES]},
     "mesen":       {"name": "Mesen", "icon": "https://raw.githubusercontent.com/SourMesen/Mesen2/HEAD/Linux/appimage/Mesen.48x48.png",       "source": "github", "repo": "SourMesen/Mesen2",
                     "systems": [NES, SNES, GB, GBC, GBA, PCE, PCECD, SG1000, SMS, GG, WS, WSC]},
-    "bsnes":       {"name": "bsnes",       "source": "github", "repo": "bsnes-emu/bsnes",
+    "bsnes":       {"name": "bsnes", "icon": "https://raw.githubusercontent.com/bsnes-emu/bsnes/HEAD/bsnes/target-bsnes/resource/bsnes.png",       "source": "github", "repo": "bsnes-emu/bsnes",
                     "tag": "nightly",              # only publishes a rolling 'nightly' release
                     "systems": [SNES]},
     "mesence":     {"name": "MesenCE", "icon": "https://raw.githubusercontent.com/nesdev-org/MesenCE/HEAD/Linux/appimage/Mesen.48x48.png",     "source": "github", "repo": "nesdev-org/MesenCE",
@@ -253,7 +253,7 @@ EMULATORS = {
                     "systems": [DC, NAOMI, NAOMI2, AW]},
     "redream":     {"name": "Redream",     "source": "redream",    # stable = old v1.5.0; --nightly = dev builds
                     "systems": [DC]},
-    "azaharplus":  {"name": "AzaharPlus",  "source": "github", "repo": "AzaharPlus/AzaharPlus",
+    "azaharplus":  {"name": "AzaharPlus", "icon": "https://raw.githubusercontent.com/AzaharPlus/AzaharPlus/HEAD/dist/doc-icon.png",  "source": "github", "repo": "AzaharPlus/AzaharPlus",
                     "systems": [N3DS]},
     "melonds":     {"name": "melonDS",     "source": "github", "repo": "melonDS-emu/melonDS",
                     "flathub": "net.kuribo64.melonDS",
@@ -285,17 +285,17 @@ EMULATORS = {
     "ppsspp":      {"name": "PPSSPP",      "source": "sourceforge", "project": "ppsspp.mirror",
                     "flathub": "org.ppsspp.PPSSPP",
                     "systems": [PSP]},
-    "vita3k":      {"name": "Vita3K",      "source": "github", "repo": "Vita3K/Vita3K",
+    "vita3k":      {"name": "Vita3K", "icon": "https://raw.githubusercontent.com/Vita3K/Vita3K/HEAD/android/app/src/main/res/mipmap/ic_launcher.png",      "source": "github", "repo": "Vita3K/Vita3K",
                     "tag": "continuous",                 # rolling build
                     "systems": [VITA]},
     # --- Microsoft ---
-    "xemu":        {"name": "xemu",        "source": "github", "repo": "xemu-project/xemu",
+    "xemu":        {"name": "xemu", "icon": "https://raw.githubusercontent.com/xemu-project/xemu/HEAD/ui/icons/xemu-icon.ico",        "source": "github", "repo": "xemu-project/xemu",
                     "systems": [XBOX]},
-    "xenia_manager": {"name": "Xenia Manager", "source": "github",
+    "xenia_manager": {"name": "Xenia Manager", "icon": "https://raw.githubusercontent.com/xenia-manager/xenia-manager/HEAD/source/XeniaManager.BigScreen/Assets/icon.ico", "source": "github",
                     "repo": "xenia-manager/xenia-manager", "default_os": "Windows",
                     "systems": [X360], "note": "installs and manages the Xenia emulator"},
     # --- Multi-system ---
-    "ares":        {"name": "ares",        "source": "github", "repo": "ares-emulator/ares",
+    "ares":        {"name": "ares", "icon": "https://raw.githubusercontent.com/ares-emulator/ares/HEAD/desktop-ui/resource/ares.png",        "source": "github", "repo": "ares-emulator/ares",
                     "systems": [NES, SNES, N64, GB, GBC, GBA, SG1000, SMS, GG, MD, SCD, S32X,
                                 PCE, PCECD, SGX, NGP, NGPC, NEOGEO, WS, WSC, PS1, ATARI2600,
                                 COLECO, MSX, ZX]},
@@ -305,18 +305,18 @@ EMULATORS = {
     "retroarch":   {"name": "RetroArch",   "source": "retroarch", "flathub": "org.libretro.RetroArch",
                     "systems": [LIBRETRO_SYSTEMS], "note": "frontend for libretro cores"},
     # --- More Nintendo / Sony ---
-    "gopher64":    {"name": "gopher64",    "source": "github", "repo": "gopher64/gopher64",
+    "gopher64":    {"name": "gopher64", "icon": "https://raw.githubusercontent.com/gopher64/gopher64/HEAD/data/icon/gopher64.png",    "source": "github", "repo": "gopher64/gopher64",
                     "systems": [N64]},
-    "shadps4":     {"name": "shadPS4",     "source": "github", "repo": "shadps4-emu/shadPS4",
+    "shadps4":     {"name": "shadPS4", "icon": "https://raw.githubusercontent.com/shadps4-emu/shadPS4/HEAD/src/resources/shadps4.png",     "source": "github", "repo": "shadps4-emu/shadPS4",
                     "systems": [PS4]},
     # KytyPS5: PlayStation 5 translation layer (date-stamped builds, e.g. KytyPS5-2026-12-04-d3e3251)
-    "kytyps5":     {"name": "KytyPS5",     "source": "github", "repo": "KytyPS5/KytyPS5",
+    "kytyps5":     {"name": "KytyPS5", "icon": "https://raw.githubusercontent.com/KytyPS5/KytyPS5/HEAD/docs/logo.svg",     "source": "github", "repo": "KytyPS5/KytyPS5",
                     "systems": [PS5], "note": "PlayStation 5 translation layer"},
     "gearsystem":  {"name": "Gearsystem", "icon": "https://raw.githubusercontent.com/drhelius/Gearsystem/HEAD/platforms/flatpak/icons/256x256.png",  "source": "github", "repo": "drhelius/Gearsystem",
                     # .mcpb = MCP server bundles (for AI assistants), not the emulator
                     "extra_re": [("unsorted", r"\.mcpb$")],
                     "systems": [SG1000, SMS, GG]},
-    "ymir":        {"name": "Ymir",        "source": "github", "repo": "ymir-emu/Ymir",
+    "ymir":        {"name": "Ymir", "icon": "https://raw.githubusercontent.com/ymir-emu/Ymir/HEAD/apps/ymir-sdl3/res/ymir.png",        "source": "github", "repo": "ymir-emu/Ymir",
                     "systems": [SAT]},
     "skyemu":      {"name": "SkyEmu", "icon": "https://raw.githubusercontent.com/skylersaleh/SkyEmu/HEAD/src/resources/icons/icon.png",      "source": "github", "repo": "skylersaleh/SkyEmu",
                     "systems": [GB, GBC, GBA, NDS]},
@@ -338,11 +338,11 @@ EMULATORS = {
                     "source": "github", "repo": "crazyriddler/xbased",
                     "systems": [XBOX]},
     # --- Arcade ---
-    "mame":        {"name": "MAME",        "source": "github", "repo": "mamedev/mame",
+    "mame":        {"name": "MAME", "icon": "https://raw.githubusercontent.com/mamedev/mame/HEAD/scripts/resources/windows/mame/mame.ico",        "source": "github", "repo": "mamedev/mame",
                     "extra_re": [("source", r"^mame\d+s\.exe$"),        # mame0289s.exe = source
                                  ("unsorted", r"^mame\d+lx\.zip$")],    # machine list (XML)
                     "systems": [ARCADE], "note": "Windows builds only; also many computers and consoles"},
-    "fbneo":       {"name": "FinalBurn Neo", "source": "github", "repo": "finalburnneo/FBNeo",
+    "fbneo":       {"name": "FinalBurn Neo", "icon": "https://raw.githubusercontent.com/finalburnneo/FBNeo/HEAD/projectfiles/xcode/Emulator/Assets.xcassets/AppIcon.appiconset/icon_256.png", "source": "github", "repo": "finalburnneo/FBNeo",
                     "default_os": "Windows",       # "latest" is a rolling nightly build
                     "systems": [ARCADE, CPS, NEOGEO, MD, PCE, SGX, SMS, GG, SG1000, NES, COLECO, MSX, ZX]},
     # --- Multi-system ---
@@ -351,7 +351,7 @@ EMULATORS = {
                                 SG1000, PCE, PCECD, ATARI2600, ATARI7800, LYNX, JAG, COLECO, INTV,
                                 NGP, NGPC, WS, WSC, C64, ZX, MSX, APPLE2],
                     "note": "made for tool-assisted speedruns"},
-    "stella":      {"name": "Stella",      "source": "github", "repo": "stella-emu/stella",
+    "stella":      {"name": "Stella", "icon": "https://raw.githubusercontent.com/stella-emu/stella/HEAD/docs/graphics/stella_icon.png",      "source": "github", "repo": "stella-emu/stella",
                     "systems": [ATARI2600]},
     # --- Computers ---
     # VICE keeps files in fixed folders on SourceForge; the version is in each filename.
@@ -360,9 +360,9 @@ EMULATORS = {
                     "sf_path": "/releases/", "sf_version_re": r"(\d+\.\d+(?:\.\d+)?)",
                     "extra_re": [("source", r"^vice-[\d.]+\.tar\.gz$")],
                     "systems": [C64, C128, VIC20, PET, PLUS4]},
-    "dosbox_staging": {"name": "DOSBox Staging", "source": "github",
+    "dosbox_staging": {"name": "DOSBox Staging", "icon": "https://raw.githubusercontent.com/dosbox-staging/dosbox-staging/HEAD/extras/icons/windows/dosbox-staging.ico", "source": "github",
                     "repo": "dosbox-staging/dosbox-staging", "systems": [DOS]},
-    "openmsx":     {"name": "openMSX",     "source": "github", "repo": "openMSX/openMSX",
+    "openmsx":     {"name": "openMSX", "icon": "https://raw.githubusercontent.com/openMSX/openMSX/HEAD/share/icons/openMSX-logo-256.png",     "source": "github", "repo": "openMSX/openMSX",
                     "extra_re": [("source", r"^openmsx-[\d.]+\.tar\.gz$")],
                     "systems": [MSX, COLECO]},
     "altirra":     {"name": "Altirra",     "source": "page_versions", "default_os": "Windows",
@@ -371,46 +371,46 @@ EMULATORS = {
                     "systems": [ATARI8, ATARI5200]},
     # --- Added Dec 2026 (all active in the last year) ---
     # drhelius' emulators share Gearsystem's file names (.mcpb = MCP server bundles for AI assistants)
-    "gearboy":     {"name": "Gearboy",     "source": "github", "repo": "drhelius/Gearboy",
+    "gearboy":     {"name": "Gearboy", "icon": "https://raw.githubusercontent.com/drhelius/Gearboy/HEAD/platforms/shared/desktop/icons/gearboy-256.png",     "source": "github", "repo": "drhelius/Gearboy",
                     "extra_re": [("unsorted", r"\.mcpb$")], "systems": [GB, GBC]},
-    "geargrafx":   {"name": "Geargrafx",   "source": "github", "repo": "drhelius/Geargrafx",
+    "geargrafx":   {"name": "Geargrafx", "icon": "https://raw.githubusercontent.com/drhelius/Geargrafx/HEAD/platforms/shared/desktop/icons/geargrafx-256.png",   "source": "github", "repo": "drhelius/Geargrafx",
                     "extra_re": [("unsorted", r"\.mcpb$")], "systems": [PCE, PCECD, SGX]},
-    "gearcoleco":  {"name": "Gearcoleco",  "source": "github", "repo": "drhelius/Gearcoleco",
+    "gearcoleco":  {"name": "Gearcoleco", "icon": "https://raw.githubusercontent.com/drhelius/Gearcoleco/HEAD/platforms/shared/desktop/icons/gearcoleco-256.png",  "source": "github", "repo": "drhelius/Gearcoleco",
                     "extra_re": [("unsorted", r"\.mcpb$")], "systems": [COLECO]},
-    "gearlynx":    {"name": "Gearlynx",    "source": "github", "repo": "drhelius/Gearlynx",
+    "gearlynx":    {"name": "Gearlynx", "icon": "https://raw.githubusercontent.com/drhelius/Gearlynx/HEAD/platforms/shared/desktop/icons/gearlynx-256.png",    "source": "github", "repo": "drhelius/Gearlynx",
                     "extra_re": [("unsorted", r"\.mcpb$")], "systems": [LYNX]},
-    "hades":       {"name": "Hades",       "source": "github", "repo": "hades-emu/Hades",
+    "hades":       {"name": "Hades", "icon": "https://raw.githubusercontent.com/hades-emu/Hades/HEAD/resource/windows/hades.ico",       "source": "github", "repo": "hades-emu/Hades",
                     "systems": [GBA]},
-    "fceux":       {"name": "FCEUX",       "source": "github", "repo": "TASEmulators/fceux",
+    "fceux":       {"name": "FCEUX", "icon": "https://raw.githubusercontent.com/TASEmulators/fceux/HEAD/fceux1.png",       "source": "github", "repo": "TASEmulators/fceux",
                     "systems": [NES]},
-    "melonds_android": {"name": "melonDS Android", "source": "github",
+    "melonds_android": {"name": "melonDS Android", "icon": "https://raw.githubusercontent.com/rafaelvcaetano/melonDS-android/HEAD/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png", "source": "github",
                     "repo": "rafaelvcaetano/melonDS-android", "systems": [NDS]},
     # Hydra: macOS only for now (Arm / x86 SwiftUI builds)
     "hydra":       {"name": "Hydra",       "source": "github", "repo": "SamoZ256/hydra",
                     "default_os": "macOS", "systems": [SWITCH], "note": "early development; macOS only"},
-    "jgenesis":    {"name": "jgenesis",    "source": "github", "repo": "jsgroth/jgenesis",
+    "jgenesis":    {"name": "jgenesis", "icon": "https://raw.githubusercontent.com/jsgroth/jgenesis/HEAD/frontend/jgenesis.ico",    "source": "github", "repo": "jsgroth/jgenesis",
                     "systems": [MD, SCD, S32X, SMS, GG, SG1000, NES, SNES, GB, GBC, GBA]},
     # Supermodel publishes a dated build for every change
-    "supermodel":  {"name": "Supermodel",  "source": "github", "repo": "trzy/Supermodel",
+    "supermodel":  {"name": "Supermodel", "icon": "https://raw.githubusercontent.com/trzy/Supermodel/HEAD/Resources/supermodel.ico",  "source": "github", "repo": "trzy/Supermodel",
                     "systems": [MODEL3]},
-    "xenia_canary": {"name": "Xenia Canary", "source": "github",
+    "xenia_canary": {"name": "Xenia Canary", "icon": "https://raw.githubusercontent.com/xenia-canary/xenia-canary/HEAD/assets/icon/256.png", "source": "github",
                     "repo": "xenia-canary/xenia-canary-releases", "systems": [X360]},
-    "xenia_edge":  {"name": "Xenia Edge",  "source": "github", "repo": "has207/xenia-edge",
+    "xenia_edge":  {"name": "Xenia Edge", "icon": "https://raw.githubusercontent.com/has207/xenia-edge/HEAD/assets/icon/256.png",  "source": "github", "repo": "has207/xenia-edge",
                     "systems": [X360], "note": "fork of Xenia Canary"},
     # DOSBox-X: mingw / vsbuild / hx-dos files don't say "win"
-    "dosbox_x":    {"name": "DOSBox-X",    "source": "github", "repo": "joncampbell123/dosbox-x",
+    "dosbox_x":    {"name": "DOSBox-X", "icon": "https://raw.githubusercontent.com/joncampbell123/dosbox-x/HEAD/DOSBox-Logo-2-680x350.png",    "source": "github", "repo": "joncampbell123/dosbox-x",
                     "default_os": "Windows", "systems": [DOS], "note": "also Windows 9x and PC-98"},
-    "86box":       {"name": "86Box",       "source": "github", "repo": "86Box/86Box",
+    "86box":       {"name": "86Box", "icon": "https://raw.githubusercontent.com/86Box/86Box/HEAD/src/qt/icons/86Box-green.ico",       "source": "github", "repo": "86Box/86Box",
                     "systems": [PC_VINTAGE]},
-    "amiberry":    {"name": "Amiberry",    "source": "github", "repo": "BlitterStudio/amiberry",
+    "amiberry":    {"name": "Amiberry", "icon": "https://raw.githubusercontent.com/BlitterStudio/amiberry/HEAD/packaging/linux/icons/256x256/amiberry.png",    "source": "github", "repo": "BlitterStudio/amiberry",
                     "extra_re": [("source", r"sources\.tar")], "systems": [AMIGA]},
-    "applewin":    {"name": "AppleWin",    "source": "github", "repo": "AppleWin/AppleWin",
+    "applewin":    {"name": "AppleWin", "icon": "https://raw.githubusercontent.com/AppleWin/AppleWin/HEAD/resource/APPLEWIN.ICO",    "source": "github", "repo": "AppleWin/AppleWin",
                     "default_os": "Windows", "systems": [APPLE2]},
-    "zesarux":     {"name": "ZEsarUX",     "source": "github", "repo": "chernandezba/zesarux",
+    "zesarux":     {"name": "ZEsarUX", "icon": "https://raw.githubusercontent.com/chernandezba/zesarux/HEAD/src/zesarux_256.png",     "source": "github", "repo": "chernandezba/zesarux",
                     "exclude": r"^(LEEME|README|MD5SUM)$",       # text files without an extension
                     "systems": [ZX], "note": "also other Sinclair, Amstrad and 8-bit computers"},
     # Ruffle: occasional stable releases, a nightly build (pre-release) almost every day
-    "ruffle":      {"name": "Ruffle",      "source": "github", "repo": "ruffle-rs/ruffle",
+    "ruffle":      {"name": "Ruffle", "icon": "https://raw.githubusercontent.com/ruffle-rs/ruffle/HEAD/desktop/assets/Assets.xcassets/RuffleMacIcon.iconset/icon_256x256.png",      "source": "github", "repo": "ruffle-rs/ruffle",
                     "systems": [FLASH]},
 }
 
@@ -425,7 +425,7 @@ EMULATORS = {
 # those files go in a pre-release/ folder, tracked separately from stable.
 # --------------------------------------------------------------------------
 LAUNCHERS = {
-    "retrobat":  {"name": "RetroBat",  "source": "github", "repo": "RetroBat-Official/retrobat",
+    "retrobat":  {"name": "RetroBat", "icon": "https://raw.githubusercontent.com/RetroBat-Official/retrobat/HEAD/resources/retrobat_icon.ico",  "source": "github", "repo": "RetroBat-Official/retrobat",
                   "platforms": "Windows",
                   "about": "EmulationStation frontend bundled with RetroArch and emulators"},
     "playnite":  {"name": "Playnite", "icon": "https://raw.githubusercontent.com/JosefNemec/Playnite/HEAD/source/Playnite.DesktopApp/Themes/Desktop/Default/Images/applogo.png",  "source": "github", "repo": "JosefNemec/Playnite",
@@ -441,30 +441,34 @@ LAUNCHERS = {
                   "platforms": "Android", "about": "Android frontend"},
     "argosy":    {"name": "Argosy Launcher", "source": "github", "repo": "rommapp/argosy-launcher",
                   "platforms": "Android", "about": "Android launcher for RomM (self-hosted ROM library)"},
-    "iisu":      {"name": "iiSU",      "source": "github", "repo": "iisu-network/iiSU",
+    "iisu":      {"name": "iiSU", "icon": "https://raw.githubusercontent.com/iisu-network/iiSU/HEAD/.github/assets/iiSU_Logo.svg",      "source": "github", "repo": "iisu-network/iiSU",
                   "platforms": "Android", "about": "Android launcher (alpha)"},
     # Pegasus: the rolling "continuous" build (its tagged releases stopped in 2024)
-    "pegasus":   {"name": "Pegasus",   "source": "github", "repo": "mmatyas/pegasus-frontend",
+    "pegasus":   {"name": "Pegasus", "icon": "https://raw.githubusercontent.com/mmatyas/pegasus-frontend/HEAD/src/app/platform/android/res/mipmap-xxxhdpi/icon.png",   "source": "github", "repo": "mmatyas/pegasus-frontend",
                   "tag": "continuous", "default_os": "Linux",     # x11 / Raspberry Pi / ODROID builds
                   "platforms": "Windows, Linux, Android", "about": "customisable game launcher (alpha)"},
-    "attractplus": {"name": "Attract-Mode Plus", "source": "github", "repo": "oomek/attractplus",
+    "attractplus": {"name": "Attract-Mode Plus", "icon": "https://raw.githubusercontent.com/oomek/attractplus/HEAD/util/linux/attract-mode-plus.png", "source": "github", "repo": "oomek/attractplus",
                   "platforms": "Windows, macOS, Linux", "about": "arcade-style frontend for cabinets and TVs"},
-    "retrodeck": {"name": "RetroDECK", "source": "github", "repo": "RetroDECK/RetroDECK",
+    "retrodeck": {"name": "RetroDECK", "icon": "https://raw.githubusercontent.com/RetroDECK/RetroDECK/HEAD/res/font/retrodeck.png", "source": "github", "repo": "RetroDECK/RetroDECK",
                   "exclude": r"Artifact|\.sha$",                  # build artifacts for its updater
                   "platforms": "Linux", "about": "all-in-one emulation suite (Flatpak), made for the Steam Deck"},
-    "shadps4_qtlauncher": {"name": "shadPS4 Qt Launcher", "source": "github",
+    "shadps4_qtlauncher": {"name": "shadPS4 Qt Launcher", "icon": "https://raw.githubusercontent.com/shadps4-emu/shadPS4/HEAD/src/resources/shadps4.png", "source": "github",
                   "repo": "shadps4-emu/shadps4-qtlauncher",
                   "platforms": "Windows, macOS, Linux", "about": "game list and launcher for shadPS4"},
-    "lemuroid":  {"name": "Lemuroid",  "source": "github", "repo": "Swordfish90/Lemuroid",
+    "lemuroid":  {"name": "Lemuroid", "icon": "https://raw.githubusercontent.com/Swordfish90/Lemuroid/HEAD/lemuroid-app/icon/lemuroid_web.png",  "source": "github", "repo": "Swordfish90/Lemuroid",
                   "platforms": "Android", "about": "Android frontend with built-in libretro emulators"},
-    "winlator":  {"name": "Winlator",  "source": "github", "repo": "brunodev85/winlator",
+    "lutris":    {"name": "Lutris",    "source": "github", "repo": "lutris/lutris",
+                  "flathub": "net.lutris.Lutris", "platforms": "Linux",
+                  "about": "game library for Linux: emulators, Wine, Steam and more in one place"},
+    "winlator":  {"name": "Winlator", "icon": "https://raw.githubusercontent.com/brunodev85/winlator/HEAD/logo.png",  "source": "github", "repo": "brunodev85/winlator",
                   "platforms": "Android", "about": "runs Windows games on Android (Wine + Box64)"},
 }
 for _cfg in LAUNCHERS.values():
     _cfg.update(kind="launcher", nightly_dir="pre-release", nightly_label="pre-release")
 
 # --------------------------------------------------------------------------
-# ROM tools (ROM management software): saved in <chosen folder>/rom-tools/<Name>/.
+# Tools (ROM managers, disc image converters, scrapers, library tools...): saved in
+# <chosen folder>/tools/<Name>/ (rom-tools/ before 1.6.0).
 # The same keys and rules as LAUNCHERS (platforms, about, manual; "pre-release" = newest
 # of any kind).
 # --------------------------------------------------------------------------
@@ -473,33 +477,33 @@ TOOLS = {
                     "source": "github", "repo": "emmercm/igir",
                     "platforms": "Windows, macOS, Linux",
                     "about": "sorts, checks and renames ROM collections using DAT files (command line)"},
-    "jrommanager": {"name": "JRomManager", "source": "github", "repo": "optyfr-org/JRomManager",
+    "jrommanager": {"name": "JRomManager", "icon": "https://raw.githubusercontent.com/optyfr-org/JRomManager/HEAD/dist/JRomManager.ico", "source": "github", "repo": "optyfr-org/JRomManager",
                     "exclude": r"apidocs", "platforms": "Windows, macOS, Linux",
                     "about": "ROM manager with a window, in the style of clrmamepro"},
     "oxyromon":    {"name": "oxyromon", "icon": "https://raw.githubusercontent.com/alucryd/oxyromon/HEAD/desktop/icons/icon.png",
                     "source": "github", "repo": "alucryd/oxyromon",
                     "platforms": "Windows, macOS, Linux",
                     "about": "ROM collection manager for No-Intro / Redump DATs (command line + desktop app)"},
-    "retool":      {"name": "Retool", "source": "github", "repo": "unexpectedpanda/retool",
+    "retool":      {"name": "Retool", "icon": "https://raw.githubusercontent.com/unexpectedpanda/retool/HEAD/docs/images/retool.png", "source": "github", "repo": "unexpectedpanda/retool",
                     "default_os": "Windows", "platforms": "Windows",
                     "about": "filters DAT files down to one copy of each game (1G1R)"},
     "romvault":    {"name": "RomVault", "source": "page_versions", "page": "https://www.romvault.com/",
                     "link_re": r"download/ROMVault_V(\d+\.\d+\.\d+)(?:_net\d+)?\.zip",
                     "default_os": "Windows", "platforms": "Windows",
                     "about": "checks and repairs ROM sets against DAT files"},
-    "sabretools":  {"name": "SabreTools", "source": "github", "repo": "SabreTools/SabreTools",
+    "sabretools":  {"name": "SabreTools", "icon": "https://raw.githubusercontent.com/SabreTools/SabreTools/HEAD/images/sabretools-square.png", "source": "github", "repo": "SabreTools/SabreTools",
                     "exclude": r"\.s?nupkg$", "platforms": "Windows, macOS, Linux",
                     "about": "converts, merges, splits and compares DAT files (command line)"},
-    "emudeck":     {"name": "EmuDeck", "source": "github", "repo": "EmuDeck/emudeck-electron",
+    "emudeck":     {"name": "EmuDeck", "icon": "https://raw.githubusercontent.com/EmuDeck/emudeck-electron/HEAD/assets/icons/256x256.png", "source": "github", "repo": "EmuDeck/emudeck-electron",
                     "platforms": "Windows, Linux",
                     "about": "installs and configures emulators (Steam Deck / PC)"},
-    "steam_rom_manager": {"name": "Steam ROM Manager", "source": "github",
+    "steam_rom_manager": {"name": "Steam ROM Manager", "icon": "https://raw.githubusercontent.com/SteamGridDB/steam-rom-manager/HEAD/src/assets/icons/steam-rom-manager.svg", "source": "github",
                     "repo": "SteamGridDB/steam-rom-manager", "platforms": "Windows, macOS, Linux",
                     "about": "adds ROMs and emulators to your Steam library, with artwork"},
-    "boilr":       {"name": "BoilR", "source": "github", "repo": "PhilipK/BoilR",
+    "boilr":       {"name": "BoilR", "icon": "https://raw.githubusercontent.com/PhilipK/BoilR/HEAD/apps/boilr-tauri/icons/icon.ico", "source": "github", "repo": "PhilipK/BoilR",
                     "platforms": "Windows, Linux",
                     "about": "adds games from other launchers and emulators to your Steam library"},
-    "skyscraper":  {"name": "Skyscraper", "source": "github", "repo": "Gemba/skyscraper",
+    "skyscraper":  {"name": "Skyscraper", "icon": "https://raw.githubusercontent.com/Gemba/skyscraper/HEAD/docs/resources/skyscraper_logo.png", "source": "github", "repo": "Gemba/skyscraper",
                     "platforms": "Linux", "about": "scrapes artwork and game info for frontends (command line)"},
     "namdhc":      {"name": "namDHC", "source": "github", "repo": "umageddon/namDHC",
                     "default_os": "Windows", "platforms": "Windows",
@@ -511,23 +515,23 @@ TOOLS = {
     "extract_xiso": {"name": "extract-xiso", "source": "github", "repo": "XboxDev/extract-xiso",
                     "platforms": "Windows, macOS, Linux",
                     "about": "creates and extracts Xbox ISO images (command line)"},
-    "repackinator": {"name": "Repackinator", "source": "github", "repo": "Team-Resurgent/Repackinator",
+    "repackinator": {"name": "Repackinator", "icon": "https://raw.githubusercontent.com/Team-Resurgent/Repackinator/HEAD/Linux/share/icons/hicolor/256x256/apps/repackinator.png", "source": "github", "repo": "Team-Resurgent/Repackinator",
                     "exclude": r"\.nfo$", "platforms": "Windows, macOS, Linux",
                     "about": "converts Xbox games to CCI / CSO and keeps them organised"},
-    "nsz":         {"name": "nsz", "source": "github", "repo": "nicoboss/nsz",
+    "nsz":         {"name": "nsz", "icon": "https://raw.githubusercontent.com/nicoboss/nsz/HEAD/nsz/gui/nsZip.png", "source": "github", "repo": "nicoboss/nsz",
                     "platforms": "Windows, macOS, Linux",
                     "about": "compresses and decompresses Switch game files (NSZ / XCZ)"},
     "rahasher":    {"name": "RAHasher", "source": "github", "repo": "RetroAchievements/RALibretro",
                     "platforms": "Windows, Linux",
                     "about": "RetroAchievements' tool that checks which ROMs it supports (command line)"},
-    "rom_properties": {"name": "ROM Properties", "source": "github", "repo": "GerbilSoft/rom-properties",
+    "rom_properties": {"name": "ROM Properties", "icon": "https://raw.githubusercontent.com/GerbilSoft/rom-properties/HEAD/scripts/icons/w10-rom-256.png", "source": "github", "repo": "GerbilSoft/rom-properties",
                     "default_os": "Windows", "platforms": "Windows",
                     "about": "shows ROM details and icons in Windows Explorer"},
 }
 for _cfg in TOOLS.values():
     _cfg.update(kind="tool", nightly_dir="pre-release", nightly_label="pre-release")
 
-# Which releases to follow, for each launcher / ROM tool (saved in selection.json)
+# Which releases to follow, for each launcher / tool (saved in selection.json)
 SIDE_VERSIONS = {"stable": "stable releases only",
                  "prerelease": "newest release, betas / pre-releases included",
                  "both": "both (pre-releases go in a pre-release/ folder)"}
@@ -537,7 +541,7 @@ SIDE_VERSIONS = {"stable": "stable releases only",
 #   <chosen folder>/emulators/        EMULATORS, plus this script's own files
 #                                     (selection.json, emulators.txt, README.txt, the log...)
 #   <chosen folder>/launchers/        LAUNCHERS
-#   <chosen folder>/rom-tools/        TOOLS
+#   <chosen folder>/tools/        TOOLS
 # Each of the three can have a folder of its own instead (the app's Settings, or
 # --emulators-dir / --launchers-dir / --tools-dir); set_folders() works it all out.
 # In the code, `root` is always the emulators folder, and folder_of() finds the other two.
@@ -546,7 +550,8 @@ SIDE_VERSIONS = {"stable": "stable releases only",
 # --------------------------------------------------------------------------
 EMULATORS_DIR = "emulators"
 LAUNCHERS_DIR = "launchers"
-TOOLS_DIR = "rom-tools"
+TOOLS_DIR = "tools"
+OLD_TOOLS_DIR = "rom-tools"                          # its name before 1.6.0
 OLD_LAUNCHERS_DIRS = ("_Launchers", "Launchers")    # inside the emulators folder, in older versions
 # The lists that sit beside the emulators. table: their definitions; dir: their folder;
 # sel: their key in selection.json; the rest is how the text talks about them.
@@ -554,7 +559,7 @@ SIDE_LISTS = {
     "launcher": {"table": LAUNCHERS, "dir": LAUNCHERS_DIR, "sel": "launchers",
                  "title": "Launchers", "what": "launchers / frontends", "one": "launcher"},
     "tool":     {"table": TOOLS, "dir": TOOLS_DIR, "sel": "tools",
-                 "title": "ROM Tools", "what": "ROM tools", "one": "ROM tool"},
+                 "title": "Tools", "what": "tools", "one": "tool"},
 }
 # The app's settings (gui.json) for a folder of their own, per kind ("" = the default)
 FOLDER_SETTINGS = {"emulator": "emulators_folder", "launcher": "launchers_folder", "tool": "tools_folder"}
@@ -592,6 +597,10 @@ def folder_of(root, kind):
         for name in _exact_names(root, OLD_LAUNCHERS_DIRS):
             if (root / name).is_dir():
                 return root / name
+    if kind == "tool" and not FOLDERS.get(kind) and not new.exists():
+        old = new.parent / OLD_TOOLS_DIR                # rom-tools/, until upgrade_layout renames it
+        if _exact_names(new.parent, [OLD_TOOLS_DIR]) and old.is_dir():
+            return old
     return new
 
 
@@ -607,14 +616,14 @@ def _exact_names(folder, names):
 
 
 def _side_folder(root, kind):
-    """Where the launchers / ROM tools go: their own folder, else <main folder>/<dir>."""
+    """Where the launchers / tools go: their own folder, else <main folder>/<dir>."""
     if FOLDERS.get(kind):
         return Path(FOLDERS[kind])
     return Path(FOLDERS.get("master") or Path(root).parent) / SIDE_LISTS[kind]["dir"]
 
 
 def all_folders(root, outermost=False):
-    """The emulators, launchers and ROM tools folders, those that exist. outermost:
+    """The emulators, launchers and tools folders, those that exist. outermost:
     leave out a folder inside another one in the list (launchers still in their old place
     inside the emulators folder), for code that searches each folder and everything in it."""
     found = [f for f in dict.fromkeys([Path(root)] + [folder_of(root, k) for k in SIDE_LISTS])
@@ -2069,7 +2078,7 @@ _URL_KEYS = ("host", "page", "homepage")
 
 
 def definitions_snapshot():
-    """The built-in emulator, launcher and ROM tool definitions as JSON-ready data."""
+    """The built-in emulator, launcher and tool definitions as JSON-ready data."""
     def strip(c):
         return {k: v for k, v in c.items() if k in DEFINITION_KEYS}
     data = {"schema": DEFINITIONS_SCHEMA,
@@ -2218,18 +2227,18 @@ def apply_definitions(data):
 
 
 # --------------------------------------------------------------------------
-# Custom emulators, launchers and ROM tools - added from the app (+ Custom) or the CLI
+# Custom emulators, launchers and tools - added from the app (+ Custom) or the CLI
 # (--add-github / --add-link), one file per kind in the emulators folder:
 #   custom_emulators.json   custom_launchers.json   custom_tools.json
 #   {"<key>": {"name": "...", "source": "github", "repo": "owner/repo", "systems": [...]},
 #    "<key>": {"name": "...", "source": "static", "urls": [{"url": "...", "os": "Windows"}],
 #              "version": "1.0"}}
-# Launchers and ROM tools have "about" (one line) instead of "systems". Keys start with
+# Launchers and tools have "about" (one line) instead of "systems". Keys start with
 # "custom_", which the online list may not use, so the two never clash.
 # --------------------------------------------------------------------------
 CUSTOM_FILES = {"emulator": "custom_emulators.json", "launcher": "custom_launchers.json",
                 "tool": "custom_tools.json"}
-CUSTOM_WHAT = {"emulator": "emulator", "launcher": "launcher", "tool": "ROM tool"}   # in messages
+CUSTOM_WHAT = {"emulator": "emulator", "launcher": "launcher", "tool": "tool"}   # in messages
 
 
 def table_for(kind):
@@ -2265,13 +2274,13 @@ def load_custom(root, kind):
 
 
 def load_custom_emulators(root):
-    """Load the custom emulators, launchers and ROM tools into their tables.
+    """Load the custom emulators, launchers and tools into their tables.
     Returns {kind: {key: cfg}}."""
     return {kind: load_custom(root, kind) for kind in CUSTOM_FILES}
 
 
 def add_custom_emulator(root, cfg, kind="emulator"):
-    """Add a custom emulator / launcher / ROM tool ({"name", "source": "github", "repo"} or
+    """Add a custom emulator / launcher / tool ({"name", "source": "github", "repo"} or
     {"name", "source": "static", "urls"}) to its custom file. Returns its key; ValueError if
     the name is already used (each one gets a folder named after it)."""
     clash = [c["name"].lower() for t in (EMULATORS, LAUNCHERS, TOOLS) for c in t.values()]
@@ -2295,7 +2304,7 @@ def github_repo(text):
     return m.group(1) if m else None
 
 
-# What load_custom adds to a launcher / ROM tool: not saved
+# What load_custom adds to a launcher / tool: not saved
 _CUSTOM_ADDED = {"custom", "kind", "nightly_dir", "nightly_label"}
 
 
@@ -2477,7 +2486,7 @@ def prune_archive(arch, keep=None, dry_run=False):
 
 def trim_archives(root, keep=None, dry_run=False):
     """Apply the keep-last-N limit to every _archive folder now - emulators, launchers and
-    ROM tools (it otherwise only runs when another old version is archived).
+    tools (it otherwise only runs when another old version is archived).
     Returns (versions, bytes) freed."""
     versions = freed = 0
     for arch in sorted(a for base in all_folders(root, outermost=True) for a in base.rglob("_archive")):
@@ -2489,7 +2498,7 @@ def trim_archives(root, keep=None, dry_run=False):
 
 
 def show_usage(root):
-    """A table of the space each emulator / launcher / ROM tool folder uses, biggest first."""
+    """A table of the space each emulator / launcher / tool folder uses, biggest first."""
     root = Path(root)
     rows = []
     bases = all_folders(root)
@@ -3420,12 +3429,12 @@ def choose_files(assets, oses, formats):
 
 def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=None, progress_cls=None,
             pick=None):
-    """Check one emulator (or launcher / ROM tool) for a new release and bring its folder
+    """Check one emulator (or launcher / tool) for a new release and bring its folder
     up to date.
 
     cfg:      its entry from EMULATORS / LAUNCHERS / TOOLS
     root:     the folder its own folder goes in (folder_of(): emulators/, launchers/ or
-              rom-tools/)
+              tools/)
     oses, formats:  the OSes and Linux package types to download
     nightly:  True for the nightly / pre-release channel
     force:    download again even if already up to date
@@ -3492,7 +3501,7 @@ def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=No
     if nightly and (cfg.get("kind") in SIDE_LISTS or SETTINGS.get("hoard")) \
             and stable.get("key") == rel.key and stable["files"]:
         # the newest release is the stable one you already have: don't save it twice
-        # (launchers and ROM tools; and every emulator in data hoard mode, where both
+        # (launchers and tools; and every emulator in data hoard mode, where both
         # channels are kept)
         print(f"  Newest release is the stable one ({rel.version}) - nothing extra to download")
         return "up to date"
@@ -3727,8 +3736,8 @@ def verify_all(root, kinds=None):
     # not those in a skipped folder that sits inside the folder being searched
     manifests = [(m, base.parent) for base in bases for m in sorted(base.rglob("manifest.json"))
                  if not any(base in f.parents and f in m.parents for f in skip)]
-    what = "emulator / launcher / ROM tool" if kinds is None else \
-        " / ".join({"emulator": "emulator", "launcher": "launcher", "tool": "ROM tool"}[k] for k in kinds)
+    what = "emulator / launcher / tool" if kinds is None else \
+        " / ".join({"emulator": "emulator", "launcher": "launcher", "tool": "tool"}[k] for k in kinds)
     print(f"Verifying files in {len(manifests)} {what} folder(s)\n")
     for mpath, top in manifests:
         emu_dir = mpath.parent
@@ -3889,7 +3898,7 @@ def report_failing(root, cfgs):
 
 
 def list_local(root):
-    """--list: what is on disk for every emulator, launcher and ROM tool, and any failing sources."""
+    """--list: what is on disk for every emulator, launcher and tool, and any failing sources."""
     status = load_status(root)
     for cfg in EMULATORS.values():
         _list_one(root, cfg, status)
@@ -3961,7 +3970,7 @@ def load_selection(root):
             "retroarch_cores": bool(sel.get("retroarch_cores", "libretro" in sel.get("extras", []))),
             "layout": sel.get("layout") if sel.get("layout") in LAYOUTS else "by_os",
             "ask_github_token": sel.get("ask_github_token", True) is not False,
-            # launchers and ROM tools: {key: "stable" | "prerelease" | "both"}
+            # launchers and tools: {key: "stable" | "prerelease" | "both"}
             **{side["sel"]: {k: v for k, v in (sel.get(side["sel"]) or {}).items()
                              if k in side["table"] and v in SIDE_VERSIONS}
                for side in SIDE_LISTS.values()},
@@ -4094,7 +4103,7 @@ def pick_options(title, options, helps, current, allow_none=False):
 
 
 def handle_deselected(root, selected, table=None, what="emulators"):
-    """Offer to keep / archive / delete folders of emulators (or launchers / ROM tools) that
+    """Offer to keep / archive / delete folders of emulators (or launchers / tools) that
     are not selected. root: the folder they are in. Archived folders go to <root>/_archive/."""
     table = EMULATORS if table is None else table
     gone = [table[k]["name"] for k in table
@@ -4303,14 +4312,14 @@ def ask_settings(sel, which):
                                      EXTRA_TYPES, EXTRA_HELP, sel["extras"], allow_none=True)
     if "retroarch_cores" in which and "retroarch" in sel["emulators"]:
         sel["retroarch_cores"] = pick_retroarch_cores(sel.get("retroarch_cores", False))
-    for kind, side in SIDE_LISTS.items():                # launchers, then ROM tools
+    for kind, side in SIDE_LISTS.items():                # launchers, then tools
         if side["sel"] in which:
             sel[side["sel"]] = pick_side(kind, sel.get(side["sel"]) or {}, sel["oses"])
 
 
 def run_picker(root, current):
     """The full set of questions (first run, or --select). Saves selection.json and then
-    offers to keep / archive / delete emulators, launchers and ROM tools you deselected.
+    offers to keep / archive / delete emulators, launchers and tools you deselected.
     """
     cur = current or {"emulators": [], "oses": list(ALL_OSES), "linux_formats": list(LINUX_FORMATS),
                       "cpu": list(CPU_TYPES), "keep_archived": 0, "unpack": False, "extras": [],
@@ -4388,7 +4397,7 @@ def write_systems_file(root, selected, sel):
     width = 120
     mine = sorted(selected, key=lambda k: EMULATORS[k]["name"].lower())
     others = sorted((k for k in EMULATORS if k not in selected), key=lambda k: EMULATORS[k]["name"].lower())
-    lines = ["Emulators, launchers and ROM tools tracked by emu_tracker.py",
+    lines = ["Emulators, launchers and tools tracked by emu_tracker.py",
              f"Updated {datetime.now():%Y-%m-%d %H:%M}"]
     if sel:
         lines.append(f"Downloading for: {', '.join(sel['oses'])}"
@@ -4432,7 +4441,7 @@ def write_systems_file(root, selected, sel):
             systems = ", ".join(cfg.get("systems") or ["?"]) + (f"  [{cfg['note']}]" if cfg.get("note") else "")
             lines += _table_row([cfg["name"], systems], w[:1], width - w[0])
 
-    for kind, side in SIDE_LISTS.items():         # launchers, then ROM tools
+    for kind, side in SIDE_LISTS.items():         # launchers, then tools
         lines += _side_tables(root, kind, side, (sel or {}).get(side["sel"]) or {}, width)
 
     by_system = {}
@@ -4455,10 +4464,10 @@ def write_systems_file(root, selected, sel):
 
 
 def _side_tables(root, kind, side, chosen, width):
-    """emulators.txt lines for the launchers or ROM tools: the ones you chose (version on
+    """emulators.txt lines for the launchers or tools: the ones you chose (version on
     disk, OSes, which releases you follow), then the ones you could add."""
     table, title = side["table"], side["what"].upper()         # e.g. ROM TOOLS
-    column = side["one"][0].upper() + side["one"][1:]         # e.g. ROM tool
+    column = side["one"][0].upper() + side["one"][1:]         # e.g. tool
     by_name = sorted(table, key=lambda k: table[k]["name"].lower())
     base = folder_of(root, kind)
     lw = [20, 26, 24]
@@ -4494,14 +4503,14 @@ def readme_text():
     key_lines = [f"    {k:<18} {EMULATORS[k]['name']}" for k in keys]
 
     def side_lines(table):
-        """'key  Name  runs on' for each launcher / ROM tool, for the --only lists."""
+        """'key  Name  runs on' for each launcher / tool, for the --only lists."""
         return "\n".join(f"    {k:<18} {table[k]['name']:<17} {table[k]['platforms']}"
                          + ("  (manual download)" if table[k].get("manual") else "")
                          for k in sorted(table, key=lambda k: table[k]["name"].lower()))
     return f"""emu_tracker.py - read me
 ========================
 
-emu_tracker.py downloads emulators (and launchers / frontends, and ROM tools) from
+emu_tracker.py downloads emulators (and launchers / frontends, and tools) from
 their official release pages and keeps them up to date. When a new version comes out, the version
 it replaces is moved to an _archive folder (or deleted, if you prefer), so you build
 up an archive of every version you have downloaded.
@@ -4561,7 +4570,7 @@ EVERYDAY USE
       Add your own emulator (saved in custom_emulators.json; the app shows it
       too). Then download it with --only custom_my_emulator (--list-keys shows
       every name). Add --add-as launcher or --add-as tool to add a launcher or
-      ROM tool instead (custom_launchers.json / custom_tools.json).
+      tool instead (custom_launchers.json / custom_tools.json).
 
   python3 emu_tracker.py --select
       Change your saved choices: emulators, OSes, Linux package types, CPU types,
@@ -4569,17 +4578,17 @@ EVERYDAY USE
       versions to keep, whether to unpack downloads, and which extra files to keep
       (libretro cores, servers, source code, debug symbols...), whether to
       download RetroArch's cores bundle (asked when RetroArch is selected), and which
-      launchers / frontends and ROM tools to keep (and whether stable,
+      launchers / frontends and tools to keep (and whether stable,
       pre-release or both).
       Changing the folder layout moves the files you already have.
-      Emulators, launchers or ROM tools you deselect: you are asked to keep, archive
+      Emulators, launchers or tools you deselect: you are asked to keep, archive
       or delete their folders.
 
 
 ONE-OFF CHOICES (do not change your saved selection)
 -----------------------------------------------------
   --only <name> [<name> ...]
-      Only these emulators / launchers / ROM tools this run,
+      Only these emulators / launchers / tools this run,
       e.g.  --only pcsx2 dolphin es_de igir
       (names are listed at the bottom of this file).
 
@@ -4595,18 +4604,18 @@ ONE-OFF CHOICES (do not change your saved selection)
   --nightly
       Use development / nightly builds where the emulator has them.
       They go in <Emulator>/<OS>/nightly/ and are tracked separately from stable.
-      Launchers and ROM tools are not affected: they use the versions chosen in
+      Launchers and tools are not affected: they use the versions chosen in
       --select.
 
   --launcher-versions stable|prerelease|both
   --tool-versions stable|prerelease|both
-      Which launcher (or ROM tool) versions to check this run, for every one.
+      Which launcher (or tool) versions to check this run, for every one.
       Pre-releases go in {LAUNCHERS_DIR}/<Launcher>/<OS>/pre-release/
       ({TOOLS_DIR}/<Tool>/<OS>/pre-release/).
 
   --no-launchers
   --no-tools
-      Skip the launchers (or the ROM tools) this run.
+      Skip the launchers (or the tools) this run.
 
   --offline
       Don't check online for an updated emulator list or a new Emu Tracker
@@ -4696,7 +4705,7 @@ OTHER OPTIONS
   --emulators-dir <folder>
   --launchers-dir <folder>
   --tools-dir <folder>
-      Keep the emulators (or launchers, or ROM tools) in a folder of their own,
+      Keep the emulators (or launchers, or tools) in a folder of their own,
       e.g. on another drive, instead of in {EMULATORS_DIR}/, {LAUNCHERS_DIR}/ or
       {TOOLS_DIR}/ in the download folder. Without these, the folders chosen in
       the app (Settings > Download location) are used when the app's download
@@ -4735,13 +4744,13 @@ The download folder you chose holds three folders, laid out the same way inside:
   {EMULATORS_DIR + "/":<16} the emulators, and the files listed below
   {LAUNCHERS_DIR + "/":<16} launchers / frontends, one folder per launcher
                    ({LAUNCHERS_DIR}/_archive/ = launchers you deselected and archived)
-  {TOOLS_DIR + "/":<16} ROM tools, one folder per tool
+  {TOOLS_DIR + "/":<16} tools, one folder per tool
                    ({TOOLS_DIR}/_archive/ = tools you deselected and archived)
 
 
 FILES IN THIS FOLDER ({EMULATORS_DIR}/)
 --------------------------------------
-  {SYSTEMS_FILE:<16} your emulators, launchers and ROM tools, their versions, and
+  {SYSTEMS_FILE:<16} your emulators, launchers and tools, their versions, and
                    which systems each emulator covers
   {README_FILE:<16} this file
   {SELECTION_FILE:<16} your saved selection (change it with --select)
@@ -4804,7 +4813,8 @@ def upgrade_layout(root):
     and before that Launchers/). Move them beside it, to launchers/ - everything inside
     stays as it is, and the move is a rename, so it takes no time. Does nothing once
     done. If the move isn't possible, the launchers stay where they are and are still
-    used there (folder_of() finds them). Returns a message for the app, or ""."""
+    used there (folder_of() finds them). Also renames rom-tools/ to tools/ (1.6.0).
+    Returns a message for the app, or ""."""
     root = Path(root)
     new = _side_folder(root, "launcher")
     try:
@@ -4828,8 +4838,37 @@ def upgrade_layout(root):
                 LOG.info(f"moved {old} -> {new}")
                 msg = f"Moved the launchers out of the emulators folder: {old} -> {new}"
         print(f"({msg})")
-        return msg
-    return ""
+        break
+    else:
+        msg = ""
+    return "\n\n".join(m for m in (msg, _rename_tools_folder(root)) if m)
+
+
+def _rename_tools_folder(root):
+    """Versions before 1.6.0 called the tools folder rom-tools/. Rename it to tools/, once
+    (a rename: nothing inside changes, and it takes no time). If it can't be renamed, the
+    tools stay in rom-tools/ and are still used there (folder_of() finds them). Returns a
+    message for the app, or ""."""
+    if FOLDERS.get("tool"):                             # the tools have a folder of their own
+        return ""
+    new = _side_folder(root, "tool")
+    old = new.parent / OLD_TOOLS_DIR
+    if not _exact_names(new.parent, [OLD_TOOLS_DIR]) or not old.is_dir():
+        return ""
+    if _exact_names(new.parent, [TOOLS_DIR]):
+        msg = (f"Both {old} and {new} exist. The tools in {new} are used - move anything you "
+               f"want to keep from {old} into it, then delete {old}.")
+    else:
+        try:
+            old.rename(new)
+        except OSError as e:
+            msg = (f"Couldn't rename {old} to {new} ({e}), so the tools stay where they are. "
+                   f"Rename the folder yourself to finish.")
+        else:
+            LOG.info(f"moved {old} -> {new}")
+            msg = f"Renamed the tools folder: {old} -> {new}"
+    print(f"({msg})")
+    return msg
 
 
 def write_reference_files(root, selected, sel):
@@ -4923,7 +4962,7 @@ COLLECTION_LOCK = CollectionLock()
 # --------------------------------------------------------------------------
 def add_custom_from_cli(ap, args, root):
     """--add-github NAME OWNER/REPO, --add-link NAME URL [URL...]; --add-as launcher / tool
-    adds a launcher or ROM tool instead of an emulator."""
+    adds a launcher or tool instead of an emulator."""
     if args.add_github:
         name, text = args.add_github
         repo = github_repo(text)
@@ -5006,15 +5045,15 @@ def explain(cfg, nightly, oses, formats):
 
 def run_jobs(args, root, keys, sides):
     """What a run checks, in order: (cfg, folder it goes in, nightly) for each emulator, then
-    each launcher, then each ROM tool, with each group's title (a str) before it.
-    keys: emulators to check. sides: the launchers and ROM tools to check,
+    each launcher, then each tool, with each group's title (a str) before it.
+    keys: emulators to check. sides: the launchers and tools to check,
     {"launcher": {key: "stable"|"prerelease"|"both"}, "tool": {...}}."""
     if getattr(args, "both_channels", False):     # data hoard: stable + nightly where there is one
         jobs = [(EMULATORS[k], root, n) for k in keys
                 for n in ([False, True] if EMULATORS[k].get("source") in NIGHTLY_SOURCES else [False])]
     else:
         jobs = [(EMULATORS[k], root, args.nightly) for k in keys]
-    for kind, side in SIDE_LISTS.items():         # then the launchers, then the ROM tools
+    for kind, side in SIDE_LISTS.items():         # then the launchers, then the tools
         chosen = sides.get(kind) or {}
         if chosen:
             jobs.append(side["title"])            # a heading between the groups
@@ -5066,32 +5105,32 @@ def run_once(args, root, keys, oses, formats, sides):
 def main():
     """Read the command line, ask any questions that are due (GitHub token first, then
     the picker or new settings), apply the settings for this run, then check every
-    selected emulator, launcher and ROM tool - once, or every N hours with --watch.
+    selected emulator, launcher and tool - once, or every N hours with --watch.
     """
     load_cached_definitions()
-    ap = argparse.ArgumentParser(description="Download and update emulators, launchers and ROM tools.")
+    ap = argparse.ArgumentParser(description="Download and update emulators, launchers and tools.")
     ap.add_argument("--dir", help=f"download folder, holding {EMULATORS_DIR}/, {LAUNCHERS_DIR}/ and "
                                   f"{TOOLS_DIR}/ (default: the one set in the app, else the current folder)")
     ap.add_argument("--select", action="store_true",
                     help="change your saved choices (emulators, OSes, Linux formats, CPU types, "
-                         "archive limit, unpacking, extras, launchers, ROM tools)")
+                         "archive limit, unpacking, extras, launchers, tools)")
     ap.add_argument("--only", nargs="+", metavar="KEY",
-                    help="this run only: limit to these emulators / launchers / ROM tools (keys as "
+                    help="this run only: limit to these emulators / launchers / tools (keys as "
                          "--list-keys shows, e.g. dolphin pcsx2 igir)")
     ap.add_argument("--list-keys", action="store_true",
-                    help="show every emulator / launcher / ROM tool key (for --only) and exit")
+                    help="show every emulator / launcher / tool key (for --only) and exit")
     ap.add_argument("--launcher-versions", choices=list(SIDE_VERSIONS),
                     help="this run only: launcher versions to check (stable, prerelease or both)")
     ap.add_argument("--tool-versions", choices=list(SIDE_VERSIONS),
-                    help="this run only: ROM tool versions to check (stable, prerelease or both)")
+                    help="this run only: tool versions to check (stable, prerelease or both)")
     ap.add_argument("--emulators-dir", metavar="DIR",
                     help=f"keep the emulators in DIR instead of in the download folder's {EMULATORS_DIR}/")
     ap.add_argument("--launchers-dir", metavar="DIR",
                     help=f"keep the launchers in DIR instead of in the download folder's {LAUNCHERS_DIR}/")
     ap.add_argument("--tools-dir", metavar="DIR",
-                    help=f"keep the ROM tools in DIR instead of in the download folder's {TOOLS_DIR}/")
+                    help=f"keep the tools in DIR instead of in the download folder's {TOOLS_DIR}/")
     ap.add_argument("--no-launchers", action="store_true", help="this run only: skip the launchers")
-    ap.add_argument("--no-tools", action="store_true", help="this run only: skip the ROM tools")
+    ap.add_argument("--no-tools", action="store_true", help="this run only: skip the tools")
     ap.add_argument("--os", nargs="+", choices=[o.lower() for o in ALL_OSES],
                     help="this run only: limit to these operating systems")
     ap.add_argument("--linux-formats", nargs="+", choices=LINUX_FORMATS,
@@ -5130,7 +5169,7 @@ def main():
     ap.add_argument("--add-link", nargs="+", metavar=("NAME", "URL"),
                     help="add your own emulator from direct download links (NAME URL [URL...]), then exit")
     ap.add_argument("--add-as", choices=list(CUSTOM_FILES), default="emulator",
-                    help="with --add-github / --add-link: add a launcher or ROM tool instead of an emulator")
+                    help="with --add-github / --add-link: add a launcher or tool instead of an emulator")
     ap.add_argument("--list", action="store_true", help="show locally installed versions and exit")
     ap.add_argument("--usage", action="store_true",
                     help="show the space each emulator uses (current files / old versions) and exit")
@@ -5142,7 +5181,7 @@ def main():
     ap.add_argument("--watch", type=float, metavar="HOURS", help="keep running, re-check every N hours")
     hoard = ap.add_mutually_exclusive_group()
     hoard.add_argument("--hoard-lite", action="store_true",
-                       help="data hoard: every emulator, launcher and ROM tool, stable AND nightly builds, every CPU "
+                       help="data hoard: every emulator, launcher and tool, stable AND nightly builds, every CPU "
                             "type and Linux package type (for your selected OSes, or --os); no extras")
     hoard.add_argument("--hoard", action="store_true",
                        help="like --hoard-lite, plus all extra files (source code, debug symbols, "
@@ -5153,7 +5192,7 @@ def main():
         ap.error(f"the app's data folder {missing} isn't there (is the drive connected?). Connect it, "
                  f"or in the app choose Settings > App data > This computer.")
     POLICY["mode"] = "delete" if args.prune else args.old_versions
-    # The download folder you chose holds emulators/, launchers/ and rom-tools/.
+    # The download folder you chose holds emulators/, launchers/ and tools/.
     # `root` is the emulators folder inside it (see "Folder layout" near the top).
     if args.dir:
         chosen = Path(args.dir).expanduser().resolve()
@@ -5176,7 +5215,7 @@ def main():
             None if args.dir else app_folder_setting(FOLDER_SETTINGS[kind])
         if path:
             own[kind] = path
-            print(f"{({'emulator': 'Emulators', 'launcher': 'Launchers', 'tool': 'ROM tools'})[kind]} folder: {path}")
+            print(f"{({'emulator': 'Emulators', 'launcher': 'Launchers', 'tool': 'Tools'})[kind]} folder: {path}")
     root = set_folders(chosen, own)
     interactive = sys.stdin.isatty()
     prefer_ipv4()
@@ -5250,7 +5289,7 @@ def main():
     if sel is None and not args.only:
         print("No saved selection: checking every emulator. Run with --select to choose.")
 
-    # The launchers and ROM tools for this run: {"launcher": {key: versions}, "tool": {...}}
+    # The launchers and tools for this run: {"launcher": {key: versions}, "tool": {...}}
     saved = {kind: (sel or {}).get(side["sel"]) or {} for kind, side in SIDE_LISTS.items()}
     if args.only:
         keys = [k for k in args.only if k in EMULATORS]
@@ -5297,7 +5336,7 @@ def main():
         SETTINGS["hoard"] = True
         args.both_channels = True
         print(f"DATA HOARD{'' if args.hoard else ' LITE'}: {len(keys)} emulator(s), {len(sides['launcher'])} "
-              f"launcher(s) and {len(sides['tool'])} ROM tool(s), stable + nightly, {', '.join(oses)}"
+              f"launcher(s) and {len(sides['tool'])} tool(s), stable + nightly, {', '.join(oses)}"
               + (", with extras" if args.hoard else ", no extras"))
 
     if args.explain:                  # look only: no lock needed, nothing is written

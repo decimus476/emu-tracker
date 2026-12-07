@@ -247,14 +247,21 @@ def pick_directory(parent, title, start):
 
 def pick_json_file(parent, title, start, save=False):
     """Open/save dialog for a .json file. Returns the path, or "" if cancelled."""
+    return pick_file(parent, title, start, "JSON files", ["*.json"], save)
+
+
+def pick_file(parent, title, start, label, patterns, save=False):
+    """Open/save dialog for files matching `patterns` (e.g. ["*.png", "*.jpg"]), described as
+    `label`, with the desktop's own dialog where possible. Returns the path, or "" if cancelled."""
+    globs = " ".join(patterns)
     tool = None if _native_dialogs else _dialog_tool()
     if tool:
         if tool == "kdialog":
             args = [tool, "--title", title, "--getsavefilename" if save else "--getopenfilename",
-                    start, "*.json|JSON files"]
+                    start, f"{globs}|{label}"]
         else:
             args = [tool, "--file-selection", f"--title={title}", f"--filename={start}",
-                    "--file-filter=JSON files | *.json", "--file-filter=All files | *"]
+                    f"--file-filter={label} | {globs}", "--file-filter=All files | *"]
             if save:
                 args.append("--save")
         got = _run_dialog_tool(parent, args)
@@ -265,8 +272,8 @@ def pick_json_file(parent, title, start, save=False):
                     return ""
             return got
     if save:
-        return QFileDialog.getSaveFileName(parent, title, start, "JSON files (*.json)")[0]
-    return QFileDialog.getOpenFileName(parent, title, start, "JSON files (*.json)")[0]
+        return QFileDialog.getSaveFileName(parent, title, start, f"{label} ({globs})")[0]
+    return QFileDialog.getOpenFileName(parent, title, start, f"{label} ({globs})")[0]
 
 
 # --------------------------------------------------------------------------
@@ -315,10 +322,10 @@ COLLECTIONS = {
                "Download all / Update all cover the stable builds of the emulators on the current tab, "
                "without extra files."),
     "hoard_lite": ("Data hoard lite", "Hoard lite",
-                   "Download all / Update all cover every emulator, launcher AND ROM tool, stable AND nightly "
+                   "Download all / Update all cover every emulator, launcher AND tool, stable AND nightly "
                    "builds, without extra files."),
     "hoard": ("Data hoard", "Hoard everything",
-              "Download all / Update all cover every emulator, launcher and ROM tool, stable and nightly builds, "
+              "Download all / Update all cover every emulator, launcher and tool, stable and nightly builds, "
               "PLUS extra files (source code, debug symbols, checksums, libretro cores, servers...)."),
 }
 
@@ -357,7 +364,7 @@ class Config(dict):
 
     @property
     def chosen(self):
-        """The download folder you chose (it holds emulators/, launchers/, rom-tools/)."""
+        """The download folder you chose (it holds emulators/, launchers/, tools/)."""
         return Path(self["root"]).expanduser() if self.get("root") else None
 
     @property
@@ -375,10 +382,10 @@ class Config(dict):
 
 
 # --------------------------------------------------------------------------
-# One emulator, launcher or ROM tool
+# One emulator, launcher or tool
 # --------------------------------------------------------------------------
 class Entry:
-    """One emulator, launcher or ROM tool as the app sees it: its kind ("emulator" / "launcher"
+    """One emulator, launcher or tool as the app sees it: its kind ("emulator" / "launcher"
     / "tool"), key and definition (cfg, from emu_tracker), plus helpers for its name, folders
     and search text."""
     def __init__(self, kind, key, cfg):
@@ -390,7 +397,7 @@ class Entry:
         return self.cfg["name"]
 
     def base(self, root):
-        """The folder its own folder goes in: emulators/, launchers/ or rom-tools/."""
+        """The folder its own folder goes in: emulators/, launchers/ or tools/."""
         return T.folder_of(root, self.kind)
 
     def folder(self, root):
@@ -407,7 +414,7 @@ class Entry:
 
     @property
     def subtitle(self):
-        if self.kind != "emulator":          # launchers and ROM tools describe themselves
+        if self.kind != "emulator":          # launchers and tools describe themselves
             return f"{self.cfg.get('about', '')}  -  {self.cfg.get('platforms', '')}".strip(" -") \
                 or f"custom {T.CUSTOM_WHAT[self.kind]}"
         return ", ".join(self.cfg.get("systems") or []) or "custom emulator"
@@ -713,7 +720,7 @@ class Worker:
         self.fetch_pool.submit(run)
 
     def move_folder(self, kind, old, new):
-        """Move everything in an emulators / launchers / ROM tools folder to the new folder
+        """Move everything in an emulators / launchers / tools folder to the new folder
         chosen for them (in the background: across drives it's a copy). Anything already in
         the new folder is left alone, and the old folder is removed if that empties it."""
         def run():
@@ -955,10 +962,10 @@ class Worker:
         """The icon's bytes, or None - then it is fetched in the background and arrives
         later through bridge.icon_ready. Order: your own file in the settings folder's
         icons/ (always wins), the cache, then a download (the entry's "icon" link first,
-        else Flathub / the project's GitHub or Forgejo avatar / the site's favicon).
-        An "icon" of "" means the project has no logo: the letter tile is shown."""
+        else Flathub / a Forgejo repository's own picture / the site's favicon; never the
+        owner's profile picture). Nothing found, or an "icon" of "": the letter tile is shown."""
         fname = re.sub(r"[^\w.-]", "_", entry.id) + ".png"
-        own = USER_ICON_DIR / fname
+        own = own_icon_path(entry)
         if own.exists():
             try:
                 return own.read_bytes()
@@ -969,7 +976,9 @@ class Worker:
             return None
         path = ICON_DIR / fname
         miss, src = path.with_suffix(".none"), path.with_suffix(".src")
-        tag = want or "auto"                     # what the cached file was made from
+        # what the cached file was made from. "auto2": the sources _icon_urls tries now (icons
+        # cached as "auto" may be an owner's profile picture, which is no longer used)
+        tag = want or "auto2"
         try:
             cached_tag = src.read_text(encoding="utf-8").strip() if src.exists() else "auto"
         except OSError:
@@ -1018,8 +1027,9 @@ class Worker:
     @staticmethod
     def _icon_urls(cfg):
         """Where an entry's icon may come from, best first: its own "icon" link, else Flathub,
-        its GitHub / Forgejo owner's avatar, or the website's favicon. Some are functions,
-        called only when needed (they cost a request)."""
+        a Forgejo repository's own picture, or the website's favicon. Not the GitHub / Forgejo
+        owner's profile picture: that's a person or organisation, often not the project. Some
+        are functions, called only when needed (they cost a request)."""
         if cfg.get("icon"):
             return [cfg["icon"]]
         urls = []
@@ -1029,14 +1039,12 @@ class Worker:
                 return info.get("icon") or ""
             urls.append(flathub)
         repo = cfg.get("repo") or (cfg.get("repos") or [""])[0]
-        if cfg.get("source") in ("github", "nightly_link") and "/" in repo:
-            urls.append(f"https://github.com/{repo.split('/')[0]}.png?size=96")
-        elif cfg.get("source") == "forgejo":
+        if cfg.get("source") == "forgejo":
             def forgejo(host=cfg["host"].rstrip("/"), repo=repo):
                 info = json.loads(_get(f"{host}/api/v1/repos/{repo}", 2_000_000))
-                return info.get("avatar_url") or (info.get("owner") or {}).get("avatar_url") or ""
+                return info.get("avatar_url") or ""        # the repository's picture, if it has one
             urls.append(forgejo)
-        elif cfg.get("source") not in ("static", "sourceforge", "github"):
+        elif cfg.get("source") not in ("static", "sourceforge", "github", "nightly_link"):
             page = T.release_page(cfg)
             if page:
                 u = urllib.parse.urlsplit(page)
@@ -1392,6 +1400,51 @@ def largest_frame(data):
     return best if not best.isNull() else QImage.fromData(data)
 
 
+# Your own icons (right-click an entry > Use my own icon...). Cards show icons at 44 x 44
+# (88 x 88 pixels on a high-resolution screen), so a square image of OWN_ICON_SIZE is plenty;
+# below OWN_ICON_MIN it looks blurry on such screens. The app saves them square, as PNG, at
+# most OWN_ICON_SIZE, in <settings folder>/icons/<kind>_<key>.png.
+OWN_ICON_SIZE, OWN_ICON_MIN = 256, 88
+OWN_ICON_HELP = (f"A square image works best: {OWN_ICON_SIZE} x {OWN_ICON_SIZE} pixels is ideal, "
+                 f"at least {OWN_ICON_MIN} x {OWN_ICON_MIN}. PNG with a transparent background looks "
+                 f"best; JPG, ICO, BMP, GIF and WebP work too. Other shapes get transparent edges.")
+
+
+def own_icon_path(entry):
+    """Where an entry's own icon is kept (it always wins over downloaded ones)."""
+    return USER_ICON_DIR / (re.sub(r"[^\w.-]", "_", entry.id) + ".png")
+
+
+def image_patterns():
+    """File patterns for the image types this Qt build can read (bundled builds may have fewer)."""
+    have = {bytes(f).decode().lower() for f in QImageReader.supportedImageFormats()}
+    return [f"*.{ext}" for ext in ("png", "jpg", "jpeg", "ico", "bmp", "gif", "webp", "svg") if ext in have]
+
+
+def make_own_icon(data):
+    """Image data -> (PNG bytes, square, at most OWN_ICON_SIZE; too_small). Raises ValueError
+    if it isn't an image Qt can read."""
+    img = largest_frame(data)
+    if img.isNull():
+        raise ValueError("it isn't an image Emu Tracker can read")
+    too_small = min(img.width(), img.height()) < OWN_ICON_MIN
+    if max(img.width(), img.height()) > OWN_ICON_SIZE:
+        img = img.scaled(OWN_ICON_SIZE, OWN_ICON_SIZE, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    side = max(img.width(), img.height())
+    out = QImage(side, side, QImage.Format_ARGB32)
+    out.fill(Qt.transparent)
+    p = QPainter(out)
+    p.drawImage((side - img.width()) // 2, (side - img.height()) // 2, img)
+    p.end()
+    from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+    raw = QByteArray()
+    buf = QBuffer(raw)
+    buf.open(QIODevice.WriteOnly)
+    out.save(buf, "PNG")
+    buf.close()
+    return bytes(raw), too_small
+
+
 def scaled_icon(data, size=44):
     """An icon's image data as a square pixmap of the given size, centred and smoothly scaled
     (None if the data isn't an image)."""
@@ -1587,7 +1640,7 @@ CHANNEL_MODES = ["stable", "nightly", "both"]      # the card's Stable / Nightly
 
 
 class Card(QFrame):
-    """One emulator, launcher or ROM tool on its page. The header shows its icon,
+    """One emulator, launcher or tool on its page. The header shows its icon,
     name, badges (HAVE / NEW / FAILING...), channel choice and buttons; clicking it opens the body,
     which lists every file of the latest release with Download / Update buttons."""
     def __init__(self, app, entry):
@@ -1606,6 +1659,8 @@ class Card(QFrame):
         head = QWidget()
         head.setCursor(Qt.PointingHandCursor)
         head.mousePressEvent = lambda ev: self.toggle() if ev.button() == Qt.LeftButton else None
+        head.setContextMenuPolicy(Qt.CustomContextMenu)
+        head.customContextMenuRequested.connect(lambda pos, w=head: self.icon_menu(w.mapToGlobal(pos)))
         hl = QHBoxLayout(head)
         hl.setContentsMargins(12, 8, 12, 8)
         hl.setSpacing(10)
@@ -1618,6 +1673,7 @@ class Card(QFrame):
         self.icon = QLabel()
         self.icon.setFixedSize(44, 44)
         self.icon.setPixmap(self.icon_pm)
+        self.icon.setToolTip("Right-click to use your own icon")
         names = QVBoxLayout()
         names.setSpacing(1)
         self.name_lab = QLabel(entry.name)
@@ -1708,6 +1764,21 @@ class Card(QFrame):
         if pm:
             self.icon.setPixmap(pm)
             self.real_icon = True
+
+    def clear_icon(self):
+        """Back to the letter tile (e.g. your own icon removed and no other found yet)."""
+        self.real_icon = False
+        self.icon_pm = letter_icon(self.entry.name)
+        self.icon.setPixmap(self.icon_pm)
+
+    def icon_menu(self, at):
+        """Right-click on the entry: use your own icon, or remove it."""
+        from PySide6.QtWidgets import QMenu
+        menu = QMenu(self)
+        menu.addAction("Use my own icon...", lambda: self.app.set_own_icon(self.entry))
+        if own_icon_path(self.entry).exists():
+            menu.addAction("Remove my own icon", lambda: self.app.remove_own_icon(self.entry))
+        menu.exec(at)
 
     def recolor(self):
         """After a theme change: redraw what took its colours when it was made."""
@@ -2049,10 +2120,10 @@ def _esc(text):
 
 
 # --------------------------------------------------------------------------
-# Emulators / Launchers / ROM Tools page
+# Emulators / Launchers / Tools page
 # --------------------------------------------------------------------------
 class ListPage(QWidget):
-    """The Emulators, Launchers or ROM Tools tab: the toolbar (search, filters, Check for updates, Update all,
+    """The Emulators, Launchers or Tools tab: the toolbar (search, filters, Check for updates, Update all,
     Download all...) above a scrolling list of cards."""
     def __init__(self, app, kind, entries):
         super().__init__()
@@ -2244,7 +2315,7 @@ class SettingsPage(QWidget):
                     f"The main folder. Everything is saved in it, in three folders: {T.EMULATORS_DIR}, "
                     f"{T.LAUNCHERS_DIR} and {T.TOOLS_DIR}, with one folder inside for each program. "
                     "The layout is the same as emu_tracker.py uses, so the command-line script can share "
-                    "it. The emulators, launchers and ROM tools can each have a folder of their own "
+                    "it. The emulators, launchers and tools can each have a folder of their own "
                     "instead, e.g. on another drive; leave a row empty to use the main folder.")
         row = QHBoxLayout()
         self.root_edit = QLineEdit(cfg["root"])
@@ -2255,7 +2326,7 @@ class SettingsPage(QWidget):
         row.addWidget(self.root_edit, 1)
         row.addWidget(browse)
         v.addLayout(row)
-        # a folder of their own for the emulators, launchers and ROM tools (empty = the default,
+        # a folder of their own for the emulators, launchers and tools (empty = the default,
         # a folder of their own inside the main folder above)
         self.own_edits = {}
         for kind, key in T.FOLDER_SETTINGS.items():
@@ -2487,9 +2558,9 @@ class SettingsPage(QWidget):
         # about
         v = section("ABOUT")
         about = QLabel(
-            f"<b>{APP_NAME} {__version__}</b> - downloads emulators, launchers and ROM tools from their "
+            f"<b>{APP_NAME} {__version__}</b> - downloads emulators, launchers and tools from their "
             f"official release pages and keeps them up to date.<br>"
-            f"Emulators, launchers and ROM tools are third-party software under their own licences; this "
+            f"Emulators, launchers and tools are third-party software under their own licences; this "
             f"tool is not affiliated with any of them.<br>"
             f"Free software under the GNU General Public License, version 3 or later - "
             f"it comes with no warranty.<br>"
@@ -2534,7 +2605,7 @@ class SettingsPage(QWidget):
             self.app.set_root(d)
 
     def browse_own(self, kind):
-        """Browse... next to the emulators / launchers / ROM tools folder."""
+        """Browse... next to the emulators / launchers / tools folder."""
         start = self.own_edits[kind].text() or self.root_edit.text() or str(Path.home())
         d = pick_directory(self, f"Choose the folder for the {FOLDER_WHAT[kind]}", start)
         if d:
@@ -2902,10 +2973,10 @@ class NotesDialog(QDialog):
 
 
 # --------------------------------------------------------------------------
-# Add a custom emulator, launcher or ROM tool
+# Add a custom emulator, launcher or tool
 # --------------------------------------------------------------------------
 class CustomDialog(QDialog):
-    """"+ Custom": add your own emulator, launcher or ROM tool (kind "emulator" / "launcher" /
+    """"+ Custom": add your own emulator, launcher or tool (kind "emulator" / "launcher" /
     "tool"), either from a GitHub repository or from direct download links (each with its
     operating system). The result is in result_cfg."""
     def __init__(self, parent, kind="emulator"):
@@ -2918,7 +2989,7 @@ class CustomDialog(QDialog):
         self.name = QLineEdit()
         self.name.setPlaceholderText({"emulator": "e.g. Lime3DS", "launcher": "e.g. Pegasus",
                                       "tool": "e.g. RomM"}[kind])
-        # emulators list the systems they play; launchers and ROM tools say what they do
+        # emulators list the systems they play; launchers and tools say what they do
         self.systems = QLineEdit()
         if kind == "emulator":
             self.systems.setPlaceholderText("optional, comma separated: Nintendo 3DS, ...")
@@ -3002,7 +3073,7 @@ class CustomDialog(QDialog):
         if not name:
             self.error.setText("Give it a name.")
             return
-        # emulators: "systems" (a list); launchers / ROM tools: "about" (one line)
+        # emulators: "systems" (a list); launchers / tools: "about" (one line)
         if self.kind == "emulator":
             described = {"systems": [s.strip() for s in self.systems.text().split(",") if s.strip()]}
         else:
@@ -3043,7 +3114,7 @@ class CustomDialog(QDialog):
 # Main window
 # --------------------------------------------------------------------------
 class MainWindow(QMainWindow):
-    """The app's window: banner, the Emulators / Launchers / ROM Tools / Settings tabs and
+    """The app's window: banner, the Emulators / Launchers / Tools / Settings tabs and
     the bottom panel.
     It owns the settings (cfg), the release cache (store) and the background Worker, and holds
     the actions the pages call: downloads, updates, settings changes, import / export..."""
@@ -3081,7 +3152,7 @@ class MainWindow(QMainWindow):
         emus.sort(key=lambda e: (bool(e.cfg.get("custom")), e.name.lower()))
         self.emu_page = ListPage(self, "emulator", emus)
         self.tabs.addTab(self.emu_page, "Emulators")
-        # one page per kind: emulators, then launchers and ROM tools (T.SIDE_LISTS)
+        # one page per kind: emulators, then launchers and tools (T.SIDE_LISTS)
         self.pages = {"emulator": self.emu_page}
         for kind, side in T.SIDE_LISTS.items():
             self.pages[kind] = ListPage(self, kind, [Entry(kind, k, c) for k, c in side["table"].items()])
@@ -3196,7 +3267,7 @@ class MainWindow(QMainWindow):
         chosen = cfg.chosen
         if chosen and chosen.name == T.EMULATORS_DIR and T.is_emulators_folder(chosen):
             # Chosen before 1.3.0, when you picked the emulators folder itself. From now on the
-            # setting is the folder above it, which holds emulators/, launchers/, rom-tools/.
+            # setting is the folder above it, which holds emulators/, launchers/, tools/.
             cfg["root"] = str(chosen.parent)
             cfg.save()
             if hasattr(self, "settings_page"):
@@ -3215,7 +3286,7 @@ class MainWindow(QMainWindow):
             if self._log_root != root:
                 try:
                     T.setup_log(root)
-                    moved = T.upgrade_layout(root)        # launchers out of the emulators folder
+                    moved = T.upgrade_layout(root)        # older layouts: launchers, rom-tools/
                     self._log_root = root
                     if moved:                       # once the window is up (also in the Activity log)
                         QTimer.singleShot(0, lambda m=moved: QMessageBox.information(self, APP_NAME, m))
@@ -3358,7 +3429,7 @@ class MainWindow(QMainWindow):
         self.update_status()
 
     def set_own_folder(self, kind, path):
-        """Give the emulators, launchers or ROM tools (kind "emulator" / "launcher" / "tool")
+        """Give the emulators, launchers or tools (kind "emulator" / "launcher" / "tool")
         a folder of their own, or use the default in the main folder again (path "").
         Offers to move what's already there."""
         key, title = T.FOLDER_SETTINGS[kind], FOLDER_WHAT[kind]
@@ -3599,7 +3670,7 @@ class MainWindow(QMainWindow):
                 "exported": time.strftime("%Y-%m-%d %H:%M"),
                 "settings": {k: self.cfg.get(k) for k in self.EXPORT_KEYS},
                 "download_location": self.cfg["root"],
-                # folders of their own for the emulators / launchers / ROM tools, if they have them
+                # folders of their own for the emulators / launchers / tools, if they have them
                 "own_folders": {key: self.cfg.get(key, "") for key in T.FOLDER_SETTINGS.values()},
                 # custom entries: "custom_emulators", "custom_launchers", "custom_tools"
                 **{T.CUSTOM_FILES[kind].removesuffix(".json"):
@@ -3649,7 +3720,7 @@ class MainWindow(QMainWindow):
         if isinstance(data.get("github_token"), str) and data["github_token"].strip():
             self.set_token(data["github_token"].strip())
             done.append("GitHub token")
-        for kind, file in T.CUSTOM_FILES.items():          # custom emulators, launchers, ROM tools
+        for kind, file in T.CUSTOM_FILES.items():          # custom emulators, launchers, tools
             customs = data.get(file.removesuffix(".json")) or {}
             if isinstance(customs, dict) and customs and self.ensure_root():
                 merged = dict(self.custom.get(kind, {}))
@@ -3755,7 +3826,7 @@ class MainWindow(QMainWindow):
                             self.worker.fetch(entry, ch)
         return added, changed
 
-    # -- custom emulators, launchers and ROM tools --
+    # -- custom emulators, launchers and tools --
     def reload_custom(self):
         """(Re)load the custom entries of every kind from the emulators folder and show
         their cards. self.custom = {kind: {key: cfg}}."""
@@ -3769,7 +3840,7 @@ class MainWindow(QMainWindow):
                 self.pages[kind].add_entry(Entry(kind, key, cfg))
 
     def add_custom(self, kind="emulator"):
-        """"+ Custom": ask for the emulator / launcher / ROM tool, save it in its custom file
+        """"+ Custom": ask for the emulator / launcher / tool, save it in its custom file
         (custom_emulators.json...) and show its card."""
         if not self.ensure_root():
             return
@@ -3842,7 +3913,7 @@ class MainWindow(QMainWindow):
 
     def download_all(self, entries, confirm=True, channels=None):
         """Queue every build of the latest release of each entry. Data hoard modes: every
-        emulator, launcher and ROM tool, stable and nightly, (hoard) with extras."""
+        emulator, launcher and tool, stable and nightly, (hoard) with extras."""
         if not self.ensure_root():
             return
         mode = self.cfg.get("collection", "normal")
@@ -3938,6 +4009,48 @@ class MainWindow(QMainWindow):
         c = self.card(eid)
         if c:
             c.set_icon(data)
+
+    def set_own_icon(self, entry):
+        """Right-click > Use my own icon...: pick an image, save it (square PNG) as this entry's
+        own icon, and show it."""
+        box = QMessageBox(QMessageBox.Information, APP_NAME, f"Choose an icon for {entry.name}.")
+        box.setInformativeText(OWN_ICON_HELP)
+        go = box.addButton("Choose image...", QMessageBox.AcceptRole)
+        box.addButton(QMessageBox.Cancel)
+        box.setDefaultButton(go)
+        box.exec()
+        if box.clickedButton() is not go:
+            return
+        path = pick_file(self, f"Icon for {entry.name}", str(Path.home()), "Images", image_patterns())
+        if not path:
+            return
+        try:
+            data, too_small = make_own_icon(Path(path).read_bytes())
+            USER_ICON_DIR.mkdir(parents=True, exist_ok=True)
+            own_icon_path(entry).write_bytes(data)
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, APP_NAME, f"Couldn't use {path} as an icon:\n{e}")
+            return
+        self.on_icon(entry.id, data)
+        self.statusBar().showMessage(f"Using your own icon for {entry.name} ({own_icon_path(entry)})", 8000)
+        if too_small:
+            QMessageBox.information(self, APP_NAME, f"That image is smaller than {OWN_ICON_MIN} x "
+                                    f"{OWN_ICON_MIN} pixels, so the icon may look blurry on "
+                                    f"high-resolution screens. It's used anyway.")
+
+    def remove_own_icon(self, entry):
+        """Right-click > Remove my own icon: go back to the downloaded icon (or the letter tile)."""
+        try:
+            own_icon_path(entry).unlink(missing_ok=True)
+        except OSError as e:
+            QMessageBox.warning(self, APP_NAME, f"Couldn't remove {own_icon_path(entry)}:\n{e}")
+            return
+        c = self.card(entry.id)
+        if c:
+            c.clear_icon()
+            data = self.worker.icon(entry)                   # cached, or fetched and sent later
+            if data:
+                c.set_icon(data)
 
     def on_usage(self, sizes):
         self.usage.update(sizes)

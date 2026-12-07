@@ -1,6 +1,6 @@
 # CLAUDE.md – notes for working on Emu Tracker
 
-Emu Tracker downloads emulators, launchers and ROM tools from their official release pages, keeps them up to
+Emu Tracker downloads emulators, launchers and tools from their official release pages, keeps them up to
 date and archives old versions. It has a PySide6 desktop app (`emu_gui.py`) and a command-line tool
 (`emu_tracker.py`) that share one download folder. See `README.md` for the user-facing description.
 
@@ -68,9 +68,12 @@ out of scope; a BIOS checker was removed after 1.4.0 for that reason.
 - After changing `EMULATORS` / `LAUNCHERS` / `TOOLS`, run `python3 packaging/export_definitions.py` and commit
   the JSON too.
 - Emulator icons are **not** committed: they are downloaded at runtime (an entry's `icon` link
-  first, else Flathub / GitHub avatar / favicon). `"icon": ""` means "no logo, use the letter tile"
-  (used where the GitHub owner's avatar is a personal photo). Users can override icons in
-  `<config dir>/icons/<kind>_<key>.png`.
+  first, else Flathub / a Forgejo repository's own picture / favicon). Owners' profile pictures
+  (GitHub or Forgejo) are never used: no icon found = the letter tile. `"icon": ""` also means
+  "no logo, use the letter tile". Cached icons record their source (`.src`, "auto2"); changing
+  `_icon_urls` needs a new tag so old cached icons are fetched again. Users can override icons in
+  `<config dir>/icons/<kind>_<key>.png`, from the app by right-clicking an entry
+  (`set_own_icon`: any image Qt reads -> square PNG, at most `OWN_ICON_SIZE` 256).
 - Trivia (`assets/trivia.txt`): only facts you're confident are accurate; one per line, ≤ ~130 chars.
 - The version is `__version__` in `emu_gui.py` (everything else reads it: the CLI through
   `T.app_version()`, which emu_gui sets via `T.APP_VERSION`, else reads emu_gui.py). Raise it for a
@@ -111,7 +114,7 @@ out of scope; a BIOS checker was removed after 1.4.0 for that reason.
 - **CLI and app share a folder**: without `--dir`, the CLI uses the download folder from the app's
   `gui.json` (`T.app_download_folder()`; `T.app_dirs()` is the one place that knows where the app's
   settings live), else the current folder. If that folder is missing (drive not connected), it stops.
-- **Folder layout** (1.3.0+): the chosen folder holds `emulators/`, `launchers/`, `rom-tools/`.
+- **Folder layout** (1.3.0+): the chosen folder holds `emulators/`, `launchers/`, `tools/`.
   In code `root` is always the emulators folder (`T.emulators_folder(chosen)`; the app's
   `cfg.root`, with `cfg.chosen` the setting); `T.folder_of(root, kind)` finds the other two beside it
   and `T.all_folders(root)` lists all three (trim / verify / usage walk them). A folder holding the

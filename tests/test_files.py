@@ -11,6 +11,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import emu_tracker as T  # noqa: E402
@@ -90,7 +91,7 @@ class SourceStatus(TempFolder):
 class FolderLayout(TempFolder):
     def test_main_folder_is_not_an_emulators_folder(self):
         # the main folder holds emulators/ and launchers/ (and a log, from a mixed-up run)
-        for name in ("emulators", "launchers", "rom-tools"):
+        for name in ("emulators", "launchers", "tools"):
             (self.dir / name).mkdir()
         (self.dir / T.LOG_FILE).write_text("")
         self.assertFalse(T.is_emulators_folder(self.dir))
@@ -118,7 +119,48 @@ class FolderLayout(TempFolder):
         root = T.set_folders(self.dir)
         self.assertEqual(root, self.dir / "emulators")
         self.assertEqual(T.folder_of(root, "launcher"), self.dir / "launchers")
-        self.assertEqual(T.folder_of(root, "tool"), self.dir / "rom-tools")
+        self.assertEqual(T.folder_of(root, "tool"), self.dir / "tools")
+
+    def _layout(self, *names):
+        saved = dict(T.FOLDERS)
+        self.addCleanup(lambda: (T.FOLDERS.clear(), T.FOLDERS.update(saved)))
+        for name in names:
+            (self.dir / name).mkdir(parents=True)
+        return T.set_folders(self.dir)
+
+    def test_rom_tools_is_renamed_once(self):
+        # before 1.6.0 the tools folder was rom-tools/: it's renamed to tools/, contents and all
+        root = self._layout("emulators", "rom-tools/Igir/Linux")
+        self.assertEqual(T.folder_of(root, "tool"), self.dir / "rom-tools")   # used until renamed
+        msg = T.upgrade_layout(root)
+        self.assertIn("Renamed the tools folder", msg)
+        self.assertTrue((self.dir / "tools" / "Igir" / "Linux").is_dir())
+        self.assertFalse((self.dir / "rom-tools").exists())
+        self.assertEqual(T.folder_of(root, "tool"), self.dir / "tools")
+        self.assertEqual(T.upgrade_layout(root), "")                           # nothing left to do
+
+    def test_rom_tools_kept_when_it_cant_be_renamed(self):
+        root = self._layout("emulators", "rom-tools/Igir")
+        with mock.patch.object(Path, "rename", side_effect=PermissionError("in use")):
+            msg = T.upgrade_layout(root)
+        self.assertIn("Couldn't rename", msg)
+        self.assertEqual(T.folder_of(root, "tool"), self.dir / "rom-tools")   # still found there
+
+    def test_rom_tools_and_tools_both_there(self):
+        root = self._layout("emulators", "rom-tools/Igir", "tools/Retool")
+        self.assertIn("Both", T.upgrade_layout(root))
+        self.assertEqual(T.folder_of(root, "tool"), self.dir / "tools")
+        self.assertTrue((self.dir / "rom-tools" / "Igir").is_dir())             # left alone
+
+    def test_tools_with_a_folder_of_their_own_are_left_alone(self):
+        saved = dict(T.FOLDERS)
+        self.addCleanup(lambda: (T.FOLDERS.clear(), T.FOLDERS.update(saved)))
+        (self.dir / "rom-tools" / "Igir").mkdir(parents=True)
+        own = self.dir / "elsewhere"
+        root = T.set_folders(self.dir, {"tool": own})
+        self.assertEqual(T.upgrade_layout(root), "")
+        self.assertTrue((self.dir / "rom-tools").is_dir())
+        self.assertEqual(T.folder_of(root, "tool"), own)
 
 
 # Holds the lock in another program until its input is closed. Prints "held" once it has it.

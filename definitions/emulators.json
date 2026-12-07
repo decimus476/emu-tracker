@@ -78,6 +78,7 @@
     },
     "bsnes": {
       "name": "bsnes",
+      "icon": "https://raw.githubusercontent.com/bsnes-emu/bsnes/HEAD/bsnes/target-bsnes/resource/bsnes.png",
       "source": "github",
       "repo": "bsnes-emu/bsnes",
       "tag": "nightly",
@@ -278,6 +279,7 @@
     },
     "azaharplus": {
       "name": "AzaharPlus",
+      "icon": "https://raw.githubusercontent.com/AzaharPlus/AzaharPlus/HEAD/dist/doc-icon.png",
       "source": "github",
       "repo": "AzaharPlus/AzaharPlus",
       "systems": [
@@ -375,6 +377,7 @@
     },
     "vita3k": {
       "name": "Vita3K",
+      "icon": "https://raw.githubusercontent.com/Vita3K/Vita3K/HEAD/android/app/src/main/res/mipmap/ic_launcher.png",
       "source": "github",
       "repo": "Vita3K/Vita3K",
       "tag": "continuous",
@@ -384,6 +387,7 @@
     },
     "xemu": {
       "name": "xemu",
+      "icon": "https://raw.githubusercontent.com/xemu-project/xemu/HEAD/ui/icons/xemu-icon.ico",
       "source": "github",
       "repo": "xemu-project/xemu",
       "systems": [
@@ -392,6 +396,7 @@
     },
     "xenia_manager": {
       "name": "Xenia Manager",
+      "icon": "https://raw.githubusercontent.com/xenia-manager/xenia-manager/HEAD/source/XeniaManager.BigScreen/Assets/icon.ico",
       "source": "github",
       "repo": "xenia-manager/xenia-manager",
       "default_os": "Windows",
@@ -402,6 +407,7 @@
     },
     "ares": {
       "name": "ares",
+      "icon": "https://raw.githubusercontent.com/ares-emulator/ares/HEAD/desktop-ui/resource/ares.png",
       "source": "github",
       "repo": "ares-emulator/ares",
       "systems": [
@@ -443,6 +449,7 @@
     },
     "gopher64": {
       "name": "gopher64",
+      "icon": "https://raw.githubusercontent.com/gopher64/gopher64/HEAD/data/icon/gopher64.png",
       "source": "github",
       "repo": "gopher64/gopher64",
       "systems": [
@@ -451,6 +458,7 @@
     },
     "shadps4": {
       "name": "shadPS4",
+      "icon": "https://raw.githubusercontent.com/shadps4-emu/shadPS4/HEAD/src/resources/shadps4.png",
       "source": "github",
       "repo": "shadps4-emu/shadPS4",
       "systems": [
@@ -459,6 +467,7 @@
     },
     "kytyps5": {
       "name": "KytyPS5",
+      "icon": "https://raw.githubusercontent.com/KytyPS5/KytyPS5/HEAD/docs/logo.svg",
       "source": "github",
       "repo": "KytyPS5/KytyPS5",
       "systems": [
@@ -485,6 +494,7 @@
     },
     "ymir": {
       "name": "Ymir",
+      "icon": "https://raw.githubusercontent.com/ymir-emu/Ymir/HEAD/apps/ymir-sdl3/res/ymir.png",
       "source": "github",
       "repo": "ymir-emu/Ymir",
       "systems": [
@@ -552,6 +562,7 @@
     },
     "mame": {
       "name": "MAME",
+      "icon": "https://raw.githubusercontent.com/mamedev/mame/HEAD/scripts/resources/windows/mame/mame.ico",
       "source": "github",
       "repo": "mamedev/mame",
       "extra_re": [
@@ -571,6 +582,7 @@
     },
     "fbneo": {
       "name": "FinalBurn Neo",
+      "icon": "https://raw.githubusercontent.com/finalburnneo/FBNeo/HEAD/projectfiles/xcode/Emulator/Assets.xcassets/AppIcon.appiconset/icon_256.png",
       "source": "github",
       "repo": "finalburnneo/FBNeo",
       "default_os": "Windows",
@@ -633,6 +645,7 @@
     },
     "stella": {
       "name": "Stella",
+      "icon": "https://raw.githubusercontent.com/stella-emu/stella/HEAD/docs/graphics/stella_icon.png",
       "source": "github",
       "repo": "stella-emu/stella",
       "systems": [
@@ -662,6 +675,7 @@
     },
     "dosbox_staging": {
       "name": "DOSBox Staging",
+      "icon": "https://raw.githubusercontent.com/dosbox-staging/dosbox-staging/HEAD/extras/icons/windows/dosbox-staging.ico",
       "source": "github",
       "repo": "dosbox-staging/dosbox-staging",
       "systems": [
@@ -670,6 +684,7 @@
     },
     "openmsx": {
       "name": "openMSX",
+      "icon": "https://raw.githubusercontent.com/openMSX/openMSX/HEAD/share/icons/openMSX-logo-256.png",
       "source": "github",
       "repo": "openMSX/openMSX",
       "extra_re": [
@@ -696,6 +711,7 @@
     },
     "gearboy": {
       "name": "Gearboy",
+      "icon": "https://raw.githubusercontent.com/drhelius/Gearboy/HEAD/platforms/shared/desktop/icons/gearboy-256.png",
       "source": "github",
       "repo": "drhelius/Gearboy",
       "extra_re": [
@@ -711,6 +727,7 @@
     },
     "geargrafx": {
       "name": "Geargrafx",
+      "icon": "https://raw.githubusercontent.com/drhelius/Geargrafx/HEAD/platforms/shared/desktop/icons/geargrafx-256.png",
       "source": "github",
       "repo": "drhelius/Geargrafx",
       "extra_re": [
@@ -727,6 +744,7 @@
     },
     "gearcoleco": {
       "name": "Gearcoleco",
+      "icon": "https://raw.githubusercontent.com/drhelius/Gearcoleco/HEAD/platforms/shared/desktop/icons/gearcoleco-256.png",
       "source": "github",
       "repo": "drhelius/Gearcoleco",
       "extra_re": [
@@ -741,6 +759,7 @@
     },
     "gearlynx": {
       "name": "Gearlynx",
+      "icon": "https://raw.githubusercontent.com/drhelius/Gearlynx/HEAD/platforms/shared/desktop/icons/gearlynx-256.png",
       "source": "github",
       "repo": "drhelius/Gearlynx",
       "extra_re": [
@@ -755,6 +774,7 @@
     },
     "hades": {
       "name": "Hades",
+      "icon": "https://raw.githubusercontent.com/hades-emu/Hades/HEAD/resource/windows/hades.ico",
       "source": "github",
       "repo": "hades-emu/Hades",
       "systems": [
@@ -763,6 +783,7 @@
     },
     "fceux": {
       "name": "FCEUX",
+      "icon": "https://raw.githubusercontent.com/TASEmulators/fceux/HEAD/fceux1.png",
       "source": "github",
       "repo": "TASEmulators/fceux",
       "systems": [
@@ -771,6 +792,7 @@
     },
     "melonds_android": {
       "name": "melonDS Android",
+      "icon": "https://raw.githubusercontent.com/rafaelvcaetano/melonDS-android/HEAD/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
       "source": "github",
       "repo": "rafaelvcaetano/melonDS-android",
       "systems": [
@@ -789,6 +811,7 @@
     },
     "jgenesis": {
       "name": "jgenesis",
+      "icon": "https://raw.githubusercontent.com/jsgroth/jgenesis/HEAD/frontend/jgenesis.ico",
       "source": "github",
       "repo": "jsgroth/jgenesis",
       "systems": [
@@ -807,6 +830,7 @@
     },
     "supermodel": {
       "name": "Supermodel",
+      "icon": "https://raw.githubusercontent.com/trzy/Supermodel/HEAD/Resources/supermodel.ico",
       "source": "github",
       "repo": "trzy/Supermodel",
       "systems": [
@@ -815,6 +839,7 @@
     },
     "xenia_canary": {
       "name": "Xenia Canary",
+      "icon": "https://raw.githubusercontent.com/xenia-canary/xenia-canary/HEAD/assets/icon/256.png",
       "source": "github",
       "repo": "xenia-canary/xenia-canary-releases",
       "systems": [
@@ -823,6 +848,7 @@
     },
     "xenia_edge": {
       "name": "Xenia Edge",
+      "icon": "https://raw.githubusercontent.com/has207/xenia-edge/HEAD/assets/icon/256.png",
       "source": "github",
       "repo": "has207/xenia-edge",
       "systems": [
@@ -832,6 +858,7 @@
     },
     "dosbox_x": {
       "name": "DOSBox-X",
+      "icon": "https://raw.githubusercontent.com/joncampbell123/dosbox-x/HEAD/DOSBox-Logo-2-680x350.png",
       "source": "github",
       "repo": "joncampbell123/dosbox-x",
       "default_os": "Windows",
@@ -842,6 +869,7 @@
     },
     "86box": {
       "name": "86Box",
+      "icon": "https://raw.githubusercontent.com/86Box/86Box/HEAD/src/qt/icons/86Box-green.ico",
       "source": "github",
       "repo": "86Box/86Box",
       "systems": [
@@ -850,6 +878,7 @@
     },
     "amiberry": {
       "name": "Amiberry",
+      "icon": "https://raw.githubusercontent.com/BlitterStudio/amiberry/HEAD/packaging/linux/icons/256x256/amiberry.png",
       "source": "github",
       "repo": "BlitterStudio/amiberry",
       "extra_re": [
@@ -864,6 +893,7 @@
     },
     "applewin": {
       "name": "AppleWin",
+      "icon": "https://raw.githubusercontent.com/AppleWin/AppleWin/HEAD/resource/APPLEWIN.ICO",
       "source": "github",
       "repo": "AppleWin/AppleWin",
       "default_os": "Windows",
@@ -873,6 +903,7 @@
     },
     "zesarux": {
       "name": "ZEsarUX",
+      "icon": "https://raw.githubusercontent.com/chernandezba/zesarux/HEAD/src/zesarux_256.png",
       "source": "github",
       "repo": "chernandezba/zesarux",
       "exclude": "^(LEEME|README|MD5SUM)$",
@@ -883,6 +914,7 @@
     },
     "ruffle": {
       "name": "Ruffle",
+      "icon": "https://raw.githubusercontent.com/ruffle-rs/ruffle/HEAD/desktop/assets/Assets.xcassets/RuffleMacIcon.iconset/icon_256x256.png",
       "source": "github",
       "repo": "ruffle-rs/ruffle",
       "systems": [
@@ -893,6 +925,7 @@
   "launchers": {
     "retrobat": {
       "name": "RetroBat",
+      "icon": "https://raw.githubusercontent.com/RetroBat-Official/retrobat/HEAD/resources/retrobat_icon.ico",
       "source": "github",
       "repo": "RetroBat-Official/retrobat",
       "platforms": "Windows",
@@ -941,6 +974,7 @@
     },
     "iisu": {
       "name": "iiSU",
+      "icon": "https://raw.githubusercontent.com/iisu-network/iiSU/HEAD/.github/assets/iiSU_Logo.svg",
       "source": "github",
       "repo": "iisu-network/iiSU",
       "platforms": "Android",
@@ -948,6 +982,7 @@
     },
     "pegasus": {
       "name": "Pegasus",
+      "icon": "https://raw.githubusercontent.com/mmatyas/pegasus-frontend/HEAD/src/app/platform/android/res/mipmap-xxxhdpi/icon.png",
       "source": "github",
       "repo": "mmatyas/pegasus-frontend",
       "tag": "continuous",
@@ -957,6 +992,7 @@
     },
     "attractplus": {
       "name": "Attract-Mode Plus",
+      "icon": "https://raw.githubusercontent.com/oomek/attractplus/HEAD/util/linux/attract-mode-plus.png",
       "source": "github",
       "repo": "oomek/attractplus",
       "platforms": "Windows, macOS, Linux",
@@ -964,6 +1000,7 @@
     },
     "retrodeck": {
       "name": "RetroDECK",
+      "icon": "https://raw.githubusercontent.com/RetroDECK/RetroDECK/HEAD/res/font/retrodeck.png",
       "source": "github",
       "repo": "RetroDECK/RetroDECK",
       "exclude": "Artifact|\\.sha$",
@@ -972,6 +1009,7 @@
     },
     "shadps4_qtlauncher": {
       "name": "shadPS4 Qt Launcher",
+      "icon": "https://raw.githubusercontent.com/shadps4-emu/shadPS4/HEAD/src/resources/shadps4.png",
       "source": "github",
       "repo": "shadps4-emu/shadps4-qtlauncher",
       "platforms": "Windows, macOS, Linux",
@@ -979,13 +1017,23 @@
     },
     "lemuroid": {
       "name": "Lemuroid",
+      "icon": "https://raw.githubusercontent.com/Swordfish90/Lemuroid/HEAD/lemuroid-app/icon/lemuroid_web.png",
       "source": "github",
       "repo": "Swordfish90/Lemuroid",
       "platforms": "Android",
       "about": "Android frontend with built-in libretro emulators"
     },
+    "lutris": {
+      "name": "Lutris",
+      "source": "github",
+      "repo": "lutris/lutris",
+      "flathub": "net.lutris.Lutris",
+      "platforms": "Linux",
+      "about": "game library for Linux: emulators, Wine, Steam and more in one place"
+    },
     "winlator": {
       "name": "Winlator",
+      "icon": "https://raw.githubusercontent.com/brunodev85/winlator/HEAD/logo.png",
       "source": "github",
       "repo": "brunodev85/winlator",
       "platforms": "Android",
@@ -1003,6 +1051,7 @@
     },
     "jrommanager": {
       "name": "JRomManager",
+      "icon": "https://raw.githubusercontent.com/optyfr-org/JRomManager/HEAD/dist/JRomManager.ico",
       "source": "github",
       "repo": "optyfr-org/JRomManager",
       "exclude": "apidocs",
@@ -1019,6 +1068,7 @@
     },
     "retool": {
       "name": "Retool",
+      "icon": "https://raw.githubusercontent.com/unexpectedpanda/retool/HEAD/docs/images/retool.png",
       "source": "github",
       "repo": "unexpectedpanda/retool",
       "default_os": "Windows",
@@ -1036,6 +1086,7 @@
     },
     "sabretools": {
       "name": "SabreTools",
+      "icon": "https://raw.githubusercontent.com/SabreTools/SabreTools/HEAD/images/sabretools-square.png",
       "source": "github",
       "repo": "SabreTools/SabreTools",
       "exclude": "\\.s?nupkg$",
@@ -1044,6 +1095,7 @@
     },
     "emudeck": {
       "name": "EmuDeck",
+      "icon": "https://raw.githubusercontent.com/EmuDeck/emudeck-electron/HEAD/assets/icons/256x256.png",
       "source": "github",
       "repo": "EmuDeck/emudeck-electron",
       "platforms": "Windows, Linux",
@@ -1051,6 +1103,7 @@
     },
     "steam_rom_manager": {
       "name": "Steam ROM Manager",
+      "icon": "https://raw.githubusercontent.com/SteamGridDB/steam-rom-manager/HEAD/src/assets/icons/steam-rom-manager.svg",
       "source": "github",
       "repo": "SteamGridDB/steam-rom-manager",
       "platforms": "Windows, macOS, Linux",
@@ -1058,6 +1111,7 @@
     },
     "boilr": {
       "name": "BoilR",
+      "icon": "https://raw.githubusercontent.com/PhilipK/BoilR/HEAD/apps/boilr-tauri/icons/icon.ico",
       "source": "github",
       "repo": "PhilipK/BoilR",
       "platforms": "Windows, Linux",
@@ -1065,6 +1119,7 @@
     },
     "skyscraper": {
       "name": "Skyscraper",
+      "icon": "https://raw.githubusercontent.com/Gemba/skyscraper/HEAD/docs/resources/skyscraper_logo.png",
       "source": "github",
       "repo": "Gemba/skyscraper",
       "platforms": "Linux",
@@ -1095,6 +1150,7 @@
     },
     "repackinator": {
       "name": "Repackinator",
+      "icon": "https://raw.githubusercontent.com/Team-Resurgent/Repackinator/HEAD/Linux/share/icons/hicolor/256x256/apps/repackinator.png",
       "source": "github",
       "repo": "Team-Resurgent/Repackinator",
       "exclude": "\\.nfo$",
@@ -1103,6 +1159,7 @@
     },
     "nsz": {
       "name": "nsz",
+      "icon": "https://raw.githubusercontent.com/nicoboss/nsz/HEAD/nsz/gui/nsZip.png",
       "source": "github",
       "repo": "nicoboss/nsz",
       "platforms": "Windows, macOS, Linux",
@@ -1117,6 +1174,7 @@
     },
     "rom_properties": {
       "name": "ROM Properties",
+      "icon": "https://raw.githubusercontent.com/GerbilSoft/rom-properties/HEAD/scripts/icons/w10-rom-256.png",
       "source": "github",
       "repo": "GerbilSoft/rom-properties",
       "default_os": "Windows",
