@@ -4166,6 +4166,8 @@ def main():
     if args[:1] in (["--help"], ["-h"]):
         print(USAGE)
         return
+    T.upgrade_app_dirs()                     # settings folders from before 1.7.0 (once)
+    set_data_dirs()                          # (the same paths; read again after the move)
     if args[:1] == ["cli"]:                  # the bundled builds can't run emutracker.py directly
         sys.argv = ["emutracker cli"] + args[1:]
         try:

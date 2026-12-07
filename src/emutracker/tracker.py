@@ -773,7 +773,6 @@ def http_open(url, retries=2, timeout=20, plain_ua=False, extra_headers=None):
 APP_DIR_NAME = "emutracker"
 # The folders' name before 1.7.0: "Emu Tracker" on Windows and macOS, "emu-tracker" on Linux
 OLD_APP_DIR_NAME = "Emu Tracker" if sys.platform in ("win32", "darwin") else "emu-tracker"
-_OLD_DIRS_CHECKED = []          # the move below is tried once per run
 
 
 def _os_app_dirs(name):
@@ -814,13 +813,15 @@ def default_app_dirs():
     """(settings folder, cache folder) on this computer, in each OS's usual place:
     Linux    ~/.config/emutracker                        ~/.cache/emutracker   (XDG_* respected)
     Windows  %APPDATA%\\emutracker                       %LOCALAPPDATA%\\emutracker\\cache
-    macOS    ~/Library/Application Support/emutracker   ~/Library/Caches/emutracker
-    The first time, folders with the names used before 1.7.0 are moved to these."""
-    new = _os_app_dirs(APP_DIR_NAME)
-    if not _OLD_DIRS_CHECKED:
-        _OLD_DIRS_CHECKED.append(True)
-        move_old_app_dirs(zip(_os_app_dirs(OLD_APP_DIR_NAME), new))
-    return new
+    macOS    ~/Library/Application Support/emutracker   ~/Library/Caches/emutracker"""
+    return _os_app_dirs(APP_DIR_NAME)
+
+
+def upgrade_app_dirs():
+    """Move this computer's settings and cache folders from their names before 1.7.0. Called
+    at the start of a real run of the app or the command line - never just for looking the
+    folders up (--version, --help, tests, scripts), so nothing moves by accident."""
+    return move_old_app_dirs(zip(_os_app_dirs(OLD_APP_DIR_NAME), _os_app_dirs(APP_DIR_NAME)))
 
 
 # Where the app keeps its data. By default everything is on this computer (default_app_dirs).
@@ -5248,6 +5249,7 @@ def main():
                        help="like --hoard-lite, plus all extra files (source code, debug symbols, "
                             "checksums, libretro cores, servers...)")
     args = ap.parse_args()
+    upgrade_app_dirs()                       # settings folders from before 1.7.0 (once)
 
     if (missing := data_folder_missing()):          # the app's data is on a drive that isn't there
         ap.error(f"the app's data folder {missing} isn't there (is the drive connected?). Connect it, "

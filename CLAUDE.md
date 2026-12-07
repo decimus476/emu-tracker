@@ -32,7 +32,7 @@ starting work, and tick items off there as they land.
 - **Running a development build on the maintainer's machine:** give it throwaway folders
   (`XDG_CONFIG_HOME=/tmp/x/cfg XDG_CACHE_HOME=/tmp/x/cache python3 emutracker_gui.py`). From 1.7.0
   the app moves `~/.config/emu-tracker` to `~/.config/emutracker` on its first start
-  (`move_old_app_dirs`), so a development build would take the settings away from an installed
+  (`upgrade_app_dirs`, called by the app's and the CLI's `main()` – not for `--version` / `--help`), so a development build would take the settings away from an installed
   1.6.x. The tests get throwaway folders automatically (`tests/_isolate.py`, imported first by
   every test module – keep that in new test files).
 - Unit tests (standard library `unittest`, no extra packages): `python3 -m unittest discover -s tests`.
