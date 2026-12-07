@@ -1,0 +1,14 @@
+# Emu Tracker's command line with Docker Compose (or podman-compose). It runs once and stops:
+#   first:          docker compose run --rm emutracker --select     (choose what to download)
+#   then, nightly:  docker compose run --rm emutracker              (e.g. from cron, see README.md)
+services:
+  emutracker:
+    image: ghcr.io/decimus476/emutracker:latest
+    restart: "no"
+    volumes:
+      - /path/to/your/collection:/data
+      - ./config:/config
+    environment:
+      PUID: "1000"                   # your user and group (id -u / id -g)
+      PGID: "1000"
+      # EMUTRACKER_GITHUB_TOKEN: "github_pat_..."   # optional, recommended

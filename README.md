@@ -306,6 +306,14 @@ it again:
 xattr -dr com.apple.quarantine "/Applications/Emu Tracker.app"
 ```
 
+### Docker (servers and NAS boxes)
+
+For keeping a collection up to date on a machine that's always on – Unraid, Synology, TrueNAS,
+any Linux server – the command line comes as a container image for x86-64 and ARM64:
+`ghcr.io/decimus476/emutracker`. It runs once (on a schedule you set), downloads anything new
+and stops. [`packaging/docker/README.md`](packaging/docker/README.md) has the setup for Unraid,
+Docker Compose and plain `docker run` / Podman.
+
 ### From source (any operating system)
 
 Needs **Python 3.10 or newer** (from [python.org](https://www.python.org/downloads/) on Windows

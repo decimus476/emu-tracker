@@ -32,6 +32,63 @@ jobs:
       - name: Unit tests
         run: python -m unittest discover -s tests -v
 
+  docker:
+    name: Docker image
+    needs: tests
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write                # publishing to ghcr.io (tags only)
+    env:
+      IMAGE: ghcr.io/decimus476/emutracker
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build (x86-64) for the smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: packaging/docker/Dockerfile
+          load: true
+          tags: emutracker:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test the image
+        run: |
+          docker run --rm emutracker:test --help | head -1
+          # without saved choices it must refuse to run (exit 2) instead of downloading everything
+          if docker run --rm emutracker:test; then exit 1; else [ $? -eq 2 ]; fi
+          docker run --rm --entrypoint 7z emutracker:test | head -2
+
+      - name: Version for the image tag (v1.7.0 -> 1.7.0)
+        id: ver
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub's container registry
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish (x86-64 and ARM64)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: packaging/docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.ver.outputs.version }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+
   linux:
     name: Linux (AppImage, .deb, .rpm, Arch, source)
     runs-on: ubuntu-24.04

@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!-- Unraid template for Emu Tracker's command line. Put it in
+     /boot/config/plugins/dockerMan/templates-user/ and add the container from Docker > Add
+     Container > Template. See packaging/docker/README.md for the first run and the schedule. -->
+<Container version="2">
+  <Name>emutracker</Name>
+  <Repository>ghcr.io/decimus476/emutracker:latest</Repository>
+  <Registry>https://github.com/decimus476/emu-tracker/pkgs/container/emutracker</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/decimus476/emu-tracker/issues</Support>
+  <Project>https://github.com/decimus476/emu-tracker</Project>
+  <Overview>Emu Tracker downloads emulators, launchers and tools from their official release pages and keeps an archive of them. This is its command line: it runs once, downloads anything new and stops. Start it on a schedule with the User Scripts plugin (docker start -a emutracker). Before the first scheduled run, choose what to download once in the Unraid terminal (see the project's packaging/docker/README.md).</Overview>
+  <Category>Downloaders: Tools:</Category>
+  <Icon>https://raw.githubusercontent.com/decimus476/emu-tracker/main/assets/icons/256x256/emutracker.png</Icon>
+  <ExtraParams/>
+  <PostArgs/>
+  <Config Name="Collection" Target="/data" Default="/mnt/user/emulation" Mode="rw" Description="Your collection: emulators/, launchers/ and tools/ are kept in it." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/emulation</Config>
+  <Config Name="Config" Target="/config" Default="/mnt/user/appdata/emutracker" Mode="rw" Description="Emu Tracker's settings and cache." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/emutracker</Config>
+  <Config Name="GitHub token" Target="EMUTRACKER_GITHUB_TOKEN" Default="" Mode="" Description="Optional but recommended: without one GitHub allows 60 checks an hour. A fine-grained token with read-only access to public repositories is enough." Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User the files are written as (99 = nobody, Unraid's default for shares)." Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group the files are written as (100 = users)." Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
+  <Config Name="UMASK" Target="UMASK" Default="000" Mode="" Description="000 lets every user of the share change the files, as Unraid shares usually do." Type="Variable" Display="advanced" Required="false" Mask="false">000</Config>
+</Container>

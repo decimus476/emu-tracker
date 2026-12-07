@@ -82,7 +82,7 @@ using the workflow's own token.
   - [x] **Launch files `emutracker.py` and `emutracker_gui.py`**, with the code in
         `src/emutracker/` (moved in as it is). No forwarding files with the old names.
   - [x] **Token from `EMUTRACKER_GITHUB_TOKEN`.**
-  - [ ] **Docker image** with `PUID` / `PGID`, the release workflow building it, and the docs.
+  - [x] **Docker image** with `PUID` / `PGID`, the release workflow building it, and the docs.
   - [ ] **SMB lock test** on the maintainer's network.
   - [ ] **The list as the single source:** `definitions/emulators.json`, with short system codes
         defined once in a `"systems"` table and a `"why"` note on entries that need explaining.
