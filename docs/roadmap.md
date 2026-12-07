@@ -83,7 +83,8 @@ using the workflow's own token.
         `src/emutracker/` (moved in as it is). No forwarding files with the old names.
   - [x] **Token from `EMUTRACKER_GITHUB_TOKEN`.**
   - [x] **Docker image** with `PUID` / `PGID`, the release workflow building it, and the docs.
-  - [ ] **SMB lock test** on the maintainer's network.
+  - [ ] **SMB lock test** on the maintainer's network: `scripts/lock_check.py` is ready (hold on
+        the server, try on the desktop through the share); needs the published 1.7.0 image.
   - [ ] **The list as the single source:** `definitions/emulators.json`, with short system codes
         defined once in a `"systems"` table and a `"why"` note on entries that need explaining.
         The Python tables and the export step go. The list's minimum app version becomes 1.7.0,
