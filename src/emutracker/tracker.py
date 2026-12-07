@@ -150,386 +150,89 @@ UA = "Mozilla/5.0 (compatible; emutracker/1.0)"
 ALL_OSES = ["Windows", "Linux", "macOS", "Android", "iOS"]
 
 # --------------------------------------------------------------------------
-# System names (used in emulators.txt)
+# The emulator list: definitions/emulators.json – the one place entries are written. Edit it,
+# then run scripts/format_list.py (the tests check the layout). It's loaded here into
+# EMULATORS, LAUNCHERS and TOOLS; the app also downloads it daily from the GitHub repository
+# (APP_REPO), so fixes reach everyone without a release (see use_definitions).
+#
+#   "systems"   short code -> system name ("nes": "Nintendo NES / Famicom"). Entries list
+#               codes; they become the names here (shown in the app and emulators.txt).
+#   Every entry:
+#     name        shown everywhere
+#     source      github | forgejo | gitlab | sourceforge | static | page | page_versions |
+#                 nightly_link | dolphin | pj64 | mednafen | redream | yabause | retroarch
+#     repo / repos, host, project... where the source finds releases (see each fetcher)
+#     icon        a logo link ("" = no logo: the letter tile); else Flathub / Forgejo / favicon
+#     why         notes for whoever maintains the list (not shown in the app)
+#     Optional:   nightly_repo, fallback_repo, tag (pin a rolling release tag), tags / tag_os,
+#                 exclude (regex of file names to skip), extra_re ([category, regex] pairs),
+#                 default_os (OS to assume when a file name gives no hint), flathub (app id),
+#                 note (shown in emulators.txt), retired (reason: no download source any more;
+#                 kept in the list, files kept, not checked), manual (no direct download: the
+#                 run explains where to get it), os_rules, urls / version (static links)
+#   Emulators:    systems (codes)
+#   Launchers and tools: platforms (what it runs on), about (one line on what it does). They
+#                 are saved in <chosen folder>/launchers/ and tools/; their "pre-release" is the
+#                 newest release of any kind, kept in pre-release/ folders.
 # --------------------------------------------------------------------------
-NES, SNES, N64 = "Nintendo NES / Famicom", "Nintendo SNES / Super Famicom", "Nintendo 64"
-GB, GBC, GBA = "Nintendo Game Boy", "Nintendo Game Boy Color", "Nintendo Game Boy Advance"
-NDS, N3DS, VB = "Nintendo DS", "Nintendo 3DS", "Nintendo Virtual Boy"
-GCN, WII, WIIU, SWITCH = "Nintendo GameCube", "Nintendo Wii", "Nintendo Wii U", "Nintendo Switch"
-SG1000, SMS, GG = "Sega SG-1000", "Sega Master System", "Sega Game Gear"
-MD, SCD, S32X, PICO = "Sega Mega Drive / Genesis", "Sega CD / Mega-CD", "Sega 32X", "Sega Pico"
-SAT, STV, DC = "Sega Saturn", "Sega ST-V (arcade)", "Sega Dreamcast"
-NAOMI, NAOMI2, AW = "Sega NAOMI (arcade)", "Sega NAOMI 2 (arcade)", "Sammy Atomiswave (arcade)"
-PCE, PCECD, PCFX = "NEC PC Engine / TurboGrafx-16", "NEC PC Engine CD / TurboGrafx-CD", "NEC PC-FX"
-WS, WSC = "Bandai WonderSwan", "Bandai WonderSwan Color"
-NGP, NGPC = "SNK Neo Geo Pocket", "SNK Neo Geo Pocket Color"
-LYNX, JAG, APPLE2 = "Atari Lynx", "Atari Jaguar", "Apple II"
-PS1, PS2, PS3 = "Sony PlayStation", "Sony PlayStation 2", "Sony PlayStation 3"
-PSP, VITA = "Sony PSP", "Sony PlayStation Vita"
-XBOX, X360 = "Microsoft Xbox", "Microsoft Xbox 360"
-PS4, PS5 = "Sony PlayStation 4", "Sony PlayStation 5"
-SGX, ATARI2600, COLECO = "NEC SuperGrafx", "Atari 2600", "ColecoVision"
-MSX, NEOGEO, ZX = "MSX / MSX2", "SNK Neo Geo (AES / MVS)", "Sinclair ZX Spectrum"
-ATARI7800, ATARI5200, ATARI8 = "Atari 7800", "Atari 5200", "Atari 8-bit computers (400/800/XL/XE)"
-C64, C128, VIC20, PET, PLUS4 = ("Commodore 64", "Commodore 128", "Commodore VIC-20", "Commodore PET",
-                                "Commodore Plus/4 / C16")
-ARCADE, CPS = "Arcade (many boards)", "Capcom CPS-1 / CPS-2 / CPS-3 (arcade)"
-DOS, INTV = "MS-DOS PC", "Mattel Intellivision"
-AMIGA, PC_VINTAGE = "Commodore Amiga", "IBM PC compatibles (vintage hardware)"
-MODEL3, FLASH = "Sega Model 3 (arcade)", "Adobe Flash"
-LIBRETRO_SYSTEMS = "Many systems (through libretro cores)"
+DEFINITIONS_SCHEMA = 2
+DEFINITIONS_FILE = Path("definitions") / "emulators.json"
+SIDE_DEFAULTS = {"nightly_dir": "pre-release", "nightly_label": "pre-release"}
 
-# --------------------------------------------------------------------------
-# Emulator definitions - add your own here.
-#   source:     github | forgejo | gitlab | sourceforge | static | page | dolphin | pj64 | mednafen
-#               | redream | yabause | retroarch
-#   retired:    reason text - the emulator has no download source any more; it stays in the
-#               list (existing downloads are kept) but is not checked. Delete the key to revive it.
-#   systems:    list of systems it emulates (written to emulators.txt)
-#   Optional keys: repos (several GitHub repos), nightly_repo, fallback_repo, tag (pin a
-#   rolling release tag), exclude (regex of filenames to skip), default_os, flathub (app id),
-#   note (shown in emulators.txt)
-#   default_os: OS to assume when a filename gives no hint
-# --------------------------------------------------------------------------
-EMULATORS = {
-    # --- Nintendo ---
-    "dolphin":     {"name": "Dolphin",     "source": "dolphin",
-                    "flathub": "org.DolphinEmu.dolphin-emu",
-                    "systems": [GCN, WII]},
-    "snes9x":      {"name": "Snes9x",      "source": "github", "repo": "snes9xgit/snes9x",
-                    "flathub": "com.snes9x.Snes9x",
-                    "systems": [SNES]},
-    "project64":   {"name": "Project64",   "source": "pj64",   # pj64-emu.com, Windows only
-                    "systems": [N64]},
-    "mgba":        {"name": "mGBA",        "source": "github", "repo": "mgba-emu/mgba",
-                    "flathub": "io.mgba.mGBA",
-                    "systems": [GBA, GB, GBC]},
-    # SameBoy (Game Boy / Game Boy Color): GitHub ships Windows, macOS and iOS builds.
-    # Linux users build from source.
-    "sameboy":     {"name": "SameBoy", "icon": "https://raw.githubusercontent.com/LIJI32/SameBoy/HEAD/FreeDesktop/AppIcon/256x256.png",     "source": "github", "repo": "LIJI32/SameBoy",
-                    "systems": [GB, GBC]},
-    "nestopia":    {"name": "Nestopia", "icon": "https://raw.githubusercontent.com/0ldsk00l/nestopia/HEAD/source/win32/resource/application.ico",    "source": "github", "repo": "0ldsk00l/nestopia",
-                    "systems": [NES]},
-    "mesen":       {"name": "Mesen", "icon": "https://raw.githubusercontent.com/SourMesen/Mesen2/HEAD/Linux/appimage/Mesen.48x48.png",       "source": "github", "repo": "SourMesen/Mesen2",
-                    "systems": [NES, SNES, GB, GBC, GBA, PCE, PCECD, SG1000, SMS, GG, WS, WSC]},
-    "bsnes":       {"name": "bsnes", "icon": "https://raw.githubusercontent.com/bsnes-emu/bsnes/HEAD/bsnes/target-bsnes/resource/bsnes.png",       "source": "github", "repo": "bsnes-emu/bsnes",
-                    "tag": "nightly",              # only publishes a rolling 'nightly' release
-                    "systems": [SNES]},
-    "mesence":     {"name": "MesenCE", "icon": "https://raw.githubusercontent.com/nesdev-org/MesenCE/HEAD/Linux/appimage/Mesen.48x48.png",     "source": "github", "repo": "nesdev-org/MesenCE",
-                    "systems": [NES, SNES, GB, GBC, GBA, PCE, PCECD, SG1000, SMS, GG, WS, WSC],
-                    "note": "community fork of Mesen"},
-    "rmg":         {"name": "RMG",         "source": "github", "repo": "Rosalie241/RMG",
-                    "flathub": "com.github.Rosalie241.RMG",
-                    "systems": [N64]},
-    "picodrive":   {"name": "PicoDrive", "icon": "https://raw.githubusercontent.com/notaz/picodrive/HEAD/platform/pandora/PicoDrive.png",   "source": "github", "repo": "notaz/picodrive",
-                    "systems": [MD, SCD, S32X, SMS, GG, SG1000, PICO]},
-    "mednafen":    {"name": "Mednafen",    "source": "mednafen",   # mednafen.github.io (Windows only)
-                    "systems": [NES, SNES, GB, GBC, GBA, VB, SMS, GG, MD, SAT, PS1,
-                                PCE, PCECD, PCFX, WS, WSC, NGP, NGPC, LYNX, APPLE2]},
-    "yabause":     {"name": "Yabause",     "source": "yabause",    # download.tuxfamily.org
-                    "systems": [SAT]},
-    # --- Static downloads (no release API): links hosted on retrocdn.net ---
-    "kega_fusion":     {"name": "Kega Fusion", "source": "static", "version": "3.64", "urls": [
-        {"url": "https://retrocdn.net/images/6/6c/Fusion364.7z", "os": "Windows"},
-        {"url": "https://retrocdn.net/images/8/8a/Fusion363i.7z", "os": "macOS"},
-        {"url": "https://retrocdn.net/images/2/21/Fusion363x.tar.gz", "os": "Linux"},
-        {"url": "https://retrocdn.net/images/c/ca/Kega-fusion_3.63-2_i386.deb", "os": "Linux"},
-    ], "systems": [SG1000, SMS, GG, MD, SCD, S32X]},
-    "genesis_plus_gx": {"name": "Genesis Plus GX", "source": "static", "version": "1.7.5RC1", "urls": [
-        {"url": "https://retrocdn.net/images/c/cc/GenesisPlusGX_v1.7.5RC1.7z", "os": "Windows"},
-    ], "systems": [SG1000, SMS, GG, MD, SCD, PICO]},
-    "uoyabause":       {"name": "uoYabause", "source": "static", "urls": [
-        {"url": "https://retrocdn.net/images/d/d2/UoYabause_Win.7z", "os": "Windows"},
-        {"url": "https://retrocdn.net/images/d/d3/UoYabause_iOS.7z", "os": "iOS"},
-    ], "systems": [SAT]},
-    "ssf":             {"name": "SSF", "icon": "", "source": "github", "repo": "shimazzz/SEGASaturnEmulator-SSF",
-                        "tags": ["PreviewVer", "AndroidVer"],
-                        "tag_os": {"PreviewVer": "Windows", "AndroidVer": "Android"},
-                        "systems": [SAT, STV]},
-    "virtual_jaguar":  {"name": "Virtual Jaguar Rx", "icon": "https://raw.githubusercontent.com/djipi/Virtual-Jaguar-Rx/HEAD/res/vj-icon.png", "source": "github", "repo": "djipi/Virtual-Jaguar-Rx",
-                        "systems": [JAG]},
-    "flycast":     {"name": "Flycast",     "source": "github", "repo": "flyinghead/flycast",
-                    "flathub": "org.flycast.Flycast",
-                    "systems": [DC, NAOMI, NAOMI2, AW]},
-    "redream":     {"name": "Redream",     "source": "redream",    # stable = old v1.5.0; --nightly = dev builds
-                    "systems": [DC]},
-    "azaharplus":  {"name": "AzaharPlus", "icon": "https://raw.githubusercontent.com/AzaharPlus/AzaharPlus/HEAD/dist/doc-icon.png",  "source": "github", "repo": "AzaharPlus/AzaharPlus",
-                    "systems": [N3DS]},
-    "melonds":     {"name": "melonDS",     "source": "github", "repo": "melonDS-emu/melonDS",
-                    "flathub": "net.kuribo64.melonDS",
-                    "systems": [NDS]},
-    "azahar":      {"name": "Azahar",      "source": "github", "repo": "azahar-emu/azahar",
-                    "flathub": "org.azahar_emu.Azahar",
-                    "systems": [N3DS]},
-    "cemu":        {"name": "Cemu",        "source": "github", "repo": "cemu-project/Cemu",
-                    "flathub": "info.cemu.Cemu",
-                    "systems": [WIIU]},
-    "eden":        {"name": "Eden",        "source": "forgejo", "host": "https://git.eden-emu.dev",
-                    "repo": "eden-emu/eden", "nightly_repo": "eden-ci/nightly",
-                    "flathub": "dev.eden_emu.eden",
-                    "systems": [SWITCH]},
-    "ryubing":     {"name": "Ryubing",     "source": "forgejo", "host": "https://git.ryujinx.app",
-                    "repo": "projects/Ryubing", "flathub": "io.github.ryubing.Ryujinx",
-                    "systems": [SWITCH]},
-    # --- Sony ---
-    "duckstation": {"name": "DuckStation", "icon": "https://raw.githubusercontent.com/stenzek/duckstation/HEAD/scripts/appimage/org.duckstation.DuckStation.png", "source": "github", "repo": "stenzek/duckstation",
-                    "systems": [PS1]},
-    "pcsx2":       {"name": "PCSX2",       "source": "github", "repo": "PCSX2/pcsx2",
-                    "flathub": "net.pcsx2.PCSX2",
-                    "systems": [PS2]},
-    "rpcs3":       {"name": "RPCS3",       "source": "github",
-                    "repos": ["RPCS3/rpcs3-binaries-win", "RPCS3/rpcs3-binaries-linux",
-                              "RPCS3/rpcs3-binaries-linux-arm64", "RPCS3/rpcs3-binaries-mac"],
-                    "flathub": "net.rpcs3.RPCS3",
-                    "systems": [PS3]},
-    "ppsspp":      {"name": "PPSSPP",      "source": "sourceforge", "project": "ppsspp.mirror",
-                    "flathub": "org.ppsspp.PPSSPP",
-                    "systems": [PSP]},
-    "vita3k":      {"name": "Vita3K", "icon": "https://raw.githubusercontent.com/Vita3K/Vita3K/HEAD/android/app/src/main/res/mipmap/ic_launcher.png",      "source": "github", "repo": "Vita3K/Vita3K",
-                    "tag": "continuous",                 # rolling build
-                    "systems": [VITA]},
-    # --- Microsoft ---
-    "xemu":        {"name": "xemu", "icon": "https://raw.githubusercontent.com/xemu-project/xemu/HEAD/ui/icons/xemu-icon.ico",        "source": "github", "repo": "xemu-project/xemu",
-                    "systems": [XBOX]},
-    "xenia_manager": {"name": "Xenia Manager", "icon": "https://raw.githubusercontent.com/xenia-manager/xenia-manager/HEAD/source/XeniaManager.BigScreen/Assets/icon.ico", "source": "github",
-                    "repo": "xenia-manager/xenia-manager", "default_os": "Windows",
-                    "systems": [X360], "note": "installs and manages the Xenia emulator"},
-    # --- Multi-system ---
-    "ares":        {"name": "ares", "icon": "https://raw.githubusercontent.com/ares-emulator/ares/HEAD/desktop-ui/resource/ares.png",        "source": "github", "repo": "ares-emulator/ares",
-                    "systems": [NES, SNES, N64, GB, GBC, GBA, SG1000, SMS, GG, MD, SCD, S32X,
-                                PCE, PCECD, SGX, NGP, NGPC, NEOGEO, WS, WSC, PS1, ATARI2600,
-                                COLECO, MSX, ZX]},
-    # RetroArch: GitHub releases hold only source code; builds come from libretro's buildbot.
-    # The all-cores bundle (RetroArch_cores.7z, large) has its own question in the picker
-    # (setting "retroarch_cores"); it is saved in <OS>/extras/RetroArch cores/.
-    "retroarch":   {"name": "RetroArch",   "source": "retroarch", "flathub": "org.libretro.RetroArch",
-                    "systems": [LIBRETRO_SYSTEMS], "note": "frontend for libretro cores"},
-    # --- More Nintendo / Sony ---
-    "gopher64":    {"name": "gopher64", "icon": "https://raw.githubusercontent.com/gopher64/gopher64/HEAD/data/icon/gopher64.png",    "source": "github", "repo": "gopher64/gopher64",
-                    "systems": [N64]},
-    "shadps4":     {"name": "shadPS4", "icon": "https://raw.githubusercontent.com/shadps4-emu/shadPS4/HEAD/src/resources/shadps4.png",     "source": "github", "repo": "shadps4-emu/shadPS4",
-                    "systems": [PS4]},
-    # KytyPS5: PlayStation 5 translation layer (date-stamped builds, e.g. KytyPS5-2026-12-04-d3e3251)
-    "kytyps5":     {"name": "KytyPS5", "icon": "https://raw.githubusercontent.com/KytyPS5/KytyPS5/HEAD/docs/logo.svg",     "source": "github", "repo": "KytyPS5/KytyPS5",
-                    "systems": [PS5], "note": "PlayStation 5 translation layer"},
-    "gearsystem":  {"name": "Gearsystem", "icon": "https://raw.githubusercontent.com/drhelius/Gearsystem/HEAD/platforms/flatpak/icons/256x256.png",  "source": "github", "repo": "drhelius/Gearsystem",
-                    # .mcpb = MCP server bundles (for AI assistants), not the emulator
-                    "extra_re": [("unsorted", r"\.mcpb$")],
-                    "systems": [SG1000, SMS, GG]},
-    "ymir":        {"name": "Ymir", "icon": "https://raw.githubusercontent.com/ymir-emu/Ymir/HEAD/apps/ymir-sdl3/res/ymir.png",        "source": "github", "repo": "ymir-emu/Ymir",
-                    "systems": [SAT]},
-    "skyemu":      {"name": "SkyEmu", "icon": "https://raw.githubusercontent.com/skylersaleh/SkyEmu/HEAD/src/resources/icons/icon.png",      "source": "github", "repo": "skylersaleh/SkyEmu",
-                    "systems": [GB, GBC, GBA, NDS]},
-    "noods":       {"name": "NooDS", "icon": "https://raw.githubusercontent.com/Hydr8gon/NooDS/HEAD/icon/icon-linux.png",       "source": "github", "repo": "Hydr8gon/NooDS",
-                    "tag": "release",              # rolling build of the latest code
-                    "systems": [NDS, GBA]},
-    # Panda3DS: GitHub releases stopped at v0.9 (Dec 2024); its download page offers the
-    # current development builds through nightly.link, which is what this uses.
-    "panda3ds":    {"name": "Panda3DS", "icon": "",    "source": "nightly_link", "repo": "wheremyfoodat/Panda3DS",
-                    "workflows": {"Qt_Build": "Qt", "Windows_Build": "SDL",
-                                  "Linux_AppImage_Build": "SDL-AppImage", "MacOS_Build": "SDL",
-                                  "Android_Build": ""},
-                    "systems": [N3DS]},
-    "cxbx_reloaded": {"name": "Cxbx-Reloaded", "icon": "https://raw.githubusercontent.com/Cxbx-Reloaded/Cxbx-Reloaded/HEAD/src/gui/resource/Cxbx-R.ico", "source": "github",
-                    "repo": "Cxbx-Reloaded/Cxbx-Reloaded", "default_os": "Windows",
-                    "systems": [XBOX], "note": "development builds only"},
-    # xbased: the .appx is a build for Xbox consoles in Dev Mode (kept as an extra, "unsorted")
-    "xbased":      {"name": "xbased", "icon": "https://raw.githubusercontent.com/crazyriddler/xbased/HEAD/native/app/win/icon256.png",
-                    "source": "github", "repo": "crazyriddler/xbased",
-                    "systems": [XBOX]},
-    # --- Arcade ---
-    "mame":        {"name": "MAME", "icon": "https://raw.githubusercontent.com/mamedev/mame/HEAD/scripts/resources/windows/mame/mame.ico",        "source": "github", "repo": "mamedev/mame",
-                    "extra_re": [("source", r"^mame\d+s\.exe$"),        # mame0289s.exe = source
-                                 ("unsorted", r"^mame\d+lx\.zip$")],    # machine list (XML)
-                    "systems": [ARCADE], "note": "Windows builds only; also many computers and consoles"},
-    "fbneo":       {"name": "FinalBurn Neo", "icon": "https://raw.githubusercontent.com/finalburnneo/FBNeo/HEAD/projectfiles/xcode/Emulator/Assets.xcassets/AppIcon.appiconset/icon_256.png", "source": "github", "repo": "finalburnneo/FBNeo",
-                    "default_os": "Windows",       # "latest" is a rolling nightly build
-                    "systems": [ARCADE, CPS, NEOGEO, MD, PCE, SGX, SMS, GG, SG1000, NES, COLECO, MSX, ZX]},
-    # --- Multi-system ---
-    "bizhawk":     {"name": "BizHawk", "icon": "https://raw.githubusercontent.com/TASEmulators/BizHawk/HEAD/src/BizHawk.Client.EmuHawk/images/corphawk.png", "source": "github", "repo": "TASEmulators/BizHawk",
-                    "systems": [NES, SNES, N64, GB, GBC, GBA, NDS, VB, PS1, SAT, MD, SCD, S32X, SMS, GG,
-                                SG1000, PCE, PCECD, ATARI2600, ATARI7800, LYNX, JAG, COLECO, INTV,
-                                NGP, NGPC, WS, WSC, C64, ZX, MSX, APPLE2],
-                    "note": "made for tool-assisted speedruns"},
-    "stella":      {"name": "Stella", "icon": "https://raw.githubusercontent.com/stella-emu/stella/HEAD/docs/graphics/stella_icon.png",      "source": "github", "repo": "stella-emu/stella",
-                    "systems": [ATARI2600]},
-    # --- Computers ---
-    # VICE keeps files in fixed folders on SourceForge; the version is in each filename.
-    # Test builds in "experimental binaries" are left out.
-    "vice":        {"name": "VICE", "icon": "https://sourceforge.net/p/vice-emu/icon",        "source": "sourceforge", "project": "vice-emu",
-                    "sf_path": "/releases/", "sf_version_re": r"(\d+\.\d+(?:\.\d+)?)",
-                    "extra_re": [("source", r"^vice-[\d.]+\.tar\.gz$")],
-                    "systems": [C64, C128, VIC20, PET, PLUS4]},
-    "dosbox_staging": {"name": "DOSBox Staging", "icon": "https://raw.githubusercontent.com/dosbox-staging/dosbox-staging/HEAD/extras/icons/windows/dosbox-staging.ico", "source": "github",
-                    "repo": "dosbox-staging/dosbox-staging", "systems": [DOS]},
-    "openmsx":     {"name": "openMSX", "icon": "https://raw.githubusercontent.com/openMSX/openMSX/HEAD/share/icons/openMSX-logo-256.png",     "source": "github", "repo": "openMSX/openMSX",
-                    "extra_re": [("source", r"^openmsx-[\d.]+\.tar\.gz$")],
-                    "systems": [MSX, COLECO]},
-    "altirra":     {"name": "Altirra",     "source": "page_versions", "default_os": "Windows",
-                    "page": "https://www.virtualdub.org/altirra.html",
-                    "link_re": r"/downloads/Altirra-(\d+\.\d+)(?:-ARM64|-src)?\.(?:zip|7z)",
-                    "systems": [ATARI8, ATARI5200]},
-    # --- Added Dec 2026 (all active in the last year) ---
-    # drhelius' emulators share Gearsystem's file names (.mcpb = MCP server bundles for AI assistants)
-    "gearboy":     {"name": "Gearboy", "icon": "https://raw.githubusercontent.com/drhelius/Gearboy/HEAD/platforms/shared/desktop/icons/gearboy-256.png",     "source": "github", "repo": "drhelius/Gearboy",
-                    "extra_re": [("unsorted", r"\.mcpb$")], "systems": [GB, GBC]},
-    "geargrafx":   {"name": "Geargrafx", "icon": "https://raw.githubusercontent.com/drhelius/Geargrafx/HEAD/platforms/shared/desktop/icons/geargrafx-256.png",   "source": "github", "repo": "drhelius/Geargrafx",
-                    "extra_re": [("unsorted", r"\.mcpb$")], "systems": [PCE, PCECD, SGX]},
-    "gearcoleco":  {"name": "Gearcoleco", "icon": "https://raw.githubusercontent.com/drhelius/Gearcoleco/HEAD/platforms/shared/desktop/icons/gearcoleco-256.png",  "source": "github", "repo": "drhelius/Gearcoleco",
-                    "extra_re": [("unsorted", r"\.mcpb$")], "systems": [COLECO]},
-    "gearlynx":    {"name": "Gearlynx", "icon": "https://raw.githubusercontent.com/drhelius/Gearlynx/HEAD/platforms/shared/desktop/icons/gearlynx-256.png",    "source": "github", "repo": "drhelius/Gearlynx",
-                    "extra_re": [("unsorted", r"\.mcpb$")], "systems": [LYNX]},
-    "hades":       {"name": "Hades", "icon": "https://raw.githubusercontent.com/hades-emu/Hades/HEAD/resource/windows/hades.ico",       "source": "github", "repo": "hades-emu/Hades",
-                    "systems": [GBA]},
-    "fceux":       {"name": "FCEUX", "icon": "https://raw.githubusercontent.com/TASEmulators/fceux/HEAD/fceux1.png",       "source": "github", "repo": "TASEmulators/fceux",
-                    "systems": [NES]},
-    "melonds_android": {"name": "melonDS Android", "icon": "https://raw.githubusercontent.com/rafaelvcaetano/melonDS-android/HEAD/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png", "source": "github",
-                    "repo": "rafaelvcaetano/melonDS-android", "systems": [NDS]},
-    # Hydra: macOS only for now (Arm / x86 SwiftUI builds)
-    "hydra":       {"name": "Hydra",       "source": "github", "repo": "SamoZ256/hydra",
-                    "default_os": "macOS", "systems": [SWITCH], "note": "early development; macOS only"},
-    "jgenesis":    {"name": "jgenesis", "icon": "https://raw.githubusercontent.com/jsgroth/jgenesis/HEAD/frontend/jgenesis.ico",    "source": "github", "repo": "jsgroth/jgenesis",
-                    "systems": [MD, SCD, S32X, SMS, GG, SG1000, NES, SNES, GB, GBC, GBA]},
-    # Supermodel publishes a dated build for every change
-    "supermodel":  {"name": "Supermodel", "icon": "https://raw.githubusercontent.com/trzy/Supermodel/HEAD/Resources/supermodel.ico",  "source": "github", "repo": "trzy/Supermodel",
-                    "systems": [MODEL3]},
-    "xenia_canary": {"name": "Xenia Canary", "icon": "https://raw.githubusercontent.com/xenia-canary/xenia-canary/HEAD/assets/icon/256.png", "source": "github",
-                    "repo": "xenia-canary/xenia-canary-releases", "systems": [X360]},
-    "xenia_edge":  {"name": "Xenia Edge", "icon": "https://raw.githubusercontent.com/has207/xenia-edge/HEAD/assets/icon/256.png",  "source": "github", "repo": "has207/xenia-edge",
-                    "systems": [X360], "note": "fork of Xenia Canary"},
-    # DOSBox-X: mingw / vsbuild / hx-dos files don't say "win"
-    "dosbox_x":    {"name": "DOSBox-X", "icon": "https://raw.githubusercontent.com/joncampbell123/dosbox-x/HEAD/DOSBox-Logo-2-680x350.png",    "source": "github", "repo": "joncampbell123/dosbox-x",
-                    "default_os": "Windows", "systems": [DOS], "note": "also Windows 9x and PC-98"},
-    "86box":       {"name": "86Box", "icon": "https://raw.githubusercontent.com/86Box/86Box/HEAD/src/qt/icons/86Box-green.ico",       "source": "github", "repo": "86Box/86Box",
-                    "systems": [PC_VINTAGE]},
-    "amiberry":    {"name": "Amiberry", "icon": "https://raw.githubusercontent.com/BlitterStudio/amiberry/HEAD/packaging/linux/icons/256x256/amiberry.png",    "source": "github", "repo": "BlitterStudio/amiberry",
-                    "extra_re": [("source", r"sources\.tar")], "systems": [AMIGA]},
-    "applewin":    {"name": "AppleWin", "icon": "https://raw.githubusercontent.com/AppleWin/AppleWin/HEAD/resource/APPLEWIN.ICO",    "source": "github", "repo": "AppleWin/AppleWin",
-                    "default_os": "Windows", "systems": [APPLE2]},
-    "zesarux":     {"name": "ZEsarUX", "icon": "https://raw.githubusercontent.com/chernandezba/zesarux/HEAD/src/zesarux_256.png",     "source": "github", "repo": "chernandezba/zesarux",
-                    "exclude": r"^(LEEME|README|MD5SUM)$",       # text files without an extension
-                    "systems": [ZX], "note": "also other Sinclair, Amstrad and 8-bit computers"},
-    # Ruffle: occasional stable releases, a nightly build (pre-release) almost every day
-    "ruffle":      {"name": "Ruffle", "icon": "https://raw.githubusercontent.com/ruffle-rs/ruffle/HEAD/desktop/assets/Assets.xcassets/RuffleMacIcon.iconset/icon_256x256.png",      "source": "github", "repo": "ruffle-rs/ruffle",
-                    "systems": [FLASH]},
-}
 
-# --------------------------------------------------------------------------
-# Launchers / frontends: saved in <chosen folder>/launchers/<Name>/, with the same folder
-# layout, OS, CPU, extras, archive and unpack rules as the emulators. Same keys as
-# EMULATORS, plus:
-#   platforms:  what it runs on (shown in the picker and emulators.txt)
-#   about:      one-line description
-#   manual:     text - no direct download link exists; the run explains where to get it
-# For launchers, "pre-release" means the newest release of any kind (betas included);
-# those files go in a pre-release/ folder, tracked separately from stable.
-# --------------------------------------------------------------------------
-LAUNCHERS = {
-    "retrobat":  {"name": "RetroBat", "icon": "https://raw.githubusercontent.com/RetroBat-Official/retrobat/HEAD/resources/retrobat_icon.ico",  "source": "github", "repo": "RetroBat-Official/retrobat",
-                  "platforms": "Windows",
-                  "about": "EmulationStation frontend bundled with RetroArch and emulators"},
-    "playnite":  {"name": "Playnite", "icon": "https://raw.githubusercontent.com/JosefNemec/Playnite/HEAD/source/Playnite.DesktopApp/Themes/Desktop/Default/Images/applogo.png",  "source": "github", "repo": "JosefNemec/Playnite",
-                  "default_os": "Windows", "platforms": "Windows",
-                  "about": "game library manager for PC stores and emulators"},
-    "es_de":     {"name": "ES-DE",     "source": "forgejo", "host": "https://git.es-de.org",
-                  "repo": "application/es-de-frontend", "default_os": "Windows",
-                  "platforms": "Windows, macOS, Linux",
-                  "about": "EmulationStation Desktop Edition frontend"},
-    "daijishou": {"name": "Daijishou", "icon": "https://a.fsdn.com/allura/mirror/daijish/icon", "source": "github", "repo": "TapiocaFox/Daijishou",
-                  "platforms": "Android", "about": "Android frontend"},
-    "cocoonfe":  {"name": "CocoonFE", "icon": "",  "source": "github", "repo": "KansoMirai/CocoonFE",
-                  "platforms": "Android", "about": "Android frontend"},
-    "argosy":    {"name": "Argosy Launcher", "source": "github", "repo": "rommapp/argosy-launcher",
-                  "platforms": "Android", "about": "Android launcher for RomM (self-hosted ROM library)"},
-    "iisu":      {"name": "iiSU", "icon": "https://raw.githubusercontent.com/iisu-network/iiSU/HEAD/.github/assets/iiSU_Logo.svg",      "source": "github", "repo": "iisu-network/iiSU",
-                  "platforms": "Android", "about": "Android launcher (alpha)"},
-    # Pegasus: the rolling "continuous" build (its tagged releases stopped in 2024)
-    "pegasus":   {"name": "Pegasus", "icon": "https://raw.githubusercontent.com/mmatyas/pegasus-frontend/HEAD/src/app/platform/android/res/mipmap-xxxhdpi/icon.png",   "source": "github", "repo": "mmatyas/pegasus-frontend",
-                  "tag": "continuous", "default_os": "Linux",     # x11 / Raspberry Pi / ODROID builds
-                  "platforms": "Windows, Linux, Android", "about": "customisable game launcher (alpha)"},
-    "attractplus": {"name": "Attract-Mode Plus", "icon": "https://raw.githubusercontent.com/oomek/attractplus/HEAD/util/linux/attract-mode-plus.png", "source": "github", "repo": "oomek/attractplus",
-                  "platforms": "Windows, macOS, Linux", "about": "arcade-style frontend for cabinets and TVs"},
-    "retrodeck": {"name": "RetroDECK", "icon": "https://raw.githubusercontent.com/RetroDECK/RetroDECK/HEAD/res/font/retrodeck.png", "source": "github", "repo": "RetroDECK/RetroDECK",
-                  "exclude": r"Artifact|\.sha$",                  # build artifacts for its updater
-                  "platforms": "Linux", "about": "all-in-one emulation suite (Flatpak), made for the Steam Deck"},
-    "shadps4_qtlauncher": {"name": "shadPS4 Qt Launcher", "icon": "https://raw.githubusercontent.com/shadps4-emu/shadPS4/HEAD/src/resources/shadps4.png", "source": "github",
-                  "repo": "shadps4-emu/shadps4-qtlauncher",
-                  "platforms": "Windows, macOS, Linux", "about": "game list and launcher for shadPS4"},
-    "lemuroid":  {"name": "Lemuroid", "icon": "https://raw.githubusercontent.com/Swordfish90/Lemuroid/HEAD/lemuroid-app/icon/lemuroid_web.png",  "source": "github", "repo": "Swordfish90/Lemuroid",
-                  "platforms": "Android", "about": "Android frontend with built-in libretro emulators"},
-    "lutris":    {"name": "Lutris",    "source": "github", "repo": "lutris/lutris",
-                  "flathub": "net.lutris.Lutris", "platforms": "Linux",
-                  "about": "game library for Linux: emulators, Wine, Steam and more in one place"},
-    "winlator":  {"name": "Winlator", "icon": "https://raw.githubusercontent.com/brunodev85/winlator/HEAD/logo.png",  "source": "github", "repo": "brunodev85/winlator",
-                  "platforms": "Android", "about": "runs Windows games on Android (Wine + Box64)"},
-}
-for _cfg in LAUNCHERS.values():
-    _cfg.update(kind="launcher", nightly_dir="pre-release", nightly_label="pre-release")
+def builtin_definitions_path():
+    """definitions/emulators.json as shipped: in a PyInstaller bundle, else in the project (or
+    installed share) folder two levels above this file (src/emutracker/tracker.py)."""
+    bases = ([Path(sys._MEIPASS)] if getattr(sys, "_MEIPASS", None) else []) + \
+        [Path(__file__).resolve().parent.parent.parent]
+    for base in bases:
+        if (base / DEFINITIONS_FILE).is_file():
+            return base / DEFINITIONS_FILE
+    raise RuntimeError(f"{DEFINITIONS_FILE} is missing (looked in {', '.join(map(str, bases))})")
 
-# --------------------------------------------------------------------------
-# Tools (ROM managers, disc image converters, scrapers, library tools...): saved in
-# <chosen folder>/tools/<Name>/ (rom-tools/ before 1.6.0).
-# The same keys and rules as LAUNCHERS (platforms, about, manual; "pre-release" = newest
-# of any kind).
-# --------------------------------------------------------------------------
-TOOLS = {
-    "igir":        {"name": "Igir", "icon": "https://raw.githubusercontent.com/emmercm/igir/HEAD/static/favicon.svg",
-                    "source": "github", "repo": "emmercm/igir",
-                    "platforms": "Windows, macOS, Linux",
-                    "about": "sorts, checks and renames ROM collections using DAT files (command line)"},
-    "jrommanager": {"name": "JRomManager", "icon": "https://raw.githubusercontent.com/optyfr-org/JRomManager/HEAD/dist/JRomManager.ico", "source": "github", "repo": "optyfr-org/JRomManager",
-                    "exclude": r"apidocs", "platforms": "Windows, macOS, Linux",
-                    "about": "ROM manager with a window, in the style of clrmamepro"},
-    "oxyromon":    {"name": "oxyromon", "icon": "https://raw.githubusercontent.com/alucryd/oxyromon/HEAD/desktop/icons/icon.png",
-                    "source": "github", "repo": "alucryd/oxyromon",
-                    "platforms": "Windows, macOS, Linux",
-                    "about": "ROM collection manager for No-Intro / Redump DATs (command line + desktop app)"},
-    "retool":      {"name": "Retool", "icon": "https://raw.githubusercontent.com/unexpectedpanda/retool/HEAD/docs/images/retool.png", "source": "github", "repo": "unexpectedpanda/retool",
-                    "default_os": "Windows", "platforms": "Windows",
-                    "about": "filters DAT files down to one copy of each game (1G1R)"},
-    "romvault":    {"name": "RomVault", "source": "page_versions", "page": "https://www.romvault.com/",
-                    "link_re": r"download/ROMVault_V(\d+\.\d+\.\d+)(?:_net\d+)?\.zip",
-                    "default_os": "Windows", "platforms": "Windows",
-                    "about": "checks and repairs ROM sets against DAT files"},
-    "sabretools":  {"name": "SabreTools", "icon": "https://raw.githubusercontent.com/SabreTools/SabreTools/HEAD/images/sabretools-square.png", "source": "github", "repo": "SabreTools/SabreTools",
-                    "exclude": r"\.s?nupkg$", "platforms": "Windows, macOS, Linux",
-                    "about": "converts, merges, splits and compares DAT files (command line)"},
-    "emudeck":     {"name": "EmuDeck", "icon": "https://raw.githubusercontent.com/EmuDeck/emudeck-electron/HEAD/assets/icons/256x256.png", "source": "github", "repo": "EmuDeck/emudeck-electron",
-                    "platforms": "Windows, Linux",
-                    "about": "installs and configures emulators (Steam Deck / PC)"},
-    "steam_rom_manager": {"name": "Steam ROM Manager", "icon": "https://raw.githubusercontent.com/SteamGridDB/steam-rom-manager/HEAD/src/assets/icons/steam-rom-manager.svg", "source": "github",
-                    "repo": "SteamGridDB/steam-rom-manager", "platforms": "Windows, macOS, Linux",
-                    "about": "adds ROMs and emulators to your Steam library, with artwork"},
-    "boilr":       {"name": "BoilR", "icon": "https://raw.githubusercontent.com/PhilipK/BoilR/HEAD/apps/boilr-tauri/icons/icon.ico", "source": "github", "repo": "PhilipK/BoilR",
-                    "platforms": "Windows, Linux",
-                    "about": "adds games from other launchers and emulators to your Steam library"},
-    "skyscraper":  {"name": "Skyscraper", "icon": "https://raw.githubusercontent.com/Gemba/skyscraper/HEAD/docs/resources/skyscraper_logo.png", "source": "github", "repo": "Gemba/skyscraper",
-                    "platforms": "Linux", "about": "scrapes artwork and game info for frontends (command line)"},
-    "namdhc":      {"name": "namDHC", "source": "github", "repo": "umageddon/namDHC",
-                    "default_os": "Windows", "platforms": "Windows",
-                    "about": "converts disc images to and from CHD in batches (chdman with a window)"},
-    "psxpackager": {"name": "PSXPackager", "source": "github", "repo": "RupertAvery/PSXPackager",
-                    "default_os": "Windows",                       # PsxPackagerGUI.zip
-                    "platforms": "Windows, macOS, Linux",
-                    "about": "converts PlayStation disc images to PBP and back"},
-    "extract_xiso": {"name": "extract-xiso", "source": "github", "repo": "XboxDev/extract-xiso",
-                    "platforms": "Windows, macOS, Linux",
-                    "about": "creates and extracts Xbox ISO images (command line)"},
-    "repackinator": {"name": "Repackinator", "icon": "https://raw.githubusercontent.com/Team-Resurgent/Repackinator/HEAD/Linux/share/icons/hicolor/256x256/apps/repackinator.png", "source": "github", "repo": "Team-Resurgent/Repackinator",
-                    "exclude": r"\.nfo$", "platforms": "Windows, macOS, Linux",
-                    "about": "converts Xbox games to CCI / CSO and keeps them organised"},
-    "nsz":         {"name": "nsz", "icon": "https://raw.githubusercontent.com/nicoboss/nsz/HEAD/nsz/gui/nsZip.png", "source": "github", "repo": "nicoboss/nsz",
-                    "platforms": "Windows, macOS, Linux",
-                    "about": "compresses and decompresses Switch game files (NSZ / XCZ)"},
-    "rahasher":    {"name": "RAHasher", "source": "github", "repo": "RetroAchievements/RALibretro",
-                    "platforms": "Windows, Linux",
-                    "about": "RetroAchievements' tool that checks which ROMs it supports (command line)"},
-    "rom_properties": {"name": "ROM Properties", "icon": "https://raw.githubusercontent.com/GerbilSoft/rom-properties/HEAD/scripts/icons/w10-rom-256.png", "source": "github", "repo": "GerbilSoft/rom-properties",
-                    "default_os": "Windows", "platforms": "Windows",
-                    "about": "shows ROM details and icons in Windows Explorer"},
-}
-for _cfg in TOOLS.values():
-    _cfg.update(kind="tool", nightly_dir="pre-release", nightly_label="pre-release")
+
+def system_names(codes, systems):
+    """Entry system codes -> names, with the list's "systems" table. Raises ValueError on an
+    unknown code. A name (from lists before 1.7.0) is kept as it is."""
+    names = []
+    for code in codes:
+        if code in systems:
+            names.append(systems[code])
+        elif code in systems.values():
+            names.append(code)
+        else:
+            raise ValueError(f"unknown system code {code!r}")
+    return names
+
+
+def definitions_tables(data):
+    """{section: {key: definition}} from an emulator list: system codes turned into names, and
+    launchers / tools marked with their kind. Raises ValueError if a code is unknown."""
+    systems = data.get("systems") or {}
+    out = {}
+    for section, kind in (("emulators", "emulator"), ("launchers", "launcher"), ("tools", "tool")):
+        table = {}
+        for key, cfg in (data.get(section) or {}).items():
+            cfg = dict(cfg)
+            if isinstance(cfg.get("systems"), list):
+                try:
+                    cfg["systems"] = system_names(cfg["systems"], systems)
+                except ValueError as e:
+                    raise ValueError(f"{section}/{key}: {e}") from None
+            if kind != "emulator":
+                cfg.update(kind=kind, **SIDE_DEFAULTS)
+            table[key] = cfg
+        out[section] = table
+    return out
+
+
+def load_builtin_definitions():
+    data = json.loads(builtin_definitions_path().read_text(encoding="utf-8"))
+    tables = definitions_tables(data)
+    return tables["emulators"], tables["launchers"], tables["tools"]
+
+
+EMULATORS, LAUNCHERS, TOOLS = load_builtin_definitions()
 
 # Which releases to follow, for each launcher / tool (saved in selection.json)
 SIDE_VERSIONS = {"stable": "stable releases only",
@@ -2111,30 +1814,17 @@ def release_page(cfg):
 
 
 # --------------------------------------------------------------------------
-# Emulator definitions as data (definitions/emulators.json in the project repo).
-# The GUI can download an updated list, so a moved download page can be fixed for
-# everyone without a new release. It is plain JSON - checked here key by key, never
-# run as code - and it can only add or change entries, not remove them.
+# Checking an emulator list (definitions/emulators.json; the format is described where it's
+# loaded, near the top). A downloaded list is plain JSON - checked here key by key, never run
+# as code - and it can only add or change entries, not remove them.
 # --------------------------------------------------------------------------
-DEFINITIONS_SCHEMA = 1
 DEFINITION_KEYS = {"name", "source", "systems", "repo", "repos", "nightly_repo", "fallback_repo",
                    "tag", "tags", "tag_os", "exclude", "default_os", "flathub", "note", "retired",
                    "manual", "host", "project", "sf_path", "sf_version_re", "page", "link_re",
                    "os_rules", "urls", "version", "workflows", "extra_re", "about", "platforms",
-                   "homepage", "icon"}
+                   "homepage", "icon", "why"}
 _REGEX_KEYS = ("exclude", "link_re", "sf_version_re")
 _URL_KEYS = ("host", "page", "homepage")
-
-
-def definitions_snapshot():
-    """The built-in emulator, launcher and tool definitions as JSON-ready data."""
-    def strip(c):
-        return {k: v for k, v in c.items() if k in DEFINITION_KEYS}
-    data = {"schema": DEFINITIONS_SCHEMA,
-            "emulators": {k: strip(c) for k, c in EMULATORS.items() if not c.get("custom")}}
-    for side in SIDE_LISTS.values():          # "launchers", "tools"
-        data[side["sel"]] = {k: strip(c) for k, c in side["table"].items() if not c.get("custom")}
-    return data
 
 
 def _plain(v, depth=0):
@@ -2259,24 +1949,31 @@ def check_online(force=False):
 def apply_definitions(data):
     """Merge downloaded definitions into EMULATORS / LAUNCHERS / TOOLS (custom entries are
     never touched). Existing entries are updated in place. Returns (added, changed, problems).
-    Versions before 1.3.0 read only "emulators" and "launchers", so a "tools" section is safe."""
+    System codes become names with the list's own "systems" table, so a downloaded list can
+    bring new systems with it."""
     if not isinstance(data, dict) or data.get("schema") != DEFINITIONS_SCHEMA:
         raise ValueError("not an emulator list this version understands")
     added, changed, problems = [], [], []
     sections = [("emulators", EMULATORS, "emulator")] + \
         [(side["sel"], side["table"], kind) for kind, side in SIDE_LISTS.items()]
+    systems = data.get("systems") or {}
     for section, table, kind in sections:
         for key, cfg in (data.get(section) or {}).items():
             if not isinstance(key, str) or not re.fullmatch(r"[a-z0-9_]{1,40}", key) or key.startswith("custom_"):
                 problems.append(f"{section}/{key}: bad key")
                 continue
             err = validate_definition(cfg)
+            if not err and isinstance(cfg.get("systems"), list):
+                try:
+                    cfg = dict(cfg, systems=system_names(cfg["systems"], systems))
+                except ValueError as e:
+                    err = str(e)
             if err:
                 problems.append(f"{section}/{key}: {err}")
                 continue
             cfg = dict(cfg)
             if kind != "emulator":
-                cfg.update(kind=kind, nightly_dir="pre-release", nightly_label="pre-release")
+                cfg.update(kind=kind, **SIDE_DEFAULTS)
             cur = table.get(key)
             if cur is None:
                 table[key] = cfg

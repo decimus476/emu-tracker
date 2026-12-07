@@ -8,6 +8,7 @@ its file names here before fixing the rule.
 Run from the project folder:  python3 -m unittest discover -s tests
 """
 import _isolate  # noqa: F401  (first: throwaway settings folders)
+import importlib.util
 import json
 import sys
 import unittest
@@ -16,6 +17,11 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from emutracker import tracker as T  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location(
+    "format_list", Path(__file__).resolve().parent.parent / "scripts" / "format_list.py")
+FORMAT = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(FORMAT)
 
 
 class DetectOS(unittest.TestCase):
@@ -261,15 +267,36 @@ class OnlineList(unittest.TestCase):
             self.assertFalse(T.definitions_usable({"app_version": "1.7.0", "min_app_version": "1.7.0"}))
             self.assertFalse(T.definitions_usable("not a dict"))
 
-    def test_committed_list_matches_the_code_and_version(self):
-        # run packaging/export_definitions.py after changing the tables or __version__
-        path = Path(__file__).resolve().parent.parent / "definitions" / "emulators.json"
-        data = json.loads(path.read_text(encoding="utf-8"))
-        self.assertEqual(data.get("app_version"), T.app_version())
-        snap = T.definitions_snapshot()
-        for section in ("emulators", "launchers", "tools"):
-            with self.subTest(section=section):
-                self.assertEqual(data.get(section), json.loads(json.dumps(snap[section])))
+    def test_committed_list_is_tidy_stamped_and_valid(self):
+        # edit definitions/emulators.json, then run scripts/format_list.py
+        # (packaging/release.sh stamps "app_version")
+        path = T.builtin_definitions_path()
+        text = path.read_text(encoding="utf-8")
+        data = json.loads(text)
+        self.assertEqual(text, FORMAT.format_list(data), "run python3 scripts/format_list.py")
+        self.assertEqual(data["app_version"], T.app_version())
+        self.assertEqual(data["schema"], T.DEFINITIONS_SCHEMA)
+        tables = T.definitions_tables(data)          # raises on an unknown system code
+        self.assertTrue(all(tables[s] for s in ("emulators", "launchers", "tools")))
+        used = {c for e in data["emulators"].values() for c in e.get("systems", [])}
+        self.assertEqual(used - set(data["systems"]), set())
+
+    def test_downloaded_list_with_a_new_system(self):
+        data = {"schema": T.DEFINITIONS_SCHEMA, "systems": {"newsys": "Some New Console"},
+                "emulators": {"newemu": {"name": "NewEmu", "source": "github", "repo": "o/r",
+                                         "systems": ["newsys"]},
+                              "bademu": {"name": "BadEmu", "source": "github", "repo": "o/r",
+                                         "systems": ["nosuchcode"]}}}
+        saved = dict(T.EMULATORS)
+        self.addCleanup(lambda: (T.EMULATORS.clear(), T.EMULATORS.update(saved)))
+        added, _changed, problems = T.apply_definitions(data)
+        self.assertEqual(added, ["newemu"])
+        self.assertEqual(T.EMULATORS["newemu"]["systems"], ["Some New Console"])
+        self.assertTrue(any("nosuchcode" in p for p in problems))
+
+    def test_old_format_refused(self):
+        with self.assertRaises(ValueError):
+            T.apply_definitions({"schema": 1, "emulators": {}})
 
 
 class Versions(unittest.TestCase):

@@ -31,6 +31,7 @@ stdenv.mkDerivation {
       (src + "/emutracker_gui.py")
       (src + "/emutracker.py")
       (src + "/src")
+      (src + "/definitions")
       (src + "/assets")
       (src + "/packaging/linux")
     ];

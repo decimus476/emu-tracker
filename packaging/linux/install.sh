@@ -4,7 +4,7 @@
 #   packaging/linux/install.sh DESTDIR [PREFIX]      PREFIX defaults to /usr
 #
 # Layout:  PREFIX/bin/emutracker                         launcher (skipped with NO_LAUNCHER=1)
-#          PREFIX/share/emutracker/{emutracker_gui.py,emutracker.py,src/emutracker/,assets/}
+#          PREFIX/share/emutracker/{emutracker_gui.py,emutracker.py,src/emutracker/,definitions/,assets/}
 #          PREFIX/share/applications/emutracker.desktop
 #          PREFIX/share/icons/hicolor/<size>/apps/emutracker.png   (16 to 512 px)
 set -eu
@@ -15,6 +15,7 @@ share="$dest$prefix/share"
 
 install -Dm644 "$src/emutracker_gui.py"               "$share/emutracker/emutracker_gui.py"
 install -Dm644 "$src/emutracker.py"                   "$share/emutracker/emutracker.py"
+install -Dm644 "$src/definitions/emulators.json"      "$share/emutracker/definitions/emulators.json"
 for f in "$src"/src/emutracker/*.py; do
     install -Dm644 "$f" "$share/emutracker/src/emutracker/$(basename "$f")"
 done

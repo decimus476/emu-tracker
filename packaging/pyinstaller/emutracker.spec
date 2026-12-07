@@ -16,6 +16,7 @@ a = Analysis(
     pathex=[str(ROOT / "src")],
     datas=[(str(ROOT / "assets" / "emutracker.png"), "assets"),     # not the source artwork
            (str(ROOT / "assets" / "trivia.txt"), "assets"),
+           (str(ROOT / "definitions" / "emulators.json"), "definitions"),     # the emulator list
            (str(ROOT / "assets" / "fonts"), "assets/fonts")],
     hiddenimports=["emutracker.tracker", "emutracker.gui", "certifi", "py7zr"],
     # Qt modules the app doesn't use (smaller download)

@@ -46,16 +46,18 @@ itself and fails if one already exists.
 compares the latest release's tag with its own `__version__`, and shows a "new version
 available" button linking to the release page when there's a newer one.
 
-**Online emulator list.** `definitions/emulators.json` on the `main` branch is downloaded once
-a day, so emulator entries can be added or fixed without a new release. Regenerate it after
-changing `EMULATORS` / `LAUNCHERS` / `TOOLS` in `src/emutracker/tracker.py`, and commit it:
+**The emulator list.** `definitions/emulators.json` is the list itself: the app ships with it,
+and downloads the copy on the `main` branch once a day, so entries can be added or fixed without
+a new release. Edit it by hand (system names are short codes from its `"systems"` table; `"why"`
+holds notes for maintainers), then tidy it and commit:
 
 ```sh
-python3 packaging/export_definitions.py
+python3 scripts/format_list.py
 ```
 
 It is plain JSON, checked entry by entry (known keys and sources only, https links only); it can
-add or change entries, not remove them. Set `min_app_version` in it if a change needs a newer app.
+add or change entries, not remove them. Apps older than its `"app_version"` (stamped by
+`release.sh`) keep their own list; raise `"min_app_version"` if a change needs a newer app.
 
 **Forks:** set `APP_REPO = "owner/repo"` to your own repository, so update checks and the
 emulator list come from there.

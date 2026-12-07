@@ -85,7 +85,7 @@ using the workflow's own token.
   - [x] **Docker image** with `PUID` / `PGID`, the release workflow building it, and the docs.
   - [ ] **SMB lock test** on the maintainer's network: `scripts/lock_check.py` is ready (hold on
         the server, try on the desktop through the share); needs the published 1.7.0 image.
-  - [ ] **The list as the single source:** `definitions/emulators.json`, with short system codes
+  - [x] **The list as the single source:** `definitions/emulators.json`, with short system codes
         defined once in a `"systems"` table and a `"why"` note on entries that need explaining.
         The Python tables and the export step go. The list's minimum app version becomes 1.7.0,
         so 1.6.x apps ignore the new format and use their built-in list.

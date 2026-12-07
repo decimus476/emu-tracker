@@ -4,7 +4,7 @@
 #     packaging/release.sh 1.7.0
 #
 # 1. checks: on main, nothing uncommitted, the version is X.Y.Z and higher than now, no such tag
-# 2. sets __version__ and stamps the emulator list with it (export_definitions.py)
+# 2. sets __version__ and stamps the emulator list with it (scripts/format_list.py --stamp)
 # 3. runs the unit tests (stops if any fail)
 # 4. commits "Version X.Y.Z" and tags vX.Y.Z
 # Then it prints the push command: pushing the tag makes GitHub build and publish the release.
@@ -29,7 +29,7 @@ higher=$(python3 -c "import sys; t = lambda v: tuple(map(int, v.split('.'))); pr
 echo "== $old -> $new"
 sed -i "s/^__version__ = \"$old\"/__version__ = \"$new\"/" "$VERSION_FILE"
 [ "$(packaging/version.sh)" = "$new" ] || die "couldn't set the version in $VERSION_FILE"
-python3 packaging/export_definitions.py
+python3 scripts/format_list.py --stamp "$new"
 
 echo "== Tests"
 if ! python3 -m unittest discover -s tests; then

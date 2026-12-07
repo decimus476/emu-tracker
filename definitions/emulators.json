@@ -1,80 +1,125 @@
 {
-  "schema": 1,
+  "schema": 2,
+  "app_version": "1.6.1",
+  "min_app_version": "1.7.0",
+  "systems": {
+    "nes": "Nintendo NES / Famicom",
+    "snes": "Nintendo SNES / Super Famicom",
+    "n64": "Nintendo 64",
+    "gb": "Nintendo Game Boy",
+    "gbc": "Nintendo Game Boy Color",
+    "gba": "Nintendo Game Boy Advance",
+    "nds": "Nintendo DS",
+    "n3ds": "Nintendo 3DS",
+    "vb": "Nintendo Virtual Boy",
+    "gcn": "Nintendo GameCube",
+    "wii": "Nintendo Wii",
+    "wiiu": "Nintendo Wii U",
+    "switch": "Nintendo Switch",
+    "sg1000": "Sega SG-1000",
+    "sms": "Sega Master System",
+    "gg": "Sega Game Gear",
+    "md": "Sega Mega Drive / Genesis",
+    "scd": "Sega CD / Mega-CD",
+    "s32x": "Sega 32X",
+    "pico": "Sega Pico",
+    "sat": "Sega Saturn",
+    "stv": "Sega ST-V (arcade)",
+    "dc": "Sega Dreamcast",
+    "naomi": "Sega NAOMI (arcade)",
+    "naomi2": "Sega NAOMI 2 (arcade)",
+    "aw": "Sammy Atomiswave (arcade)",
+    "pce": "NEC PC Engine / TurboGrafx-16",
+    "pcecd": "NEC PC Engine CD / TurboGrafx-CD",
+    "pcfx": "NEC PC-FX",
+    "ws": "Bandai WonderSwan",
+    "wsc": "Bandai WonderSwan Color",
+    "ngp": "SNK Neo Geo Pocket",
+    "ngpc": "SNK Neo Geo Pocket Color",
+    "lynx": "Atari Lynx",
+    "jag": "Atari Jaguar",
+    "apple2": "Apple II",
+    "ps1": "Sony PlayStation",
+    "ps2": "Sony PlayStation 2",
+    "ps3": "Sony PlayStation 3",
+    "psp": "Sony PSP",
+    "vita": "Sony PlayStation Vita",
+    "xbox": "Microsoft Xbox",
+    "x360": "Microsoft Xbox 360",
+    "ps4": "Sony PlayStation 4",
+    "ps5": "Sony PlayStation 5",
+    "sgx": "NEC SuperGrafx",
+    "atari2600": "Atari 2600",
+    "coleco": "ColecoVision",
+    "msx": "MSX / MSX2",
+    "neogeo": "SNK Neo Geo (AES / MVS)",
+    "zx": "Sinclair ZX Spectrum",
+    "atari7800": "Atari 7800",
+    "atari5200": "Atari 5200",
+    "atari8": "Atari 8-bit computers (400/800/XL/XE)",
+    "c64": "Commodore 64",
+    "c128": "Commodore 128",
+    "vic20": "Commodore VIC-20",
+    "pet": "Commodore PET",
+    "plus4": "Commodore Plus/4 / C16",
+    "arcade": "Arcade (many boards)",
+    "cps": "Capcom CPS-1 / CPS-2 / CPS-3 (arcade)",
+    "dos": "MS-DOS PC",
+    "intv": "Mattel Intellivision",
+    "amiga": "Commodore Amiga",
+    "pc_vintage": "IBM PC compatibles (vintage hardware)",
+    "model3": "Sega Model 3 (arcade)",
+    "flash": "Adobe Flash",
+    "libretro": "Many systems (through libretro cores)"
+  },
   "emulators": {
     "dolphin": {
       "name": "Dolphin",
       "source": "dolphin",
       "flathub": "org.DolphinEmu.dolphin-emu",
-      "systems": [
-        "Nintendo GameCube",
-        "Nintendo Wii"
-      ]
+      "systems": ["gcn", "wii"]
     },
     "snes9x": {
       "name": "Snes9x",
       "source": "github",
       "repo": "snes9xgit/snes9x",
       "flathub": "com.snes9x.Snes9x",
-      "systems": [
-        "Nintendo SNES / Super Famicom"
-      ]
+      "systems": ["snes"]
     },
     "project64": {
       "name": "Project64",
       "source": "pj64",
-      "systems": [
-        "Nintendo 64"
-      ]
+      "systems": ["n64"],
+      "why": "source: pj64-emu.com, Windows only"
     },
     "mgba": {
       "name": "mGBA",
       "source": "github",
       "repo": "mgba-emu/mgba",
       "flathub": "io.mgba.mGBA",
-      "systems": [
-        "Nintendo Game Boy Advance",
-        "Nintendo Game Boy",
-        "Nintendo Game Boy Color"
-      ]
+      "systems": ["gba", "gb", "gbc"]
     },
     "sameboy": {
       "name": "SameBoy",
       "icon": "https://raw.githubusercontent.com/LIJI32/SameBoy/HEAD/FreeDesktop/AppIcon/256x256.png",
       "source": "github",
       "repo": "LIJI32/SameBoy",
-      "systems": [
-        "Nintendo Game Boy",
-        "Nintendo Game Boy Color"
-      ]
+      "systems": ["gb", "gbc"],
+      "why": "SameBoy (Game Boy / Game Boy Color): GitHub ships Windows, macOS and iOS builds. Linux users build from source."
     },
     "nestopia": {
       "name": "Nestopia",
       "icon": "https://raw.githubusercontent.com/0ldsk00l/nestopia/HEAD/source/win32/resource/application.ico",
       "source": "github",
       "repo": "0ldsk00l/nestopia",
-      "systems": [
-        "Nintendo NES / Famicom"
-      ]
+      "systems": ["nes"]
     },
     "mesen": {
       "name": "Mesen",
       "icon": "https://raw.githubusercontent.com/SourMesen/Mesen2/HEAD/Linux/appimage/Mesen.48x48.png",
       "source": "github",
       "repo": "SourMesen/Mesen2",
-      "systems": [
-        "Nintendo NES / Famicom",
-        "Nintendo SNES / Super Famicom",
-        "Nintendo Game Boy",
-        "Nintendo Game Boy Color",
-        "Nintendo Game Boy Advance",
-        "NEC PC Engine / TurboGrafx-16",
-        "NEC PC Engine CD / TurboGrafx-CD",
-        "Sega SG-1000",
-        "Sega Master System",
-        "Sega Game Gear",
-        "Bandai WonderSwan",
-        "Bandai WonderSwan Color"
-      ]
+      "systems": ["nes", "snes", "gb", "gbc", "gba", "pce", "pcecd", "sg1000", "sms", "gg", "ws", "wsc"]
     },
     "bsnes": {
       "name": "bsnes",
@@ -82,29 +127,15 @@
       "source": "github",
       "repo": "bsnes-emu/bsnes",
       "tag": "nightly",
-      "systems": [
-        "Nintendo SNES / Super Famicom"
-      ]
+      "systems": ["snes"],
+      "why": "tag: only publishes a rolling 'nightly' release"
     },
     "mesence": {
       "name": "MesenCE",
       "icon": "https://raw.githubusercontent.com/nesdev-org/MesenCE/HEAD/Linux/appimage/Mesen.48x48.png",
       "source": "github",
       "repo": "nesdev-org/MesenCE",
-      "systems": [
-        "Nintendo NES / Famicom",
-        "Nintendo SNES / Super Famicom",
-        "Nintendo Game Boy",
-        "Nintendo Game Boy Color",
-        "Nintendo Game Boy Advance",
-        "NEC PC Engine / TurboGrafx-16",
-        "NEC PC Engine CD / TurboGrafx-CD",
-        "Sega SG-1000",
-        "Sega Master System",
-        "Sega Game Gear",
-        "Bandai WonderSwan",
-        "Bandai WonderSwan Color"
-      ],
+      "systems": ["nes", "snes", "gb", "gbc", "gba", "pce", "pcecd", "sg1000", "sms", "gg", "ws", "wsc"],
       "note": "community fork of Mesen"
     },
     "rmg": {
@@ -112,206 +143,103 @@
       "source": "github",
       "repo": "Rosalie241/RMG",
       "flathub": "com.github.Rosalie241.RMG",
-      "systems": [
-        "Nintendo 64"
-      ]
+      "systems": ["n64"]
     },
     "picodrive": {
       "name": "PicoDrive",
       "icon": "https://raw.githubusercontent.com/notaz/picodrive/HEAD/platform/pandora/PicoDrive.png",
       "source": "github",
       "repo": "notaz/picodrive",
-      "systems": [
-        "Sega Mega Drive / Genesis",
-        "Sega CD / Mega-CD",
-        "Sega 32X",
-        "Sega Master System",
-        "Sega Game Gear",
-        "Sega SG-1000",
-        "Sega Pico"
-      ]
+      "systems": ["md", "scd", "s32x", "sms", "gg", "sg1000", "pico"]
     },
     "mednafen": {
       "name": "Mednafen",
       "source": "mednafen",
-      "systems": [
-        "Nintendo NES / Famicom",
-        "Nintendo SNES / Super Famicom",
-        "Nintendo Game Boy",
-        "Nintendo Game Boy Color",
-        "Nintendo Game Boy Advance",
-        "Nintendo Virtual Boy",
-        "Sega Master System",
-        "Sega Game Gear",
-        "Sega Mega Drive / Genesis",
-        "Sega Saturn",
-        "Sony PlayStation",
-        "NEC PC Engine / TurboGrafx-16",
-        "NEC PC Engine CD / TurboGrafx-CD",
-        "NEC PC-FX",
-        "Bandai WonderSwan",
-        "Bandai WonderSwan Color",
-        "SNK Neo Geo Pocket",
-        "SNK Neo Geo Pocket Color",
-        "Atari Lynx",
-        "Apple II"
-      ]
+      "systems": ["nes", "snes", "gb", "gbc", "gba", "vb", "sms", "gg", "md", "sat", "ps1", "pce", "pcecd", "pcfx", "ws", "wsc", "ngp", "ngpc", "lynx", "apple2"],
+      "why": "source: mednafen.github.io (Windows only)"
     },
     "yabause": {
       "name": "Yabause",
       "source": "yabause",
-      "systems": [
-        "Sega Saturn"
-      ]
+      "systems": ["sat"],
+      "why": "source: download.tuxfamily.org"
     },
     "kega_fusion": {
       "name": "Kega Fusion",
       "source": "static",
       "version": "3.64",
-      "urls": [
-        {
-          "url": "https://retrocdn.net/images/6/6c/Fusion364.7z",
-          "os": "Windows"
-        },
-        {
-          "url": "https://retrocdn.net/images/8/8a/Fusion363i.7z",
-          "os": "macOS"
-        },
-        {
-          "url": "https://retrocdn.net/images/2/21/Fusion363x.tar.gz",
-          "os": "Linux"
-        },
-        {
-          "url": "https://retrocdn.net/images/c/ca/Kega-fusion_3.63-2_i386.deb",
-          "os": "Linux"
-        }
-      ],
-      "systems": [
-        "Sega SG-1000",
-        "Sega Master System",
-        "Sega Game Gear",
-        "Sega Mega Drive / Genesis",
-        "Sega CD / Mega-CD",
-        "Sega 32X"
-      ]
+      "urls": [{"url": "https://retrocdn.net/images/6/6c/Fusion364.7z", "os": "Windows"}, {"url": "https://retrocdn.net/images/8/8a/Fusion363i.7z", "os": "macOS"}, {"url": "https://retrocdn.net/images/2/21/Fusion363x.tar.gz", "os": "Linux"}, {"url": "https://retrocdn.net/images/c/ca/Kega-fusion_3.63-2_i386.deb", "os": "Linux"}],
+      "systems": ["sg1000", "sms", "gg", "md", "scd", "s32x"]
     },
     "genesis_plus_gx": {
       "name": "Genesis Plus GX",
       "source": "static",
       "version": "1.7.5RC1",
-      "urls": [
-        {
-          "url": "https://retrocdn.net/images/c/cc/GenesisPlusGX_v1.7.5RC1.7z",
-          "os": "Windows"
-        }
-      ],
-      "systems": [
-        "Sega SG-1000",
-        "Sega Master System",
-        "Sega Game Gear",
-        "Sega Mega Drive / Genesis",
-        "Sega CD / Mega-CD",
-        "Sega Pico"
-      ]
+      "urls": [{"url": "https://retrocdn.net/images/c/cc/GenesisPlusGX_v1.7.5RC1.7z", "os": "Windows"}],
+      "systems": ["sg1000", "sms", "gg", "md", "scd", "pico"]
     },
     "uoyabause": {
       "name": "uoYabause",
       "source": "static",
-      "urls": [
-        {
-          "url": "https://retrocdn.net/images/d/d2/UoYabause_Win.7z",
-          "os": "Windows"
-        },
-        {
-          "url": "https://retrocdn.net/images/d/d3/UoYabause_iOS.7z",
-          "os": "iOS"
-        }
-      ],
-      "systems": [
-        "Sega Saturn"
-      ]
+      "urls": [{"url": "https://retrocdn.net/images/d/d2/UoYabause_Win.7z", "os": "Windows"}, {"url": "https://retrocdn.net/images/d/d3/UoYabause_iOS.7z", "os": "iOS"}],
+      "systems": ["sat"]
     },
     "ssf": {
       "name": "SSF",
       "icon": "",
       "source": "github",
       "repo": "shimazzz/SEGASaturnEmulator-SSF",
-      "tags": [
-        "PreviewVer",
-        "AndroidVer"
-      ],
-      "tag_os": {
-        "PreviewVer": "Windows",
-        "AndroidVer": "Android"
-      },
-      "systems": [
-        "Sega Saturn",
-        "Sega ST-V (arcade)"
-      ]
+      "tags": ["PreviewVer", "AndroidVer"],
+      "tag_os": {"PreviewVer": "Windows", "AndroidVer": "Android"},
+      "systems": ["sat", "stv"]
     },
     "virtual_jaguar": {
       "name": "Virtual Jaguar Rx",
       "icon": "https://raw.githubusercontent.com/djipi/Virtual-Jaguar-Rx/HEAD/res/vj-icon.png",
       "source": "github",
       "repo": "djipi/Virtual-Jaguar-Rx",
-      "systems": [
-        "Atari Jaguar"
-      ]
+      "systems": ["jag"]
     },
     "flycast": {
       "name": "Flycast",
       "source": "github",
       "repo": "flyinghead/flycast",
       "flathub": "org.flycast.Flycast",
-      "systems": [
-        "Sega Dreamcast",
-        "Sega NAOMI (arcade)",
-        "Sega NAOMI 2 (arcade)",
-        "Sammy Atomiswave (arcade)"
-      ]
+      "systems": ["dc", "naomi", "naomi2", "aw"]
     },
     "redream": {
       "name": "Redream",
       "source": "redream",
-      "systems": [
-        "Sega Dreamcast"
-      ]
+      "systems": ["dc"],
+      "why": "source: stable = old v1.5.0; --nightly = dev builds"
     },
     "azaharplus": {
       "name": "AzaharPlus",
       "icon": "https://raw.githubusercontent.com/AzaharPlus/AzaharPlus/HEAD/dist/doc-icon.png",
       "source": "github",
       "repo": "AzaharPlus/AzaharPlus",
-      "systems": [
-        "Nintendo 3DS"
-      ]
+      "systems": ["n3ds"]
     },
     "melonds": {
       "name": "melonDS",
       "source": "github",
       "repo": "melonDS-emu/melonDS",
       "flathub": "net.kuribo64.melonDS",
-      "systems": [
-        "Nintendo DS"
-      ]
+      "systems": ["nds"]
     },
     "azahar": {
       "name": "Azahar",
       "source": "github",
       "repo": "azahar-emu/azahar",
       "flathub": "org.azahar_emu.Azahar",
-      "systems": [
-        "Nintendo 3DS"
-      ]
+      "systems": ["n3ds"]
     },
     "cemu": {
       "name": "Cemu",
       "source": "github",
       "repo": "cemu-project/Cemu",
       "flathub": "info.cemu.Cemu",
-      "systems": [
-        "Nintendo Wii U"
-      ]
+      "systems": ["wiiu"]
     },
     "eden": {
       "name": "Eden",
@@ -320,9 +248,7 @@
       "repo": "eden-emu/eden",
       "nightly_repo": "eden-ci/nightly",
       "flathub": "dev.eden_emu.eden",
-      "systems": [
-        "Nintendo Switch"
-      ]
+      "systems": ["switch"]
     },
     "ryubing": {
       "name": "Ryubing",
@@ -330,50 +256,35 @@
       "host": "https://git.ryujinx.app",
       "repo": "projects/Ryubing",
       "flathub": "io.github.ryubing.Ryujinx",
-      "systems": [
-        "Nintendo Switch"
-      ]
+      "systems": ["switch"]
     },
     "duckstation": {
       "name": "DuckStation",
       "icon": "https://raw.githubusercontent.com/stenzek/duckstation/HEAD/scripts/appimage/org.duckstation.DuckStation.png",
       "source": "github",
       "repo": "stenzek/duckstation",
-      "systems": [
-        "Sony PlayStation"
-      ]
+      "systems": ["ps1"]
     },
     "pcsx2": {
       "name": "PCSX2",
       "source": "github",
       "repo": "PCSX2/pcsx2",
       "flathub": "net.pcsx2.PCSX2",
-      "systems": [
-        "Sony PlayStation 2"
-      ]
+      "systems": ["ps2"]
     },
     "rpcs3": {
       "name": "RPCS3",
       "source": "github",
-      "repos": [
-        "RPCS3/rpcs3-binaries-win",
-        "RPCS3/rpcs3-binaries-linux",
-        "RPCS3/rpcs3-binaries-linux-arm64",
-        "RPCS3/rpcs3-binaries-mac"
-      ],
+      "repos": ["RPCS3/rpcs3-binaries-win", "RPCS3/rpcs3-binaries-linux", "RPCS3/rpcs3-binaries-linux-arm64", "RPCS3/rpcs3-binaries-mac"],
       "flathub": "net.rpcs3.RPCS3",
-      "systems": [
-        "Sony PlayStation 3"
-      ]
+      "systems": ["ps3"]
     },
     "ppsspp": {
       "name": "PPSSPP",
       "source": "sourceforge",
       "project": "ppsspp.mirror",
       "flathub": "org.ppsspp.PPSSPP",
-      "systems": [
-        "Sony PSP"
-      ]
+      "systems": ["psp"]
     },
     "vita3k": {
       "name": "Vita3K",
@@ -381,18 +292,15 @@
       "source": "github",
       "repo": "Vita3K/Vita3K",
       "tag": "continuous",
-      "systems": [
-        "Sony PlayStation Vita"
-      ]
+      "systems": ["vita"],
+      "why": "tag: rolling build"
     },
     "xemu": {
       "name": "xemu",
       "icon": "https://raw.githubusercontent.com/xemu-project/xemu/HEAD/ui/icons/xemu-icon.ico",
       "source": "github",
       "repo": "xemu-project/xemu",
-      "systems": [
-        "Microsoft Xbox"
-      ]
+      "systems": ["xbox"]
     },
     "xenia_manager": {
       "name": "Xenia Manager",
@@ -400,9 +308,7 @@
       "source": "github",
       "repo": "xenia-manager/xenia-manager",
       "default_os": "Windows",
-      "systems": [
-        "Microsoft Xbox 360"
-      ],
+      "systems": ["x360"],
       "note": "installs and manages the Xenia emulator"
     },
     "ares": {
@@ -410,108 +316,61 @@
       "icon": "https://raw.githubusercontent.com/ares-emulator/ares/HEAD/desktop-ui/resource/ares.png",
       "source": "github",
       "repo": "ares-emulator/ares",
-      "systems": [
-        "Nintendo NES / Famicom",
-        "Nintendo SNES / Super Famicom",
-        "Nintendo 64",
-        "Nintendo Game Boy",
-        "Nintendo Game Boy Color",
-        "Nintendo Game Boy Advance",
-        "Sega SG-1000",
-        "Sega Master System",
-        "Sega Game Gear",
-        "Sega Mega Drive / Genesis",
-        "Sega CD / Mega-CD",
-        "Sega 32X",
-        "NEC PC Engine / TurboGrafx-16",
-        "NEC PC Engine CD / TurboGrafx-CD",
-        "NEC SuperGrafx",
-        "SNK Neo Geo Pocket",
-        "SNK Neo Geo Pocket Color",
-        "SNK Neo Geo (AES / MVS)",
-        "Bandai WonderSwan",
-        "Bandai WonderSwan Color",
-        "Sony PlayStation",
-        "Atari 2600",
-        "ColecoVision",
-        "MSX / MSX2",
-        "Sinclair ZX Spectrum"
-      ]
+      "systems": ["nes", "snes", "n64", "gb", "gbc", "gba", "sg1000", "sms", "gg", "md", "scd", "s32x", "pce", "pcecd", "sgx", "ngp", "ngpc", "neogeo", "ws", "wsc", "ps1", "atari2600", "coleco", "msx", "zx"]
     },
     "retroarch": {
       "name": "RetroArch",
       "source": "retroarch",
       "flathub": "org.libretro.RetroArch",
-      "systems": [
-        "Many systems (through libretro cores)"
-      ],
-      "note": "frontend for libretro cores"
+      "systems": ["libretro"],
+      "note": "frontend for libretro cores",
+      "why": "RetroArch: GitHub releases hold only source code; builds come from libretro's buildbot. The all-cores bundle (RetroArch_cores.7z, large) has its own question in the picker (setting \"retroarch_cores\"); it is saved in <OS>/extras/RetroArch cores/."
     },
     "gopher64": {
       "name": "gopher64",
       "icon": "https://raw.githubusercontent.com/gopher64/gopher64/HEAD/data/icon/gopher64.png",
       "source": "github",
       "repo": "gopher64/gopher64",
-      "systems": [
-        "Nintendo 64"
-      ]
+      "systems": ["n64"]
     },
     "shadps4": {
       "name": "shadPS4",
       "icon": "https://raw.githubusercontent.com/shadps4-emu/shadPS4/HEAD/src/resources/shadps4.png",
       "source": "github",
       "repo": "shadps4-emu/shadPS4",
-      "systems": [
-        "Sony PlayStation 4"
-      ]
+      "systems": ["ps4"]
     },
     "kytyps5": {
       "name": "KytyPS5",
       "icon": "https://raw.githubusercontent.com/KytyPS5/KytyPS5/HEAD/docs/logo.svg",
       "source": "github",
       "repo": "KytyPS5/KytyPS5",
-      "systems": [
-        "Sony PlayStation 5"
-      ],
-      "note": "PlayStation 5 translation layer"
+      "systems": ["ps5"],
+      "note": "PlayStation 5 translation layer",
+      "why": "KytyPS5: PlayStation 5 translation layer (date-stamped builds, e.g. KytyPS5-2026-12-04-d3e3251)"
     },
     "gearsystem": {
       "name": "Gearsystem",
       "icon": "https://raw.githubusercontent.com/drhelius/Gearsystem/HEAD/platforms/flatpak/icons/256x256.png",
       "source": "github",
       "repo": "drhelius/Gearsystem",
-      "extra_re": [
-        [
-          "unsorted",
-          "\\.mcpb$"
-        ]
-      ],
-      "systems": [
-        "Sega SG-1000",
-        "Sega Master System",
-        "Sega Game Gear"
-      ]
+      "extra_re": [["unsorted", "\\.mcpb$"]],
+      "systems": ["sg1000", "sms", "gg"],
+      "why": ".mcpb = MCP server bundles (for AI assistants), not the emulator"
     },
     "ymir": {
       "name": "Ymir",
       "icon": "https://raw.githubusercontent.com/ymir-emu/Ymir/HEAD/apps/ymir-sdl3/res/ymir.png",
       "source": "github",
       "repo": "ymir-emu/Ymir",
-      "systems": [
-        "Sega Saturn"
-      ]
+      "systems": ["sat"]
     },
     "skyemu": {
       "name": "SkyEmu",
       "icon": "https://raw.githubusercontent.com/skylersaleh/SkyEmu/HEAD/src/resources/icons/icon.png",
       "source": "github",
       "repo": "skylersaleh/SkyEmu",
-      "systems": [
-        "Nintendo Game Boy",
-        "Nintendo Game Boy Color",
-        "Nintendo Game Boy Advance",
-        "Nintendo DS"
-      ]
+      "systems": ["gb", "gbc", "gba", "nds"]
     },
     "noods": {
       "name": "NooDS",
@@ -519,26 +378,17 @@
       "source": "github",
       "repo": "Hydr8gon/NooDS",
       "tag": "release",
-      "systems": [
-        "Nintendo DS",
-        "Nintendo Game Boy Advance"
-      ]
+      "systems": ["nds", "gba"],
+      "why": "tag: rolling build of the latest code"
     },
     "panda3ds": {
       "name": "Panda3DS",
       "icon": "",
       "source": "nightly_link",
       "repo": "wheremyfoodat/Panda3DS",
-      "workflows": {
-        "Qt_Build": "Qt",
-        "Windows_Build": "SDL",
-        "Linux_AppImage_Build": "SDL-AppImage",
-        "MacOS_Build": "SDL",
-        "Android_Build": ""
-      },
-      "systems": [
-        "Nintendo 3DS"
-      ]
+      "workflows": {"Qt_Build": "Qt", "Windows_Build": "SDL", "Linux_AppImage_Build": "SDL-AppImage", "MacOS_Build": "SDL", "Android_Build": ""},
+      "systems": ["n3ds"],
+      "why": "Panda3DS: GitHub releases stopped at v0.9 (Dec 2024); its download page offers the current development builds through nightly.link, which is what this uses."
     },
     "cxbx_reloaded": {
       "name": "Cxbx-Reloaded",
@@ -546,9 +396,7 @@
       "source": "github",
       "repo": "Cxbx-Reloaded/Cxbx-Reloaded",
       "default_os": "Windows",
-      "systems": [
-        "Microsoft Xbox"
-      ],
+      "systems": ["xbox"],
       "note": "development builds only"
     },
     "xbased": {
@@ -556,29 +404,18 @@
       "icon": "https://raw.githubusercontent.com/crazyriddler/xbased/HEAD/native/app/win/icon256.png",
       "source": "github",
       "repo": "crazyriddler/xbased",
-      "systems": [
-        "Microsoft Xbox"
-      ]
+      "systems": ["xbox"],
+      "why": "xbased: the .appx is a build for Xbox consoles in Dev Mode (kept as an extra, \"unsorted\")"
     },
     "mame": {
       "name": "MAME",
       "icon": "https://raw.githubusercontent.com/mamedev/mame/HEAD/scripts/resources/windows/mame/mame.ico",
       "source": "github",
       "repo": "mamedev/mame",
-      "extra_re": [
-        [
-          "source",
-          "^mame\\d+s\\.exe$"
-        ],
-        [
-          "unsorted",
-          "^mame\\d+lx\\.zip$"
-        ]
-      ],
-      "systems": [
-        "Arcade (many boards)"
-      ],
-      "note": "Windows builds only; also many computers and consoles"
+      "extra_re": [["source", "^mame\\d+s\\.exe$"], ["unsorted", "^mame\\d+lx\\.zip$"]],
+      "systems": ["arcade"],
+      "note": "Windows builds only; also many computers and consoles",
+      "why": "extra_re: mame0289s.exe = source; machine list (XML)"
     },
     "fbneo": {
       "name": "FinalBurn Neo",
@@ -586,61 +423,15 @@
       "source": "github",
       "repo": "finalburnneo/FBNeo",
       "default_os": "Windows",
-      "systems": [
-        "Arcade (many boards)",
-        "Capcom CPS-1 / CPS-2 / CPS-3 (arcade)",
-        "SNK Neo Geo (AES / MVS)",
-        "Sega Mega Drive / Genesis",
-        "NEC PC Engine / TurboGrafx-16",
-        "NEC SuperGrafx",
-        "Sega Master System",
-        "Sega Game Gear",
-        "Sega SG-1000",
-        "Nintendo NES / Famicom",
-        "ColecoVision",
-        "MSX / MSX2",
-        "Sinclair ZX Spectrum"
-      ]
+      "systems": ["arcade", "cps", "neogeo", "md", "pce", "sgx", "sms", "gg", "sg1000", "nes", "coleco", "msx", "zx"],
+      "why": "default_os: \"latest\" is a rolling nightly build"
     },
     "bizhawk": {
       "name": "BizHawk",
       "icon": "https://raw.githubusercontent.com/TASEmulators/BizHawk/HEAD/src/BizHawk.Client.EmuHawk/images/corphawk.png",
       "source": "github",
       "repo": "TASEmulators/BizHawk",
-      "systems": [
-        "Nintendo NES / Famicom",
-        "Nintendo SNES / Super Famicom",
-        "Nintendo 64",
-        "Nintendo Game Boy",
-        "Nintendo Game Boy Color",
-        "Nintendo Game Boy Advance",
-        "Nintendo DS",
-        "Nintendo Virtual Boy",
-        "Sony PlayStation",
-        "Sega Saturn",
-        "Sega Mega Drive / Genesis",
-        "Sega CD / Mega-CD",
-        "Sega 32X",
-        "Sega Master System",
-        "Sega Game Gear",
-        "Sega SG-1000",
-        "NEC PC Engine / TurboGrafx-16",
-        "NEC PC Engine CD / TurboGrafx-CD",
-        "Atari 2600",
-        "Atari 7800",
-        "Atari Lynx",
-        "Atari Jaguar",
-        "ColecoVision",
-        "Mattel Intellivision",
-        "SNK Neo Geo Pocket",
-        "SNK Neo Geo Pocket Color",
-        "Bandai WonderSwan",
-        "Bandai WonderSwan Color",
-        "Commodore 64",
-        "Sinclair ZX Spectrum",
-        "MSX / MSX2",
-        "Apple II"
-      ],
+      "systems": ["nes", "snes", "n64", "gb", "gbc", "gba", "nds", "vb", "ps1", "sat", "md", "scd", "s32x", "sms", "gg", "sg1000", "pce", "pcecd", "atari2600", "atari7800", "lynx", "jag", "coleco", "intv", "ngp", "ngpc", "ws", "wsc", "c64", "zx", "msx", "apple2"],
       "note": "made for tool-assisted speedruns"
     },
     "stella": {
@@ -648,9 +439,7 @@
       "icon": "https://raw.githubusercontent.com/stella-emu/stella/HEAD/docs/graphics/stella_icon.png",
       "source": "github",
       "repo": "stella-emu/stella",
-      "systems": [
-        "Atari 2600"
-      ]
+      "systems": ["atari2600"]
     },
     "vice": {
       "name": "VICE",
@@ -659,44 +448,24 @@
       "project": "vice-emu",
       "sf_path": "/releases/",
       "sf_version_re": "(\\d+\\.\\d+(?:\\.\\d+)?)",
-      "extra_re": [
-        [
-          "source",
-          "^vice-[\\d.]+\\.tar\\.gz$"
-        ]
-      ],
-      "systems": [
-        "Commodore 64",
-        "Commodore 128",
-        "Commodore VIC-20",
-        "Commodore PET",
-        "Commodore Plus/4 / C16"
-      ]
+      "extra_re": [["source", "^vice-[\\d.]+\\.tar\\.gz$"]],
+      "systems": ["c64", "c128", "vic20", "pet", "plus4"],
+      "why": "VICE keeps files in fixed folders on SourceForge; the version is in each filename. Test builds in \"experimental binaries\" are left out."
     },
     "dosbox_staging": {
       "name": "DOSBox Staging",
       "icon": "https://raw.githubusercontent.com/dosbox-staging/dosbox-staging/HEAD/extras/icons/windows/dosbox-staging.ico",
       "source": "github",
       "repo": "dosbox-staging/dosbox-staging",
-      "systems": [
-        "MS-DOS PC"
-      ]
+      "systems": ["dos"]
     },
     "openmsx": {
       "name": "openMSX",
       "icon": "https://raw.githubusercontent.com/openMSX/openMSX/HEAD/share/icons/openMSX-logo-256.png",
       "source": "github",
       "repo": "openMSX/openMSX",
-      "extra_re": [
-        [
-          "source",
-          "^openmsx-[\\d.]+\\.tar\\.gz$"
-        ]
-      ],
-      "systems": [
-        "MSX / MSX2",
-        "ColecoVision"
-      ]
+      "extra_re": [["source", "^openmsx-[\\d.]+\\.tar\\.gz$"]],
+      "systems": ["msx", "coleco"]
     },
     "altirra": {
       "name": "Altirra",
@@ -704,156 +473,99 @@
       "default_os": "Windows",
       "page": "https://www.virtualdub.org/altirra.html",
       "link_re": "/downloads/Altirra-(\\d+\\.\\d+)(?:-ARM64|-src)?\\.(?:zip|7z)",
-      "systems": [
-        "Atari 8-bit computers (400/800/XL/XE)",
-        "Atari 5200"
-      ]
+      "systems": ["atari8", "atari5200"]
     },
     "gearboy": {
       "name": "Gearboy",
       "icon": "https://raw.githubusercontent.com/drhelius/Gearboy/HEAD/platforms/shared/desktop/icons/gearboy-256.png",
       "source": "github",
       "repo": "drhelius/Gearboy",
-      "extra_re": [
-        [
-          "unsorted",
-          "\\.mcpb$"
-        ]
-      ],
-      "systems": [
-        "Nintendo Game Boy",
-        "Nintendo Game Boy Color"
-      ]
+      "extra_re": [["unsorted", "\\.mcpb$"]],
+      "systems": ["gb", "gbc"],
+      "why": "drhelius' emulators share Gearsystem's file names (.mcpb = MCP server bundles for AI assistants)"
     },
     "geargrafx": {
       "name": "Geargrafx",
       "icon": "https://raw.githubusercontent.com/drhelius/Geargrafx/HEAD/platforms/shared/desktop/icons/geargrafx-256.png",
       "source": "github",
       "repo": "drhelius/Geargrafx",
-      "extra_re": [
-        [
-          "unsorted",
-          "\\.mcpb$"
-        ]
-      ],
-      "systems": [
-        "NEC PC Engine / TurboGrafx-16",
-        "NEC PC Engine CD / TurboGrafx-CD",
-        "NEC SuperGrafx"
-      ]
+      "extra_re": [["unsorted", "\\.mcpb$"]],
+      "systems": ["pce", "pcecd", "sgx"]
     },
     "gearcoleco": {
       "name": "Gearcoleco",
       "icon": "https://raw.githubusercontent.com/drhelius/Gearcoleco/HEAD/platforms/shared/desktop/icons/gearcoleco-256.png",
       "source": "github",
       "repo": "drhelius/Gearcoleco",
-      "extra_re": [
-        [
-          "unsorted",
-          "\\.mcpb$"
-        ]
-      ],
-      "systems": [
-        "ColecoVision"
-      ]
+      "extra_re": [["unsorted", "\\.mcpb$"]],
+      "systems": ["coleco"]
     },
     "gearlynx": {
       "name": "Gearlynx",
       "icon": "https://raw.githubusercontent.com/drhelius/Gearlynx/HEAD/platforms/shared/desktop/icons/gearlynx-256.png",
       "source": "github",
       "repo": "drhelius/Gearlynx",
-      "extra_re": [
-        [
-          "unsorted",
-          "\\.mcpb$"
-        ]
-      ],
-      "systems": [
-        "Atari Lynx"
-      ]
+      "extra_re": [["unsorted", "\\.mcpb$"]],
+      "systems": ["lynx"]
     },
     "hades": {
       "name": "Hades",
       "icon": "https://raw.githubusercontent.com/hades-emu/Hades/HEAD/resource/windows/hades.ico",
       "source": "github",
       "repo": "hades-emu/Hades",
-      "systems": [
-        "Nintendo Game Boy Advance"
-      ]
+      "systems": ["gba"]
     },
     "fceux": {
       "name": "FCEUX",
       "icon": "https://raw.githubusercontent.com/TASEmulators/fceux/HEAD/fceux1.png",
       "source": "github",
       "repo": "TASEmulators/fceux",
-      "systems": [
-        "Nintendo NES / Famicom"
-      ]
+      "systems": ["nes"]
     },
     "melonds_android": {
       "name": "melonDS Android",
       "icon": "https://raw.githubusercontent.com/rafaelvcaetano/melonDS-android/HEAD/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
       "source": "github",
       "repo": "rafaelvcaetano/melonDS-android",
-      "systems": [
-        "Nintendo DS"
-      ]
+      "systems": ["nds"]
     },
     "hydra": {
       "name": "Hydra",
       "source": "github",
       "repo": "SamoZ256/hydra",
       "default_os": "macOS",
-      "systems": [
-        "Nintendo Switch"
-      ],
-      "note": "early development; macOS only"
+      "systems": ["switch"],
+      "note": "early development; macOS only",
+      "why": "Hydra: macOS only for now (Arm / x86 SwiftUI builds)"
     },
     "jgenesis": {
       "name": "jgenesis",
       "icon": "https://raw.githubusercontent.com/jsgroth/jgenesis/HEAD/frontend/jgenesis.ico",
       "source": "github",
       "repo": "jsgroth/jgenesis",
-      "systems": [
-        "Sega Mega Drive / Genesis",
-        "Sega CD / Mega-CD",
-        "Sega 32X",
-        "Sega Master System",
-        "Sega Game Gear",
-        "Sega SG-1000",
-        "Nintendo NES / Famicom",
-        "Nintendo SNES / Super Famicom",
-        "Nintendo Game Boy",
-        "Nintendo Game Boy Color",
-        "Nintendo Game Boy Advance"
-      ]
+      "systems": ["md", "scd", "s32x", "sms", "gg", "sg1000", "nes", "snes", "gb", "gbc", "gba"]
     },
     "supermodel": {
       "name": "Supermodel",
       "icon": "https://raw.githubusercontent.com/trzy/Supermodel/HEAD/Resources/supermodel.ico",
       "source": "github",
       "repo": "trzy/Supermodel",
-      "systems": [
-        "Sega Model 3 (arcade)"
-      ]
+      "systems": ["model3"],
+      "why": "Supermodel publishes a dated build for every change"
     },
     "xenia_canary": {
       "name": "Xenia Canary",
       "icon": "https://raw.githubusercontent.com/xenia-canary/xenia-canary/HEAD/assets/icon/256.png",
       "source": "github",
       "repo": "xenia-canary/xenia-canary-releases",
-      "systems": [
-        "Microsoft Xbox 360"
-      ]
+      "systems": ["x360"]
     },
     "xenia_edge": {
       "name": "Xenia Edge",
       "icon": "https://raw.githubusercontent.com/has207/xenia-edge/HEAD/assets/icon/256.png",
       "source": "github",
       "repo": "has207/xenia-edge",
-      "systems": [
-        "Microsoft Xbox 360"
-      ],
+      "systems": ["x360"],
       "note": "fork of Xenia Canary"
     },
     "dosbox_x": {
@@ -862,34 +574,24 @@
       "source": "github",
       "repo": "joncampbell123/dosbox-x",
       "default_os": "Windows",
-      "systems": [
-        "MS-DOS PC"
-      ],
-      "note": "also Windows 9x and PC-98"
+      "systems": ["dos"],
+      "note": "also Windows 9x and PC-98",
+      "why": "DOSBox-X: mingw / vsbuild / hx-dos files don't say \"win\""
     },
     "86box": {
       "name": "86Box",
       "icon": "https://raw.githubusercontent.com/86Box/86Box/HEAD/src/qt/icons/86Box-green.ico",
       "source": "github",
       "repo": "86Box/86Box",
-      "systems": [
-        "IBM PC compatibles (vintage hardware)"
-      ]
+      "systems": ["pc_vintage"]
     },
     "amiberry": {
       "name": "Amiberry",
       "icon": "https://raw.githubusercontent.com/BlitterStudio/amiberry/HEAD/packaging/linux/icons/256x256/amiberry.png",
       "source": "github",
       "repo": "BlitterStudio/amiberry",
-      "extra_re": [
-        [
-          "source",
-          "sources\\.tar"
-        ]
-      ],
-      "systems": [
-        "Commodore Amiga"
-      ]
+      "extra_re": [["source", "sources\\.tar"]],
+      "systems": ["amiga"]
     },
     "applewin": {
       "name": "AppleWin",
@@ -897,9 +599,7 @@
       "source": "github",
       "repo": "AppleWin/AppleWin",
       "default_os": "Windows",
-      "systems": [
-        "Apple II"
-      ]
+      "systems": ["apple2"]
     },
     "zesarux": {
       "name": "ZEsarUX",
@@ -907,19 +607,17 @@
       "source": "github",
       "repo": "chernandezba/zesarux",
       "exclude": "^(LEEME|README|MD5SUM)$",
-      "systems": [
-        "Sinclair ZX Spectrum"
-      ],
-      "note": "also other Sinclair, Amstrad and 8-bit computers"
+      "systems": ["zx"],
+      "note": "also other Sinclair, Amstrad and 8-bit computers",
+      "why": "exclude: text files without an extension"
     },
     "ruffle": {
       "name": "Ruffle",
       "icon": "https://raw.githubusercontent.com/ruffle-rs/ruffle/HEAD/desktop/assets/Assets.xcassets/RuffleMacIcon.iconset/icon_256x256.png",
       "source": "github",
       "repo": "ruffle-rs/ruffle",
-      "systems": [
-        "Adobe Flash"
-      ]
+      "systems": ["flash"],
+      "why": "Ruffle: occasional stable releases, a nightly build (pre-release) almost every day"
     }
   },
   "launchers": {
@@ -988,7 +686,8 @@
       "tag": "continuous",
       "default_os": "Linux",
       "platforms": "Windows, Linux, Android",
-      "about": "customisable game launcher (alpha)"
+      "about": "customisable game launcher (alpha)",
+      "why": "Pegasus: the rolling \"continuous\" build (its tagged releases stopped in 2024); default_os: x11 / Raspberry Pi / ODROID builds"
     },
     "attractplus": {
       "name": "Attract-Mode Plus",
@@ -1005,7 +704,8 @@
       "repo": "RetroDECK/RetroDECK",
       "exclude": "Artifact|\\.sha$",
       "platforms": "Linux",
-      "about": "all-in-one emulation suite (Flatpak), made for the Steam Deck"
+      "about": "all-in-one emulation suite (Flatpak), made for the Steam Deck",
+      "why": "exclude: build artifacts for its updater"
     },
     "shadps4_qtlauncher": {
       "name": "shadPS4 Qt Launcher",
@@ -1139,7 +839,8 @@
       "repo": "RupertAvery/PSXPackager",
       "default_os": "Windows",
       "platforms": "Windows, macOS, Linux",
-      "about": "converts PlayStation disc images to PBP and back"
+      "about": "converts PlayStation disc images to PBP and back",
+      "why": "default_os: PsxPackagerGUI.zip"
     },
     "extract_xiso": {
       "name": "extract-xiso",
@@ -1181,7 +882,5 @@
       "platforms": "Windows",
       "about": "shows ROM details and icons in Windows Explorer"
     }
-  },
-  "min_app_version": "1.0.0",
-  "app_version": "1.6.1"
+  }
 }

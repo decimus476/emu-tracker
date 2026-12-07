@@ -15,6 +15,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY emutracker.py /app/
 COPY src/ /app/src/
+COPY definitions/emulators.json /app/definitions/
 COPY packaging/docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod 755 /usr/local/bin/entrypoint.sh
 
