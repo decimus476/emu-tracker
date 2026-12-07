@@ -29,7 +29,7 @@ class Bridge(QObject):
     file_status = Signal(int, str, str)
     file_finish = Signal(int, str, bool)
     entry_changed = Signal(str)
-    verify_done = Signal(str, bool)                   # kind, all OK?
+    verify_done = Signal(str, bool, str)              # kind, all OK?, why it couldn't run ("" = it ran)
     token_checked = Signal(object, str)
     app_update = Signal(str, str, str)                # latest version, page url, error
     definitions = Signal(object, str)                 # data, error

@@ -175,5 +175,40 @@ class Unpack(TempFolder):
         self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["bad.zip", "dest"])
 
 
+class ForceWithUnpacking(TempFolder):
+    """--force downloads the release you already have again. Its unpacked folder is the same
+    version, so it stays where it is (it may hold saves) - not put in _archive as if it were
+    an older version (where it would count towards "keep the last N" and push a real old
+    version out)."""
+    def zip_bytes(self):
+        path = self.dir / "src.zip"
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("emu.exe", "x")
+        return path.read_bytes()
+
+    def test_force_keeps_the_unpacked_folder(self):
+        data = self.zip_bytes()
+        asset = T.Asset("emu-1.0-windows.zip", "https://example.invalid/emu-1.0-windows.zip", "Windows", len(data))
+        rel = T.Release("1.0", "k1", [asset])
+        cfg = {"name": "Emu", "source": "static"}
+
+        def fake_download(a, dest_dir, progress):
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            part = dest_dir / (a.name + ".part")
+            part.write_bytes(data)
+            return part, T.sha256_of(part)
+        with mock.patch.dict(T.SETTINGS, {"unpack": True, "layout": "flat"}), \
+                mock.patch.object(T, "download_part", fake_download), mock.patch("builtins.print"):
+            T.process(cfg, self.dest, ["Windows"], [], False, False, False, rel=rel)
+            emu = self.dest / "Emu"
+            (emu / "emu-1.0-windows" / "save.dat").write_text("my save")          # a portable save
+            T.process(cfg, self.dest, ["Windows"], [], False, True, False, rel=rel)     # --force
+        self.assertEqual((emu / "emu-1.0-windows" / "save.dat").read_text(), "my save")
+        self.assertEqual(T.load_manifest(emu)["stable"]["files"]["emu-1.0-windows.zip"]["unpacked"],
+                         "emu-1.0-windows")
+        archived = [p.name for p in (emu / "_archive").iterdir()] if (emu / "_archive").exists() else []
+        self.assertEqual(archived, [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -95,12 +95,18 @@ def github_error(repo, e):
     if e.code == 401:
         return (f"GitHub rejected the token from {_common.GITHUB['source'] or 'your settings'} (HTTP 401) - "
                 "it is mistyped, expired or revoked; make a new one (see README.txt)")
+    headers = e.headers or {}
+    if e.code == 429 or (e.code == 403 and (headers.get("X-RateLimit-Remaining") == "0"
+                                            or headers.get("Retry-After"))):
+        if _common.GITHUB["token"]:
+            return (f"{_common.RATE_LIMITED} - GitHub's limit of 5,000 checks an hour with your "
+                    "token; it resets within the hour")
+        return (f"{_common.RATE_LIMITED} - GitHub's limit of 60 checks an hour without a token; "
+                "add a GitHub token to raise it (see README.txt)")
     if e.code == 403:
         if _common.GITHUB["token"]:
-            return ("HTTP 403 - GitHub refused the request even with your token "
-                    "(limit of 5,000 checks an hour reached, or the token lacks access)")
-        return ("HTTP 403 - most likely GitHub's limit of 60 checks an hour; "
-                "add a GitHub token to raise it (see README.txt)")
+            return "HTTP 403 - GitHub refused the request even with your token (it lacks access?)"
+        return "HTTP 403 - GitHub refused the request"
     return str(e)
 
 

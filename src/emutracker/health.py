@@ -14,6 +14,12 @@ FAIL_ALERT = 3                   # this many failed runs in a row = flagged as "
 NOT_SOURCE_PROBLEMS = ("no disk space",)
 
 
+def not_the_sources_fault(error):
+    """True for a failure the source can't help: refused by a rate limit (GitHub's hourly
+    checks, or any site's HTTP 429 "too many requests")."""
+    return _common.RATE_LIMITED in error or "HTTP Error 429" in error
+
+
 def load_status(root):
     """{"<kind>:<name>:<channel>": {"fails", "since", "error", "last_ok"}} from source_status.json."""
     try:
@@ -35,8 +41,9 @@ _STATUS_LOCK = threading.Lock()
 def record_status(root, cfg, nightly, status, error=""):
     """Remember whether this check of a source worked. A success resets the count; each
     failure adds one. Entries without a source (manual / retired) and failures that
-    aren't the source's fault (disk full) are left alone."""
-    if cfg.get("manual") or cfg.get("retired") or status in NOT_SOURCE_PROBLEMS:
+    aren't the source's fault (disk full, rate limits) are left alone."""
+    if cfg.get("manual") or cfg.get("retired") or status in NOT_SOURCE_PROBLEMS \
+            or (status == "failed" and not_the_sources_fault(error)):
         return
     with _STATUS_LOCK:
         _record_status(root, cfg, nightly, status, error)

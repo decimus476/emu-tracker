@@ -13,7 +13,35 @@ def verify_all(root, kinds=None):
     (downloaded by older versions of this script, or placed in _archive by hand) get
     one recorded now, so later checks cover them. kinds: only these ("emulator",
     "launcher", "tool" - the app's per-tab button); None = all of them.
-    Returns True if nothing is wrong."""
+    Returns True if nothing is wrong. Raises FolderBusy if another copy of Emu Tracker is
+    working on the collection (recording checksums changes manifest.json)."""
+    with _lock.COLLECTION_LOCK.hold(root):
+        return _verify_all(root, kinds)
+
+
+def _record_checksums(emu_dir, found):
+    """Save checksums worked out by verify ({(channel, file): sha256}) in manifest.json - read
+    again first, because a download may have finished while the files were being hashed
+    (the app downloads and verifies at the same time) - for files still recorded without one.
+    Also brings checksums.sha256 up to date."""
+    manifest = _manifest.load_manifest(emu_dir)
+    for channel in {c for c, _ in found}:
+        if channel not in manifest:
+            continue
+        st = _manifest.channel_state(manifest, channel)
+        for (c, rp), h in found.items():
+            rec = st["files"].get(rp)
+            if c == channel and rec is not None and not rec.get("sha256"):
+                rec["sha256"] = h
+        manifest[channel] = st
+    if found:
+        _manifest.save_manifest(emu_dir, manifest)
+    else:
+        _manifest.write_current_sums(emu_dir, manifest)      # (collections from before this list existed)
+
+
+def _verify_all(root, kinds):
+    """verify_all's work, done while holding the collection lock."""
     ok = changed = missing = recorded = 0
     problems = []
     if kinds is None:
@@ -35,7 +63,7 @@ def verify_all(root, kinds=None):
         label = emu_dir.relative_to(top).as_posix()
         manifest = _manifest.load_manifest(emu_dir)
         n_ok = n_bad = 0
-        dirty = False
+        found = {}                               # (channel, file) -> checksum worked out now
         # current files: checksums in the manifest
         for channel in list(manifest):
             st = _manifest.channel_state(manifest, channel)
@@ -48,9 +76,8 @@ def verify_all(root, kinds=None):
                     continue
                 h = _download.sha256_of(path)
                 if not rec.get("sha256"):
-                    rec["sha256"] = h
+                    found[(channel, rp)] = h
                     recorded += 1
-                    dirty = True
                 elif rec["sha256"] != h:
                     changed += 1
                     n_bad += 1
@@ -58,14 +85,10 @@ def verify_all(root, kinds=None):
                     continue
                 ok += 1
                 n_ok += 1
-            manifest[channel] = st
-        if dirty:
-            _manifest.save_manifest(emu_dir, manifest)
-        else:
-            _manifest.write_current_sums(emu_dir, manifest)      # (collections from before this list existed)
+        _record_checksums(emu_dir, found)
         # archived files: checksums.sha256 in each _archive folder
         for arch in sorted(d for d in emu_dir.rglob("_archive") if d.is_dir()):
-            sums, new = _files.read_sums(arch), False
+            sums, new = _files.read_sums(arch), {}
             for name in sorted(set(sums) - {f.name for f in arch.iterdir()}):
                 missing += 1
                 n_bad += 1
@@ -75,7 +98,7 @@ def verify_all(root, kinds=None):
                     continue                    # unpacked folders aren't checked
                 h = _download.sha256_of(f)
                 if f.name not in sums:
-                    sums[f.name], new = h, True
+                    new[f.name] = h
                     recorded += 1
                 elif sums[f.name] != h:
                     changed += 1
@@ -84,8 +107,8 @@ def verify_all(root, kinds=None):
                     continue
                 ok += 1
                 n_ok += 1
-            if new:
-                _files.write_sums(arch, sums)
+            if new:                              # (read again: a download may have archived a file since)
+                _files.write_sums(arch, {**new, **_files.read_sums(arch)})
         print(f"  {label:<40} {n_ok} OK" + (f", {n_bad} problem(s)" if n_bad else ""))
 
     print(f"\nChecked {ok + changed} file(s): {ok} OK, {changed} changed, {missing} missing.")
@@ -106,4 +129,4 @@ def verify_all(root, kinds=None):
     return not problems
 
 
-from . import download as _download, files as _files, folders as _folders, logs as _logs, manifest as _manifest  # noqa: E402,F401  (used inside functions; imported last)
+from . import download as _download, files as _files, folders as _folders, lock as _lock, logs as _logs, manifest as _manifest  # noqa: E402,F401  (used inside functions; imported last)

@@ -325,6 +325,15 @@ def sha256_of(path):
     return _hash_file(path)["sha256"].hexdigest()
 
 
+def _validator(headers):
+    """What proves a server's file is unchanged when resuming (If-Range): its ETag - only a
+    strong one; HTTP doesn't allow W/ ETags there - else its Last-Modified date. "" if neither."""
+    etag = (headers.get("ETag") or "").strip()
+    if etag and not etag.startswith("W/"):
+        return etag
+    return (headers.get("Last-Modified") or "").strip()
+
+
 def download_part(asset, dest_dir, progress):
     """Download one asset to '<name>.part', verify it, and return (part path, SHA-256).
     The caller moves the file into place.
@@ -332,8 +341,11 @@ def download_part(asset, dest_dir, progress):
     Resuming: if the connection drops, the download carries on from where it stopped
     (up to DOWNLOAD_ATTEMPTS times in this run). If it still can't finish, the .part file
     is kept together with '<name>.part.json', which records exactly which upload it is
-    (URL + the host's file signature). The next run resumes it - but only if the host
-    still offers that very same upload; otherwise it starts again from zero.
+    (URL + the host's file signature, and the server's ETag / Last-Modified). The next run
+    resumes it - but only if the host still offers that very same upload: same signature,
+    and the server confirms the file hasn't changed (the ETag sent back as If-Range; a
+    changed file comes back whole). With neither a signature nor an ETag / Last-Modified
+    there's no way to tell, so it starts again from zero.
 
     Checks once the file is complete, in order: not a web page, size = announced size,
     the host's checksum when it gives one (GitHub SHA-256, SourceForge MD5), and archive
@@ -345,17 +357,23 @@ def download_part(asset, dest_dir, progress):
     algos = ["sha256"] + ([algo] if expected and algo != "sha256" and algo in hashlib.algorithms_available else [])
 
     # Step 1: decide whether a .part left by an earlier run can be resumed. Only when it
-    # is for this exact upload (same URL and signature); a file without a signature can't
-    # be proven to be the same, so it starts again.
+    # is for this exact upload (same URL, size and signature) and something can prove the
+    # file is unchanged: the host's signature, or the server's own ETag / Last-Modified
+    # (sent back as If-Range, so a changed file comes back whole instead of being joined
+    # on). With neither, it starts again.
+    validator = ""
     if part.exists():
         try:
-            same = json.loads(meta.read_text()) == ident and bool(asset.sig)
-        except (OSError, ValueError):
+            saved = json.loads(meta.read_text())
+            validator = saved.get("validator") or ""
+            same = {k: saved.get(k) for k in ident} == ident and bool(asset.sig or validator)
+        except (OSError, ValueError, AttributeError):
             same = False
         if not same:
             part.unlink()
     if not part.exists():
         meta.unlink(missing_ok=True)
+        validator = ""
 
     key, started, total = str(part), False, asset.size
     try:
@@ -365,8 +383,10 @@ def download_part(asset, dest_dir, progress):
             if have and total and have >= total:
                 break                                   # finished already; just verify it
             try:
-                with _net.http_open(asset.url, timeout=120,
-                               extra_headers={"Range": f"bytes={have}-"} if have else None) as r:
+                headers = {"Range": f"bytes={have}-"} if have else {}
+                if have and validator:
+                    headers["If-Range"] = validator     # changed since? then the whole file
+                with _net.http_open(asset.url, timeout=120, extra_headers=headers or None) as r:
                     resumed = have > 0 and r.status == 206
                     if have and not resumed:
                         have = 0                        # the server ignored the range: start over
@@ -384,10 +404,12 @@ def download_part(asset, dest_dir, progress):
                         total = int(m.group(2)) if m.group(2) != "*" else total
                     else:
                         total = int(r.headers.get("Content-Length") or asset.size or 0)
+                    if not resumed:
+                        validator = _validator(r.headers)
                     ctype = r.headers.get("Content-Type", "").lower()
                     progress.start(key, asset.name, total, already=have)
                     started = True
-                    meta.write_text(json.dumps(ident))
+                    meta.write_text(json.dumps(dict(ident, validator=validator)))
                     with open(part, "ab" if resumed else "wb") as f:
                         first = True
                         while chunk := r.read(1024 * 256):

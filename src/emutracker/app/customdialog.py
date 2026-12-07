@@ -116,8 +116,9 @@ class CustomDialog(QDialog):
     def validate(self):
         """Check what was entered; show what's wrong, or build result_cfg and close the dialog."""
         name = self.name.text().strip()
-        if not name:
-            self.error.setText("Give it a name.")
+        problem = T.name_problem(name)
+        if problem:
+            self.error.setText(problem[0].upper() + problem[1:] + ".")
             return
         # emulators: "systems" (a list); launchers / tools: "about" (one line)
         if self.kind == "emulator":

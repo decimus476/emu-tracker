@@ -6,7 +6,11 @@ the one-copy-at-a-time lock. Everything happens in temporary folders.
 Run from the project folder:  python3 -m unittest discover -s tests
 """
 import _isolate  # noqa: F401  (first: throwaway settings folders)
+import email.message
+import hashlib
+import json
 import subprocess
+import urllib.error
 import sys
 import tempfile
 import threading
@@ -87,6 +91,83 @@ class SourceStatus(TempFolder):
         self.assertEqual(T.load_status(self.dir)[T.status_key(cfg, False)]["fails"], 2)
         T.record_status(self.dir, cfg, False, "updated")
         self.assertEqual(T.load_status(self.dir)[T.status_key(cfg, False)]["fails"], 0)
+
+    def test_rate_limits_are_not_the_sources_fault(self):
+        # an hourly run without a token runs out of GitHub's 60 checks: the entries checked
+        # after that fail every time, but nothing is wrong with them
+        headers = email.message.Message()
+        headers["X-RateLimit-Remaining"] = "0"
+        limited = urllib.error.HTTPError("https://api.github.com/x", 403, "rate limit exceeded", headers, None)
+        too_many = urllib.error.HTTPError("https://gitlab.com/x", 429, "Too Many Requests", None, None)
+        cfg = {"name": "Emu"}
+        for error in (T.github_error("o/r", limited), str(too_many)) * T.FAIL_ALERT:
+            T.record_status(self.dir, cfg, False, "failed", error)
+        self.assertEqual(T.failing_sources(self.dir), [])
+
+    def test_other_403s_still_count(self):
+        refused = urllib.error.HTTPError("https://api.github.com/x", 403, "Forbidden", email.message.Message(), None)
+        cfg = {"name": "Emu"}
+        for _ in range(T.FAIL_ALERT):
+            T.record_status(self.dir, cfg, False, "failed", T.github_error("o/r", refused))
+        self.assertEqual(len(T.failing_sources(self.dir)), 1)
+
+
+class Verify(TempFolder):
+    def test_a_download_finished_during_verify_is_kept(self):
+        # Verify reads a manifest, spends minutes hashing, then records the checksums it
+        # worked out. A download that finished meanwhile (the app runs both at once) must
+        # still be in the manifest afterwards.
+        emu = self.dir / "emulators" / "Emu"
+        emu.mkdir(parents=True)
+        (emu / "old.zip").write_bytes(b"old")
+        T.save_manifest(emu, {"stable": {"version": "1", "key": "k1",
+                                         "files": {"old.zip": {"key": "k1", "version": "1"}}}})
+        real = T.sha256_of
+
+        def hash_while_downloading(path):
+            if not (emu / "new.zip").exists():                 # the download finishes now
+                (emu / "new.zip").write_bytes(b"new")
+                m = T.load_manifest(emu)
+                m["stable"]["files"]["new.zip"] = {"key": "k2", "version": "2",
+                                                   "sha256": hashlib.sha256(b"new").hexdigest()}
+                T.save_manifest(emu, m)
+            return real(path)
+        with mock.patch.object(T, "sha256_of", hash_while_downloading), mock.patch("builtins.print"):
+            T.verify_all(self.dir)
+        files = T.load_manifest(emu)["stable"]["files"]
+        self.assertIn("new.zip", files)
+        self.assertEqual(files["old.zip"].get("sha256"), hashlib.sha256(b"old").hexdigest())
+        self.assertIn("new.zip", (emu / "checksums.sha256").read_text())
+
+
+class CustomNames(TempFolder):
+    # each custom entry gets a folder named after it
+    def setUp(self):
+        super().setUp()
+        for kind in T.CUSTOM_FILES:
+            self.addCleanup(lambda k=kind: [T.table_for(k).pop(key) for key in list(T.table_for(k))
+                                            if key.startswith("custom_")])
+
+    def add(self, name):
+        return T.add_custom_emulator(self.dir, {"name": name, "source": "github", "repo": "o/r"})
+
+    def test_names_that_cant_be_folders_are_refused(self):
+        for name in ("AC/DC", "back\\slash", "a:b", "..", ".", "_archive", "CON", "lpt1", "dots.",
+                     "what?", "tab\there"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.add(name)
+        self.assertFalse((self.dir / T.CUSTOM_FILES["emulator"]).exists())
+
+    def test_ordinary_names_are_fine(self):
+        for name in ("Dolphin (fork)", "AC-DC", "Émulateur 2.0", "con-man"):
+            with self.subTest(name=name):
+                self.add(name)
+
+    def test_a_bad_name_in_the_file_is_skipped(self):
+        (self.dir / T.CUSTOM_FILES["emulator"]).write_text(json.dumps(
+            {"custom_up": {"name": "..", "source": "github", "repo": "o/r"},
+             "custom_ok": {"name": "Fine", "source": "github", "repo": "o/r"}}))
+        self.assertEqual(list(T.load_custom(self.dir, "emulator")), ["custom_ok"])
 
 
 class FolderLayout(TempFolder):
@@ -207,6 +288,12 @@ class OneCopyAtATime(TempFolder):
         p.wait(10)
         with T.COLLECTION_LOCK.hold(self.dir):
             pass
+
+    def test_verify_waits_for_the_other_program(self):
+        # --verify rewrites manifests: not while the app (or another --verify) works here
+        self.other_program()
+        with self.assertRaises(T.FolderBusy), mock.patch("builtins.print"):
+            T.verify_all(self.dir)
 
     def test_several_jobs_in_one_program_share_it(self):
         # the app runs a few downloads at once: all share the lock, and the last one lets go

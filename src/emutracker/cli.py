@@ -322,7 +322,10 @@ def main():
         _health.list_local(root)
         return
     if args.verify:
-        sys.exit(0 if _verify.verify_all(root) else 1)
+        try:
+            sys.exit(0 if _verify.verify_all(root) else 1)
+        except _lock.FolderBusy as e:
+            sys.exit(f"--verify: {e}")
     if args.usage:
         _files.show_usage(root)
         return

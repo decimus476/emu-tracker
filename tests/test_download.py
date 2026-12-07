@@ -30,7 +30,9 @@ class Handler(BaseHTTPRequestHandler):
     "ignore"       ignores Range: sends the whole file with 200
     "wrong-start"  says 206 but sends the file from the start (Content-Range: bytes 0-...)
     "no-range"     says 206 without a Content-Range line
-    "cut"          stops half-way through (a dropped connection)"""
+    "cut"          stops half-way through (a dropped connection)
+    The server's `etag` (None = none) is sent as ETag; a Range with an If-Range that doesn't
+    match it gets the whole file, as real servers do when the file has changed."""
     def log_message(self, *args):
         pass
 
@@ -39,6 +41,8 @@ class Handler(BaseHTTPRequestHandler):
         mode = srv.modes.pop(0) if srv.modes else "ok"
         rng = self.headers.get("Range")
         srv.ranges.append(rng)
+        if rng and self.headers.get("If-Range") is not None and self.headers["If-Range"] != srv.etag:
+            rng = None                                  # changed since: the whole new file
         start = int(re.match(r"bytes=(\d+)-", rng).group(1)) if rng else 0
         if mode == "ignore" or not rng:
             start = 0
@@ -48,6 +52,8 @@ class Handler(BaseHTTPRequestHandler):
         if mode == "cut":
             self.send_response(206 if rng else 200)
             self.send_header("Content-Length", str(len(body)))
+            if srv.etag:
+                self.send_header("ETag", srv.etag)
             if rng:
                 self.send_header("Content-Range", f"bytes {start}-{len(DATA) - 1}/{len(DATA)}")
             self.end_headers()
@@ -58,6 +64,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(206 if partial else 200)
         self.send_header("Content-Type", "application/octet-stream")
         self.send_header("Content-Length", str(len(body)))
+        if srv.etag:
+            self.send_header("ETag", srv.etag)
         if partial and mode != "no-range":
             self.send_header("Content-Range", f"bytes {start}-{len(DATA) - 1}/{len(DATA)}")
         self.end_headers()
@@ -101,7 +109,7 @@ class Download(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
-        self.server.modes, self.server.ranges = [], []
+        self.server.modes, self.server.ranges, self.server.etag = [], [], None
         for patch in (mock.patch.object(T.time, "sleep"),                  # no waiting between tries
                       mock.patch.dict(os.environ, {"no_proxy": "127.0.0.1"}),
                       mock.patch("builtins.print")):                       # no "GET ..." lines
@@ -179,6 +187,36 @@ class Download(unittest.TestCase):
         asset = self.asset()
         self.half_done(asset)
         asset.sig = "upload-2"                    # the project replaced the file since
+        self.download(asset)
+        self.assertEqual(self.server.ranges, [None])
+
+
+    # Sources that give no signature for their files (page scrapers, plain links): a paused or
+    # dropped download must still carry on where it stopped, when the server can confirm the
+    # file hasn't changed since (its ETag, sent back as If-Range).
+    def interrupted_unsigned(self):
+        asset = T.Asset("emu.bin", self.url, "Linux", len(DATA))         # no sig
+        self.server.modes = ["cut"] * T.DOWNLOAD_ATTEMPTS
+        with self.assertRaises(T.DownloadInterrupted):
+            T.download_part(asset, self.dir, self.progress)
+        self.server.ranges = []
+        return asset
+
+    def test_unsigned_download_resumes(self):
+        self.server.etag = '"v1"'
+        asset = self.interrupted_unsigned()
+        self.download(asset)
+        self.assertEqual(len(self.server.ranges), 1)
+        self.assertRegex(self.server.ranges[0] or "", r"bytes=[1-9]\d*-")
+
+    def test_unsigned_download_changed_since_starts_again(self):
+        self.server.etag = '"v1"'
+        asset = self.interrupted_unsigned()
+        self.server.etag = '"v2"'                 # replaced on the server since
+        self.download(asset)
+
+    def test_unsigned_download_without_etag_starts_again(self):
+        asset = self.interrupted_unsigned()       # nothing to prove it's the same file
         self.download(asset)
         self.assertEqual(self.server.ranges, [None])
 

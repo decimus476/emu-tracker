@@ -308,7 +308,12 @@ def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=No
         prev = records.get(rp)
         prev_ver = (prev or {}).get("version") or "old"
         part, sha256 = part
-        if prev and prev.get("unpacked"):
+        # The same release downloaded again (--force): its unpacked folder is this very
+        # version, and may hold saves and settings (portable emulators), so it stays as it
+        # is - not retired to _archive as if it were older. (To unpack afresh, delete it.)
+        keep_unpacked = prev and prev.get("key") == rel.key and prev.get("unpacked") \
+            and (emu_dir / prev["unpacked"]).exists()
+        if prev and prev.get("unpacked") and not keep_unpacked:
             _files.archive_or_delete(emu_dir / prev["unpacked"], prev_ver, prune)
         final = emu_dir / rp
         if prev is not None and prev.get("key") != rel.key and final.exists():
@@ -320,7 +325,10 @@ def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=No
         records[rp] = {"key": rel.key, "version": rel.version, "sig": a.sig, "os": a.os,
                        "sha256": sha256}
         _logs.LOG.info(f"{name}: downloaded {rp} ({rel.version})")
-        if _classify.SETTINGS["unpack"] and _unpack.archive_stem(rp) and not a.extra:
+        if keep_unpacked:
+            records[rp]["unpacked"] = prev["unpacked"]
+            print(f"    (kept the unpacked folder {prev['unpacked']}/ - delete it to unpack afresh)")
+        elif _classify.SETTINGS["unpack"] and _unpack.archive_stem(rp) and not a.extra:
             try_unpack(rp)
         write_state()                # progress is saved after every file
 

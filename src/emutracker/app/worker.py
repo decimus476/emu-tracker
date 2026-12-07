@@ -92,25 +92,29 @@ class Worker:
     def move_folder(self, kind, old, new):
         """Move everything in an emulators / launchers / tools folder to the new folder
         chosen for them (in the background: across drives it's a copy). Anything already in
-        the new folder is left alone, and the old folder is removed if that empties it."""
+        the new folder is left alone, and the old folder is removed if that empties it.
+        Holds the collection lock, so the command line doesn't work on the folder meanwhile."""
+        root = self.cfg.root
+
         def run():
             moved, problems = 0, []
             try:
-                new.mkdir(parents=True, exist_ok=True)
-                for item in sorted(old.iterdir()):
-                    if (new / item.name).exists():
-                        # (the log is restarted in the new folder: the old one just stays)
-                        if not item.name.startswith(T.LOG_FILE):
-                            problems.append(f"{item.name}: already in {new} - left in {old}")
-                        continue
-                    try:
-                        shutil.move(str(item), str(new / item.name))
-                        moved += 1
-                    except OSError as e:
-                        problems.append(f"{item.name}: {e}")
-                if not any(old.iterdir()):
-                    old.rmdir()
-            except OSError as e:
+                with T.COLLECTION_LOCK.hold(root):
+                    new.mkdir(parents=True, exist_ok=True)
+                    for item in sorted(old.iterdir()):
+                        if (new / item.name).exists():
+                            # (the log is restarted in the new folder: the old one just stays)
+                            if not item.name.startswith(T.LOG_FILE):
+                                problems.append(f"{item.name}: already in {new} - left in {old}")
+                            continue
+                        try:
+                            shutil.move(str(item), str(new / item.name))
+                            moved += 1
+                        except OSError as e:
+                            problems.append(f"{item.name}: {e}")
+                    if not any(old.iterdir()):
+                        old.rmdir()
+            except (OSError, T.FolderBusy) as e:
                 problems.append(str(e))
             for line in problems:
                 print(f"  !! moving {old} -> {new}: {line}")
@@ -294,12 +298,13 @@ class Worker:
         "emulator", "launcher" or "tool"), in the background."""
         def run():
             root = self.cfg.root
-            ok = False
+            ok, error = False, ""
             try:
                 ok = T.verify_all(root, [kind])
-            except Exception as e:
+            except Exception as e:                   # e.g. T.FolderBusy: the command line is busy here
+                error = str(e)
                 print(f"!! verify failed: {e}")
-            self.bridge.verify_done.emit(kind, ok)
+            self.bridge.verify_done.emit(kind, ok, error)
         self.fetch_pool.submit(run)
 
     def check_app_update(self, repo):

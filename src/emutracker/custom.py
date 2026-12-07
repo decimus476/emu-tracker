@@ -21,6 +21,29 @@ CUSTOM_FILES = {"emulator": "custom_emulators.json", "launcher": "custom_launche
 CUSTOM_WHAT = {"emulator": "emulator", "launcher": "launcher", "tool": "tool"}   # in messages
 
 
+# Names Windows keeps for devices: a folder can't be called this, with or without an extension.
+_WINDOWS_DEVICES = {"con", "prn", "aux", "nul", *(f"{d}{n}" for d in ("com", "lpt") for n in range(1, 10))}
+
+
+def name_problem(name):
+    """Why `name` can't be a custom entry's name - each one gets a folder named after it,
+    which must work on Windows, macOS and Linux - or "" if it's fine."""
+    if not name.strip():
+        return "give it a name"
+    bad = sorted(set(re.findall(r'[<>:"/\\|?*]', name)))
+    if bad:
+        return f"a name can't contain {' '.join(bad)} (it is used as a folder name)"
+    if any(ord(c) < 32 for c in name):
+        return "a name can't contain tabs or other control characters"
+    if name.startswith("_"):
+        return "a name can't start with _ (Emu Tracker's own folders, like _archive, do)"
+    if name.endswith((".", " ")) or name.startswith(" "):
+        return "a name can't start with a space or end with a space or a dot (Windows doesn't allow it)"
+    if name.split(".")[0].strip().lower() in _WINDOWS_DEVICES:
+        return f"{name} is a name Windows keeps for itself - pick another"
+    return ""
+
+
 def table_for(kind):
     """The definitions table of a kind: EMULATORS, LAUNCHERS or TOOLS."""
     return _lists.EMULATORS if kind == "emulator" else _folders.SIDE_LISTS[kind]["table"]
@@ -35,7 +58,8 @@ def load_custom(root, kind):
         return {}
     good = {}
     for key, cfg in (data or {}).items():
-        if not isinstance(cfg, dict) or not cfg.get("name") or cfg.get("source") not in ("github", "static"):
+        if not isinstance(cfg, dict) or not isinstance(cfg.get("name"), str) or name_problem(cfg["name"]) \
+                or cfg.get("source") not in ("github", "static"):
             continue
         if cfg["source"] == "github" and not re.fullmatch(r"[\w.-]+/[\w.-]+", cfg.get("repo", "")):
             continue
@@ -62,7 +86,10 @@ def load_custom_emulators(root):
 def add_custom_emulator(root, cfg, kind="emulator"):
     """Add a custom emulator / launcher / tool ({"name", "source": "github", "repo"} or
     {"name", "source": "static", "urls"}) to its custom file. Returns its key; ValueError if
-    the name is already used (each one gets a folder named after it)."""
+    the name is already used or can't be a folder name (each one gets a folder named after it)."""
+    problem = name_problem(cfg["name"])
+    if problem:
+        raise ValueError(problem)
     clash = [c["name"].lower() for t in (_lists.EMULATORS, _lists.LAUNCHERS, _lists.TOOLS) for c in t.values()]
     if cfg["name"].lower() in clash:
         raise ValueError(f"there is already an entry called {cfg['name']} - pick another name")

@@ -11,6 +11,9 @@ from pathlib import Path
 # It is kept in the app's settings folder (token_file()), never in the download folder.
 TOKEN_FILE = "github_token.txt"
 GITHUB = {"token": "", "source": ""}      # filled in by load_github_token()
+# Starts the message for a request refused by a rate limit (GitHub's hourly checks). Such a
+# failure is not the download source's fault, so it doesn't count towards "keeps failing".
+RATE_LIMITED = "rate limit reached"
 
 UA = "Mozilla/5.0 (compatible; emutracker/1.0)"
 ALL_OSES = ["Windows", "Linux", "macOS", "Android", "iOS"]

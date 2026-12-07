@@ -764,9 +764,8 @@ class MainWindow(QMainWindow):
         cfg = dlg.result_cfg
         try:
             key = T.add_custom_emulator(self.cfg.root, cfg, kind)
-        except ValueError:
-            QMessageBox.warning(self, _base.APP_NAME, f"There is already an entry called {cfg['name']}. "
-                                                "Pick another name (each gets its own folder).")
+        except ValueError as e:
+            QMessageBox.warning(self, _base.APP_NAME, f"Can't add {cfg['name']}: {e}.")
             return
         self.reload_custom()
         page = self.pages[kind]
@@ -893,9 +892,11 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Verifying the {what}... (see the Activity log)")
         self.worker.verify(kind)
 
-    def on_verify_done(self, kind, ok):
+    def on_verify_done(self, kind, ok, error=""):
         self.update_status()
-        if ok:
+        if error:
+            QMessageBox.warning(self, _base.APP_NAME, f"Couldn't verify the {T.CUSTOM_WHAT[kind]} files: {error}")
+        elif ok:
             QMessageBox.information(self, _base.APP_NAME, f"All {T.CUSTOM_WHAT[kind]} files checked out OK.")
         else:
             QMessageBox.warning(self, _base.APP_NAME, f"Some {T.CUSTOM_WHAT[kind]} files are missing or changed - "
