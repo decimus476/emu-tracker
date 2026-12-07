@@ -72,7 +72,7 @@ using the workflow's own token.
 - [ ] **1.7.0** – everything below, in small steps on `main`, tests passing after each step.
       CI builds every package on each push, so steps can be tried before the release. The
       maintainer's own machine stays on 1.6.1 until 1.7.0 is released.
-  - [ ] **Release script** `packaging/release.sh`.
+  - [x] **Release script** `packaging/release.sh`.
   - [ ] **Identity rename to `emutracker`:** the command, package names (Nix, .deb, .rpm, Arch,
         each replacing `emu-tracker`), app ID, desktop file and icon name; settings and cache
         folders on every OS (moved once at the first start); the collection's `.emutracker.lock`

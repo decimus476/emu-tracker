@@ -97,8 +97,10 @@ starting work, and tick items off there as they land.
 - Commits must use the maintainer's GitHub noreply address. In a fresh clone, set it for this repo
   before the first commit, and don't use any other email:
   `git config user.name brady && git config user.email "181378099+decimus476@users.noreply.github.com"`
-- Releases: commit and push, then `git tag vX.Y.Z && git push <remote> vX.Y.Z`. The tag must equal
-  `__version__`, or the release job stops. Don't use GitHub's "Create a new release" button – the
+- Releases: `packaging/release.sh X.Y.Z` (sets `__version__`, stamps the list, runs the tests,
+  commits "Version X.Y.Z" and tags vX.Y.Z), then the maintainer runs the push command it prints.
+  Version numbers: patch = fixes; minor = features, list-format or folder changes; major = breaks
+  existing setups (docs/roadmap.md). Don't use GitHub's "Create a new release" button – the
   workflow creates the release and would fail if it already exists.
 - Explain things plainly; the maintainer isn't a Python/Qt specialist. Test before reporting, say
   what was and wasn't tested, and give exact commands to run.
