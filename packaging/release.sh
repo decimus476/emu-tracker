@@ -27,7 +27,18 @@ higher=$(python3 -c "import sys; t = lambda v: tuple(map(int, v.split('.'))); pr
 [ "$higher" = True ] || die "$new isn't higher than the current version $old"
 
 echo "== $old -> $new"
-sed -i "s/^__version__ = \"$old\"/__version__ = \"$new\"/" "$VERSION_FILE"
+# Python, not `sed -i`: that writes a new file and copies the old one's permissions onto it,
+# which fails on folders with access-control lists (and works differently on macOS).
+python3 - "$VERSION_FILE" "$old" "$new" <<'PY'
+import sys
+path, old, new = sys.argv[1:]
+text = open(path, encoding="utf-8").read()
+line = f'__version__ = "{old}"'
+if text.count(line) != 1:
+    sys.exit(f"release.sh: expected one line {line} in {path}")
+with open(path, "w", encoding="utf-8") as f:
+    f.write(text.replace(line, f'__version__ = "{new}"'))
+PY
 [ "$(packaging/version.sh)" = "$new" ] || die "couldn't set the version in $VERSION_FILE"
 python3 scripts/format_list.py --stamp "$new"
 
