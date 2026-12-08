@@ -9,4 +9,4 @@ keeps them up to date and archives old versions.
 
 Start them with emutracker.py / emutracker_gui.py in the project folder."""
 
-__version__ = "1.7.1"        # the one place the version is set (packaging/release.sh changes it)
+__version__ = "1.8.0"        # the one place the version is set (packaging/release.sh changes it)
