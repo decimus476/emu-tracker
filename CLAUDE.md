@@ -241,6 +241,8 @@ directly, but it started from **copies** of these parts of the desktop app:
   release mean in files) and `Worker._remap` (a file picked from an older listing -> the new one).
 - `app/ondisk.py` (what's on disk vs. the latest release, `outdated_names`...) and `app/entry.py`
   (`Entry`), which `_job` relies on.
+- `app/bridge.py`: `make_progress_cls` (the progress class `T.process` gets: the methods it
+  and `T.download_part` call, pause and cancel).
 - `app/worker.py`: `Worker._icon_urls`, `_get` and the icon rules in *Conventions* (no owner
   profile pictures, the letter tile, the cache tag).
 - `app/notes.py`: `notes_markdown` and `_html_to_markdown` (release notes: single line breaks
