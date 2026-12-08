@@ -53,7 +53,7 @@ using the workflow's own token.
 ## Docker
 
 - One image, **command line only** (no GUI): `ghcr.io/decimus476/emutracker`, built at each
-  release for x86-64 and ARM64, with 7-Zip. A browser-viewable GUI image may come later if wanted.
+  release for x86-64 and ARM64, with 7-Zip. The browser UI is a separate project (below).
 - Files are written as `PUID` / `PGID` (Unraid's 99:100 in its template).
 - The GitHub token can come from `EMUTRACKER_GITHUB_TOKEN` (the token file still works).
 - Started on a schedule: Unraid's User Scripts plugin nightly (e.g. 4 am); cron or a systemd timer
@@ -64,12 +64,25 @@ using the workflow's own token.
   lock is tested over SMB on the maintainer's network; a network-aware lock is built only if that
   test shows the lock isn't shared.
 
+## Web UI (separate project)
+
+A web version of the app for Docker / Podman (Unraid and other NAS boxes) lives in its own
+repository, **`decimus476/emutracker-web`**, with its own versions, image
+(`ghcr.io/decimus476/emutracker-web`), issues and roadmap (agreed 8 December 2026). Its image is
+built on this project's released image, pinned to a version, so this repository needs no changes
+for it. It started from **copies** of a few pieces of the desktop app (see CLAUDE.md, "Copied
+into emutracker-web"): when those change here, change the web UI too or open an issue there.
+It works on its own or alongside the desktop app. Until the SMB lock test is done, its docs
+recommend using one at a time when both use the same storage location (the lock may not work
+over a network share).
+
 ## Work, in order
 
 - [x] **1.6.1** – the icon fix (lists older than the running version are ignored). Released.
 - [x] **Repository only (no release):** the weekly List health check, the list rules in CLAUDE.md
       and the README, issue templates for suggestions and broken entries.
-- [ ] **1.7.0** – everything below, in small steps on `main`, tests passing after each step.
+- [x] **1.7.0** – released (then 1.7.1); only the SMB lock test below is still open.
+      Everything below, in small steps on `main`, tests passing after each step.
       CI builds every package on each push, so steps can be tried before the release. The
       maintainer's own machine stays on 1.6.1 until 1.7.0 is released.
   - [x] **Release script** `packaging/release.sh`.
@@ -92,6 +105,6 @@ using the workflow's own token.
   - [x] **GUI tests** – the headless checks used in development, made permanent.
   - [x] **Split the command-line code** into modules in `src/emutracker/`.
   - [x] **Split the GUI** into modules.
-  - [ ] **Try CI's packages**, then `packaging/release.sh 1.7.0`.
-  - [ ] **The maintainer's NixOS config:** rename the flake input, module and file to
+  - [x] **Try CI's packages**, then `packaging/release.sh 1.7.0`.
+  - [x] **The maintainer's NixOS config:** rename the flake input, module and file to
         `emutracker`, then update and rebuild.

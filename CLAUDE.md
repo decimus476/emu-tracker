@@ -112,7 +112,7 @@ starting work, and tick items off there as they land.
 - Commit messages: a short summary line, a blank line, then bullet points of what changed and why.
 - Commits must use the maintainer's GitHub noreply address. In a fresh clone, set it for this repo
   before the first commit, and don't use any other email:
-  `git config user.name brady && git config user.email "181378099+decimus476@users.noreply.github.com"`
+  `git config user.name decimus476 && git config user.email "181378099+decimus476@users.noreply.github.com"`
 - Releases: `packaging/release.sh X.Y.Z` (sets `__version__`, stamps the list, runs the tests,
   commits "Version X.Y.Z" and tags vX.Y.Z), then the maintainer runs the push command it prints.
   Version numbers: patch = fixes; minor = features, list-format or folder changes; major = breaks
@@ -226,6 +226,23 @@ starting work, and tick items off there as they land.
 2. **File picker isn't the desktop's own on Arch** – fixed in v1.1.0 (see *File dialogs* above).
    Cause found on the maintainer's KDE/Wayland PC: `~/.profile` sets `QT_QPA_PLATFORMTHEME=qt5ct`;
    the old code kept it, Qt 6 can't load it, and the AppImage has no `kde` plugin to fall back on.
+
+## Copied into emutracker-web
+
+The web UI (`decimus476/emutracker-web`, a separate repository; see docs/roadmap.md) runs on this
+project's Docker image and calls the backend (`T.process`, `T.download_part`, the fetchers...)
+directly, but it started from **copies** of these parts of the desktop app:
+
+- `app/worker.py`: `Worker._job` (what Update / Download all / a nightly that equals the stable
+  release mean in files) and `Worker._remap` (a file picked from an older listing -> the new one).
+- `app/ondisk.py` (what's on disk vs. the latest release, `outdated_names`...) and `app/entry.py`
+  (`Entry`), which `_job` relies on.
+- `app/worker.py`: `Worker._icon_urls` and the icon rules in *Conventions* (no owner profile
+  pictures, the letter tile, the cache tag).
+
+When one of these changes here, make the same change in emutracker-web or open an issue there.
+Renaming or changing the backend functions it calls breaks it too: it pins a released image, so it
+finds out when it moves to the new version.
 
 ## Ideas not done yet
 
