@@ -241,8 +241,10 @@ directly, but it started from **copies** of these parts of the desktop app:
   release mean in files) and `Worker._remap` (a file picked from an older listing -> the new one).
 - `app/ondisk.py` (what's on disk vs. the latest release, `outdated_names`...) and `app/entry.py`
   (`Entry`), which `_job` relies on.
-- `app/worker.py`: `Worker._icon_urls` and the icon rules in *Conventions* (no owner profile
-  pictures, the letter tile, the cache tag).
+- `app/worker.py`: `Worker._icon_urls`, `_get` and the icon rules in *Conventions* (no owner
+  profile pictures, the letter tile, the cache tag).
+- `app/notes.py`: `notes_markdown` and `_html_to_markdown` (release notes: single line breaks
+  kept, HTML turned into Markdown).
 
 When one of these changes here, make the same change in emutracker-web or open an issue there.
 Renaming or changing the backend functions it calls breaks it too: it pins a released image, so it
