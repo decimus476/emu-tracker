@@ -10,7 +10,7 @@ Version:        %{app_version}
 Release:        1%{?dist}
 Summary:        Download emulators from their official release pages and keep them up to date
 License:        GPL-3.0-or-later AND OFL-1.1
-URL:            https://github.com/decimus476/emu-tracker
+URL:            https://github.com/decimus476/emutracker
 Source0:        %{name}-%{version}.tar.gz
 BuildArch:      noarch
 

@@ -5,15 +5,15 @@
 <Container version="2">
   <Name>emutracker</Name>
   <Repository>ghcr.io/decimus476/emutracker:latest</Repository>
-  <Registry>https://github.com/decimus476/emu-tracker/pkgs/container/emutracker</Registry>
+  <Registry>https://github.com/decimus476/emutracker/pkgs/container/emutracker</Registry>
   <Network>bridge</Network>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/decimus476/emu-tracker/issues</Support>
-  <Project>https://github.com/decimus476/emu-tracker</Project>
+  <Support>https://github.com/decimus476/emutracker/issues</Support>
+  <Project>https://github.com/decimus476/emutracker</Project>
   <Overview>Emu Tracker downloads emulators, launchers and tools from their official release pages and keeps an archive of them. This is its command line: it runs once, downloads anything new and stops. Start it on a schedule with the User Scripts plugin (docker start -a emutracker). Before the first scheduled run, choose what to download once in the Unraid terminal (see the project's packaging/docker/README.md).</Overview>
   <Category>Downloaders: Tools:</Category>
-  <Icon>https://raw.githubusercontent.com/decimus476/emu-tracker/main/assets/icons/256x256/emutracker.png</Icon>
+  <Icon>https://raw.githubusercontent.com/decimus476/emutracker/main/assets/icons/256x256/emutracker.png</Icon>
   <ExtraParams/>
   <PostArgs/>
   <Config Name="Collection" Target="/data" Default="/mnt/user/emulation" Mode="rw" Description="Your collection: emulators/, launchers/ and tools/ are kept in it." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/emulation</Config>

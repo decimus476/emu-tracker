@@ -184,7 +184,7 @@ The repository is a Nix flake.
 **Try it without installing:**
 
 ```sh
-nix run github:decimus476/emu-tracker
+nix run github:decimus476/emutracker
 ```
 
 **Install it on NixOS** by adding the flake as an input and the package to your system:
@@ -192,7 +192,7 @@ nix run github:decimus476/emu-tracker
 ```nix
 # flake.nix
 inputs.emutracker = {
-  url = "github:decimus476/emu-tracker";
+  url = "github:decimus476/emutracker";
   inputs.nixpkgs.follows = "nixpkgs";
 };
 
@@ -243,8 +243,8 @@ sudo pacman -U emutracker-1.4.0-1-any.pkg.tar.zst
 
 ```sh
 sudo pacman -S --needed base-devel git
-git clone https://github.com/decimus476/emu-tracker.git
-cd emu-tracker
+git clone https://github.com/decimus476/emutracker.git
+cd emutracker
 packaging/arch/build.sh
 sudo pacman -U dist/emutracker-*-any.pkg.tar.zst
 ```
@@ -270,7 +270,7 @@ one.
 
 ### Windows and macOS
 
-Download them from the [Releases page](https://github.com/decimus476/emu-tracker/releases)
+Download them from the [Releases page](https://github.com/decimus476/emutracker/releases)
 (under **Assets** of the latest release). They include Python and Qt, so nothing else is needed.
 Each build is checked automatically that it starts, but neither has been tried on a real Windows
 PC or Mac yet, so please report anything that doesn't work.
@@ -320,8 +320,8 @@ Needs **Python 3.10 or newer** (from [python.org](https://www.python.org/downloa
 and macOS; already present on most Linux systems) and **git**.
 
 ```sh
-git clone https://github.com/decimus476/emu-tracker.git
-cd emu-tracker
+git clone https://github.com/decimus476/emutracker.git
+cd emutracker
 python3 -m venv .venv
 . .venv/bin/activate              # Windows: .venv\Scripts\activate
 pip install PySide6 certifi py7zr

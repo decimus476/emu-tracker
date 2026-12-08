@@ -26,7 +26,7 @@ VOLUME ["/data", "/config"]
 
 LABEL org.opencontainers.image.title="Emu Tracker" \
       org.opencontainers.image.description="Downloads emulators, launchers and tools from their official release pages and keeps an archive of them (command line)" \
-      org.opencontainers.image.source="https://github.com/decimus476/emu-tracker" \
+      org.opencontainers.image.source="https://github.com/decimus476/emutracker" \
       org.opencontainers.image.licenses="GPL-3.0-or-later"
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

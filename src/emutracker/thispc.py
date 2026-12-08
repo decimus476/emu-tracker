@@ -11,7 +11,7 @@ from pathlib import Path
 # --------------------------------------------------------------------------
 # The app's own project, this computer, networking (shared by the app and the CLI)
 # --------------------------------------------------------------------------
-APP_REPO = "decimus476/emu-tracker"   # GitHub repo: app releases + definitions/emulators.json
+APP_REPO = "decimus476/emutracker"   # GitHub repo: app releases + definitions/emulators.json
 APP_VERSION = None                    # tests may set it; else the package's __version__
 
 

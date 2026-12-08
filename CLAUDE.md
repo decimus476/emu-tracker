@@ -98,7 +98,8 @@ starting work, and tick items off there as they land.
 - Trivia (`assets/trivia.txt`): only facts you're confident are accurate; one per line, ≤ ~130 chars.
 - The version is `__version__` in `src/emutracker/__init__.py` (the CLI reads it through
   `T.app_version()`; packaging through `packaging/version.sh`). `packaging/release.sh` raises it.
-  `APP_REPO` (still `decimus476/emu-tracker`: the repository keeps its name) lives in `tracker.py`.
+  `APP_REPO` (`decimus476/emutracker`; the repository was `emu-tracker` before 1.7.1, and GitHub
+  redirects the old address) lives in `thispc.py`.
 - Names: the command, packages, app ID, desktop file, icon and settings folders are `emutracker`
   (`emu-tracker` before 1.7.0; packages declare that they replace it). The display name is
   "Emu Tracker".
