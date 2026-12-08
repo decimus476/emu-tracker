@@ -8,6 +8,7 @@ Run from the project folder:  python3 -m unittest discover -s tests
 import _isolate  # noqa: F401  (first: throwaway settings folders)
 import email.message
 import hashlib
+import io
 import json
 import subprocess
 import urllib.error
@@ -168,6 +169,267 @@ class CustomNames(TempFolder):
             {"custom_up": {"name": "..", "source": "github", "repo": "o/r"},
              "custom_ok": {"name": "Fine", "source": "github", "repo": "o/r"}}))
         self.assertEqual(list(T.load_custom(self.dir, "emulator")), ["custom_ok"])
+
+
+class CustomSources(TempFolder):
+    # custom entries from GitHub, GitLab, Forgejo / Gitea, SourceForge or direct links (1.8.0)
+    def setUp(self):
+        super().setUp()
+        for kind in T.CUSTOM_FILES:
+            self.addCleanup(lambda k=kind: [T.table_for(k).pop(key) for key in list(T.table_for(k))
+                                            if key.startswith("custom_")])
+
+    def test_known_sites(self):
+        cases = {
+            "owner/repo": {"source": "github", "repo": "owner/repo"},
+            "https://github.com/owner/repo/releases/latest": {"source": "github", "repo": "owner/repo"},
+            "github.com/owner/repo.git": {"source": "github", "repo": "owner/repo"},
+            "https://gitlab.com/group/sub/project/-/releases": {
+                "source": "gitlab", "host": "https://gitlab.com", "repo": "group/sub/project"},
+            "https://www.gitlab.com/group/project": {
+                "source": "gitlab", "host": "https://gitlab.com", "repo": "group/project"},
+            "https://codeberg.org/owner/repo/releases": {
+                "source": "forgejo", "host": "https://codeberg.org", "repo": "owner/repo"},
+            "https://gitea.com/owner/repo": {
+                "source": "forgejo", "host": "https://gitea.com", "repo": "owner/repo"},
+            "https://sourceforge.net/projects/ppsspp/files/": {"source": "sourceforge", "project": "ppsspp"},
+            "https://sourceforge.net/p/vice-emu/code/": {"source": "sourceforge", "project": "vice-emu"},
+            "https://mame.sourceforge.net/": {"source": "sourceforge", "project": "mame"},
+        }
+        for text, want in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(T.project_link(text), want)
+                self.assertEqual(T.source_problem(want), "")
+        for text in ("https://example.org/owner/repo", "https://github.com/owner", "hello",
+                     "https://downloads.sourceforge.net/project/x/file.zip"):
+            with self.subTest(text=text):
+                self.assertIsNone(T.project_link(text))
+
+    def test_files_on_project_sites_are_files(self):
+        # a download on GitHub / GitLab / Codeberg / SourceForge is a file, not the project
+        files = ["https://github.com/o/r/releases/download/v1.0/emu-win64.zip",
+                 "https://github.com/o/r/releases/download/v1.0/emu",
+                 "https://github.com/o/r/archive/refs/tags/v1.0.tar.gz",
+                 "https://gitlab.com/g/p/-/package_files/123/download",
+                 "https://gitlab.com/g/p/-/releases/v1/downloads/emu.AppImage",
+                 "https://gitlab.com/g/p/uploads/abc/emu.zip",
+                 "https://codeberg.org/o/r/releases/download/v1/emu.zip",
+                 "https://codeberg.org/attachments/4a1b2c3d",
+                 "https://sourceforge.net/projects/x/files/1.0/emu.zip/download"]
+        for url in files:
+            with self.subTest(url=url):
+                self.assertIsNone(T.project_link(url))
+                with self.no_api() as asked, self.head("application/octet-stream"):
+                    self.assertEqual(T.identify_link(url), ("file", url))
+                asked.assert_not_called()          # no need to ask whether it's a project
+        # pages of a project stay the project
+        for url in ("https://github.com/o/r/releases/latest", "https://gitlab.com/g/p/-/releases",
+                    "https://sourceforge.net/projects/x/files/", "https://github.com/o/downloads"):
+            with self.subTest(url=url):
+                self.assertIsNotNone(T.project_link(url))
+
+    def test_link_details(self):
+        cases = {
+            # SourceForge's own subdomains aren't projects; files there are files
+            "https://prdownloads.sourceforge.net/foo/emu-win.zip": None,
+            "https://foo.sourceforge.io/download/emu.zip": None,
+            "https://web.sourceforge.net/x": None,
+            # GitLab group / project names that look like download words are still projects
+            "https://gitlab.com/mygroup/downloads/emu": {
+                "source": "gitlab", "host": "https://gitlab.com", "repo": "mygroup/downloads/emu"},
+            "https://gitlab.com/group/sub/archive": {
+                "source": "gitlab", "host": "https://gitlab.com", "repo": "group/sub/archive"},
+            # GitLab pages linked without /-/
+            "https://gitlab.com/group/project/releases": {
+                "source": "gitlab", "host": "https://gitlab.com", "repo": "group/project"},
+            "https://gitlab.com/group/project/tree/main": {
+                "source": "gitlab", "host": "https://gitlab.com", "repo": "group/project"},
+            # a link pasted without https:// isn't a GitHub owner/repo
+            "example.org/emu.zip": None,
+            "dolphin-emu.org/download": None,
+        }
+        for text, want in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(T.project_link(text), want)
+
+    def test_self_hosted_address_without_password(self):
+        asked = []
+
+        def answers(url, retries=2, timeout=20, **_k):
+            asked.append(url)
+            if url.endswith("/api/v1/repos/me/emu"):
+                return io.BytesIO(b'{"full_name": "me/emu"}')
+            raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
+        with mock.patch.object(T, "http_open", answers):
+            what, found = T.identify_link("https://user:pw@git.example.org:3000/me/emu")
+        self.assertEqual(found["host"], "https://git.example.org:3000")
+        self.assertNotIn("user", asked[0])
+        self.assertEqual(T.source_problem(found), "")
+
+    def test_quick_check_for_direct_links(self):
+        with self.no_api() as asked, self.head("application/octet-stream"):
+            self.assertEqual(T.identify_link("https://example.org/get/windows", ask=False)[0], "file")
+        asked.assert_not_called()
+
+    def test_bad_sources_refused(self):
+        for cfg in ({"source": "page"}, {"source": "gitlab", "host": "gitlab.com", "repo": "a/b"},
+                    {"source": "gitlab", "host": "https://gitlab.com", "repo": "a"},
+                    {"source": "forgejo", "host": "https://x.org", "repo": "a/b/c"},
+                    {"source": "sourceforge", "project": "a/b"}, {"source": "static", "urls": []},
+                    {"source": "github", "repo": "../x"}):
+            with self.subTest(cfg=cfg), self.assertRaises(ValueError):
+                T.add_custom_emulator(self.dir, dict(cfg, name="X"))
+
+    def test_saved_and_loaded(self):
+        added = [T.add_custom_emulator(self.dir, {"name": "Lab", "source": "gitlab",
+                                                  "host": "https://gitlab.com", "repo": "g/p"}),
+                 T.add_custom_emulator(self.dir, {"name": "Berg", "source": "forgejo",
+                                                  "host": "https://codeberg.org", "repo": "o/r"}),
+                 T.add_custom_emulator(self.dir, {"name": "Forge", "source": "sourceforge",
+                                                  "project": "forge"})]
+        loaded = T.load_custom(self.dir, "emulator")
+        self.assertEqual(sorted(loaded), sorted(added))
+        self.assertEqual(T.project_page(loaded[added[1]]), "https://codeberg.org/o/r")
+        self.assertEqual(T.release_page(loaded[added[0]]), "https://gitlab.com/g/p/-/releases")
+
+    def no_api(self):
+        return mock.patch.object(T, "http_open", side_effect=urllib.error.HTTPError("u", 404, "x", None, None))
+
+    def test_self_hosted_sites_are_asked(self):
+        asked = []
+
+        def answers(url, retries=2, timeout=20, **_k):
+            asked.append((retries, timeout))
+            body = {"https://git.example.org/api/v1/repos/me/emu": {"full_name": "me/emu"},
+                    "https://lab.example.org/api/v4/projects/team%2Femu": {"path_with_namespace": "team/emu"}}
+            if url not in body:
+                raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
+            return io.BytesIO(json.dumps(body[url]).encode())
+        with mock.patch.object(T, "http_open", answers):
+            self.assertEqual(T.identify_link("https://git.example.org/me/emu/releases"),
+                             ("project", {"source": "forgejo", "host": "https://git.example.org",
+                                          "repo": "me/emu"}))
+            self.assertEqual(T.identify_link("https://lab.example.org/team/emu/-/releases"),
+                             ("project", {"source": "gitlab", "host": "https://lab.example.org",
+                                          "repo": "team/emu"}))
+        # each site is asked once, briefly: a site that doesn't answer isn't a project site
+        self.assertTrue(all(r == (1, T.CHECK_TIMEOUT) for r in asked), asked)
+
+    def head(self, content_type, disposition=""):
+        class Answer:
+            headers = email.message.Message()
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        Answer.headers["Content-Type"] = content_type
+        if disposition:
+            Answer.headers["Content-Disposition"] = disposition
+        return mock.patch("urllib.request.urlopen", return_value=Answer())
+
+    def test_files_and_pages(self):
+        no_api = self.no_api()
+        with no_api as asked, self.head("application/zip"):
+            self.assertEqual(T.identify_link("https://example.org/files/emu-win64.zip"),
+                             ("file", "https://example.org/files/emu-win64.zip"))
+            asked.assert_not_called()           # a file name: no need to ask for a project
+        with no_api, self.head("application/octet-stream"):
+            self.assertEqual(T.identify_link("https://example.org/download/latest")[0], "file")
+        with no_api, self.head("text/html", "attachment; filename=emu.zip"):
+            self.assertEqual(T.identify_link("https://example.org/get?id=3")[0], "file")
+        with no_api, self.head("text/html; charset=utf-8"), self.assertRaises(ValueError) as e:
+            T.identify_link("https://example.org/downloads/page")
+        self.assertIn("web page", str(e.exception))
+        with self.assertRaises(ValueError):
+            T.identify_link("not a link at all")
+
+    def test_sourceforge_file_checked_as_a_plain_script(self):
+        # SourceForge answers browsers with a "your download will start" page
+        sent = []
+
+        class Answer:
+            headers = email.message.Message()
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        Answer.headers["Content-Type"] = "application/octet-stream"
+
+        def urlopen(req, timeout=None):
+            sent.append(req.get_header("User-agent"))
+            return Answer()
+        with mock.patch("urllib.request.urlopen", urlopen):
+            T.identify_link("https://downloads.sourceforge.net/project/x/emu.zip")
+            T.identify_link("https://example.org/files/emu.zip")
+        self.assertEqual(sent[0], T.PLAIN_UA)
+        self.assertNotEqual(sent[1], T.PLAIN_UA)
+
+    def test_missing_link(self):
+        gone = urllib.error.HTTPError("u", 404, "Not Found", None, None)
+        with mock.patch.object(T, "http_open", side_effect=gone), \
+                mock.patch("urllib.request.urlopen", side_effect=gone), self.assertRaises(ValueError) as e:
+            T.identify_link("https://example.org/a/b")
+        self.assertIn("nothing found", str(e.exception))
+
+    def test_entries_this_version_cant_use_are_kept_when_saving(self):
+        # e.g. written by a newer version: adding or removing an entry here must not delete them
+        path = self.dir / T.CUSTOM_FILES["emulator"]
+        future = {"name": "Future", "source": "some_new_site", "id": 7}
+        path.write_text(json.dumps({"custom_future": future,
+                                    "custom_gone": {"name": "Gone", "source": "github", "repo": "o/g"}}))
+        T.load_custom(self.dir, "emulator")
+        T.add_custom_emulator(self.dir, {"name": "New", "source": "github", "repo": "o/n"})
+        saved = json.loads(path.read_text())
+        self.assertEqual(saved["custom_future"], future)
+        self.assertIn("custom_new", saved)
+        entries = T.load_custom(self.dir, "emulator")      # remove one, as the app does
+        entries.pop("custom_gone")
+        T.save_custom(self.dir, "emulator", entries)
+        saved = json.loads(path.read_text())
+        self.assertNotIn("custom_gone", saved)
+        self.assertEqual(saved["custom_future"], future)
+
+    def test_older_entries_still_load(self):
+        (self.dir / T.CUSTOM_FILES["tool"]).write_text(json.dumps(
+            {"custom_a": {"name": "A", "source": "github", "repo": "o/r"},
+             "custom_b": {"name": "B", "source": "static", "urls": ["https://x.org/b.zip"]},
+             "custom_c": {"name": "C", "source": "nightly_link", "repo": "o/r"}}))
+        self.assertEqual(sorted(T.load_custom(self.dir, "tool")), ["custom_a", "custom_b"])
+
+
+class GitHubToken(unittest.TestCase):
+    # the GitHub token goes to GitHub's API and nowhere else
+    def sent(self, url):
+        reqs = []
+        opener = sys.modules["emutracker.net"]._GITHUB_OPENER
+        with mock.patch.object(T, "GITHUB", {**T.GITHUB, "token": "secret-token"}), \
+                mock.patch("urllib.request.urlopen", lambda req, timeout=None: reqs.append(req) or "ok"), \
+                mock.patch.object(opener, "open", lambda req, timeout=None: reqs.append(req) or "ok"), \
+                mock.patch("builtins.print"):
+            T.http_open(url)
+        req = reqs[0]
+        return req.get_header("Authorization"), req
+
+    def test_only_to_githubs_api(self):
+        auth, req = self.sent("https://api.github.com/repos/o/r/releases/latest")
+        self.assertEqual(auth, "Bearer secret-token")
+        self.assertNotIn("Authorization", req.headers)     # not passed on if GitHub redirects
+        for url in ("https://api.github.com.example.org/o/r",
+                    "https://example.org/api.github.com/o/r",
+                    "https://example.org/api/v1/repos/api.github.com/x",
+                    "http://api.github.com/repos/o/r",
+                    "https://github.com/o/r/releases/download/v1/emu.zip"):
+            with self.subTest(url=url):
+                self.assertIsNone(self.sent(url)[0])
+
+
+    def test_redirects_keep_the_token_only_within_githubs_api(self):
+        import urllib.request
+        handler = sys.modules["emutracker.net"]._GitHubRedirect()
+        req = urllib.request.Request("https://api.github.com/repos/old/name/releases/latest")
+        req.add_unredirected_header("Authorization", "Bearer secret-token")
+        moved = handler.redirect_request(req, None, 301, "Moved", {},
+                                         "https://api.github.com/repositories/123/releases/latest")
+        self.assertEqual(moved.get_header("Authorization"), "Bearer secret-token")
+        away = handler.redirect_request(req, None, 302, "Found", {}, "https://example.org/x")
+        self.assertIsNone(away.get_header("Authorization"))
+        self.assertNotIn("Authorization", away.headers)
 
 
 class FolderLayout(TempFolder):

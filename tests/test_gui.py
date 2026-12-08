@@ -277,6 +277,109 @@ class Gui(unittest.TestCase):
         manifest = json.loads((entry.folder(w.cfg.root) / "manifest.json").read_text())
         self.assertIn("9.9.9", json.dumps(manifest))
 
+    # -- + Custom: project links and direct links, checked before adding --
+    def custom_window(self, name="Berg"):
+        dlg = G.CustomDialog(None, "emulator")
+        self.addCleanup(dlg.close)
+        dlg.show()
+        dlg.name.setText(name)
+        return dlg
+
+    def wait_for_check(self, dlg):
+        end = time.time() + 5
+        while dlg.pending and time.time() < end:
+            self.pump(0.05)
+        self.assertIsNone(dlg.pending, "the check didn't finish")
+        self.pump(0.05)
+
+    def test_custom_window_project_link(self):
+        dlg = self.custom_window()
+        self.assertEqual(dlg.gh.text(), "Project link")
+        dlg.repo.setText("https://codeberg.org/someone/berg/releases")
+        rel = T.Release("v2.0", "k", [T.Asset("berg-win64.zip", "u", "Windows")])
+        with mock.patch.object(T, "fetch_release", return_value=rel) as fetched:
+            dlg.validate()
+            self.assertFalse(dlg.add_button.isEnabled())       # no second Add while checking
+            self.wait_for_check(dlg)
+        self.assertEqual(fetched.call_args[0][0]["source"], "forgejo")
+        self.assertEqual(dlg.result_cfg, {"name": "Berg", "source": "forgejo", "host": "https://codeberg.org",
+                                          "repo": "someone/berg", "systems": []})
+
+    def test_custom_window_project_problems(self):
+        dlg = self.custom_window()
+        cases = [
+            (("file", "https://x.org/berg.zip"), None, "link to a file"),
+            (ValueError("https://x.org/page is a web page, not a download"), None, "web page"),
+            (("project", {"source": "github", "repo": "o/r"}), OSError("HTTP Error 404"), "Couldn't read the releases"),
+            (("project", {"source": "github", "repo": "o/r"}), T.Release("v1", "k", []), "no files"),
+        ]
+        for n, (identified, release, said) in enumerate(cases):
+            with self.subTest(said=said):
+                dlg.repo.setText(f"https://x.org/whatever{n}")     # a new link: checked afresh
+                ident = mock.patch.object(T, "identify_link", **(
+                    {"side_effect": identified} if isinstance(identified, Exception) else {"return_value": identified}))
+                fetch = mock.patch.object(T, "fetch_release", **(
+                    {"side_effect": release} if isinstance(release, Exception) else {"return_value": release}))
+                with ident, fetch:
+                    dlg.validate()
+                    self.wait_for_check(dlg)
+                self.assertIn(said, dlg.error.text())
+                self.assertIsNone(dlg.result_cfg)
+                self.assertTrue(dlg.isVisible())
+                self.assertTrue(dlg.add_button.isEnabled())
+
+    def test_custom_window_add_anyway(self):
+        # recognised, but its releases can't be read now (offline, GitHub's limit): Add again adds it
+        dlg = self.custom_window()
+        dlg.repo.setText("https://github.com/o/r")
+        with mock.patch.object(T, "fetch_release", side_effect=OSError("HTTP Error 403: rate limit")):
+            dlg.validate()
+            self.wait_for_check(dlg)
+        self.assertIn("Press Add again", dlg.error.text())
+        self.assertIsNone(dlg.result_cfg)
+        dlg.repo.setText("https://github.com/o/other")         # a different link: checked again
+        with mock.patch.object(T, "fetch_release", side_effect=OSError("HTTP Error 403")):
+            dlg.validate()
+            self.wait_for_check(dlg)
+        self.assertIsNone(dlg.result_cfg)
+        dlg.validate()                                          # same link, Add again
+        self.assertEqual(dlg.result_cfg, {"name": "Berg", "source": "github", "repo": "o/other", "systems": []})
+
+    def test_custom_window_direct_links(self):
+        from PySide6.QtWidgets import QTableWidgetItem
+        dlg = self.custom_window("Zip Emu")
+        dlg.links.setChecked(True)
+        dlg.table.setItem(0, 0, QTableWidgetItem("https://example.org/files/zipemu-win64.zip"))
+        dlg.version.setText("1.0")
+        with mock.patch.object(T, "identify_link", lambda url, ask=True: ("file", url)):
+            dlg.validate()
+            self.wait_for_check(dlg)
+        self.assertEqual(dlg.result_cfg, {"name": "Zip Emu", "source": "static", "systems": [], "version": "1.0",
+                                          "urls": [{"url": "https://example.org/files/zipemu-win64.zip",
+                                                    "os": "Windows"}]})
+
+    def test_custom_window_direct_link_problems(self):
+        from PySide6.QtWidgets import QTableWidgetItem
+        dlg = self.custom_window()
+        dlg.links.setChecked(True)
+        cases = [("https://codeberg.org/o/r", ("project", {"source": "forgejo"}), "project page"),
+                 ("https://example.org/page", ValueError("https://example.org/page is a web page"), "web page"),
+                 ("https://example.org/get/latest", ("file", "https://example.org/get/latest"), "which OS"),
+                 ("ftp://example.org/x.zip", ("file", "x"), "Not a web link")]
+        for url, identified, said in cases:
+            with self.subTest(url=url):
+                dlg.table.setItem(0, 0, QTableWidgetItem(url))
+                with mock.patch.object(T, "identify_link", **(
+                        {"side_effect": identified} if isinstance(identified, Exception) else {"return_value": identified})):
+                    dlg.validate()
+                    self.wait_for_check(dlg)
+                self.assertIn(said, dlg.error.text())
+                self.assertIsNone(dlg.result_cfg)
+        dlg.table.setItem(0, 0, QTableWidgetItem(""))
+        dlg.validate()
+        self.assertIn("at least one", dlg.error.text())
+        self.assertIsNone(dlg.pending)
+
 
 if __name__ == "__main__":
     unittest.main()

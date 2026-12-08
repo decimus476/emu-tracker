@@ -17,9 +17,26 @@ from pathlib import Path
 # Entry point
 # --------------------------------------------------------------------------
 def add_custom_from_cli(ap, args, root):
-    """--add-github NAME OWNER/REPO, --add-link NAME URL [URL...]; --add-as launcher / tool
-    adds a launcher or tool instead of an emulator."""
-    if args.add_github:
+    """--add-project NAME LINK, --add-github NAME OWNER/REPO, --add-link NAME URL [URL...];
+    --add-as launcher / tool adds a launcher or tool instead of an emulator."""
+    if args.add_project:
+        name, text = args.add_project
+        try:
+            what, found = _custom.identify_link(text)
+        except ValueError as e:
+            ap.error(f"--add-project: {e}")
+        if what == "file":
+            args.add_link = [name, found]          # a plain download: as --add-link
+            args.add_project = None
+            return add_custom_from_cli(ap, args, root)
+        cfg = {"name": name.strip(), **found}
+        try:                                       # catch a typo now, not at the next run
+            rel = _sources.fetch_release(cfg, False)
+        except Exception as e:
+            ap.error(f"--add-project: couldn't read the releases at {text}: {e}")
+        if rel is not None:
+            print(f"Found {rel.version} with {len(rel.assets)} file(s).")
+    elif args.add_github:
         name, text = args.add_github
         repo = _custom.github_repo(text)
         if not repo:
@@ -220,12 +237,15 @@ def main():
                          "(as 'Get for this PC' in the app)")
     ap.add_argument("--offline", action="store_true",
                     help="don't check online for an updated emulator list or a new Emu Tracker")
+    ap.add_argument("--add-project", nargs=2, metavar=("NAME", "LINK"),
+                    help="add your own emulator from a project link: GitHub, GitLab, Codeberg / Forgejo / "
+                         "Gitea, SourceForge, or a direct download link (saved; the app shows it too), then exit")
     ap.add_argument("--add-github", nargs=2, metavar=("NAME", "OWNER/REPO"),
                     help="add your own emulator from a GitHub repository (saved; the app shows it too), then exit")
     ap.add_argument("--add-link", nargs="+", metavar=("NAME", "URL"),
                     help="add your own emulator from direct download links (NAME URL [URL...]), then exit")
     ap.add_argument("--add-as", choices=list(_custom.CUSTOM_FILES), default="emulator",
-                    help="with --add-github / --add-link: add a launcher or tool instead of an emulator")
+                    help="with --add-project / --add-github / --add-link: add a launcher or tool instead of an emulator")
     ap.add_argument("--list", action="store_true", help="show locally installed versions and exit")
     ap.add_argument("--usage", action="store_true",
                     help="show the space each emulator uses (current files / old versions) and exit")
@@ -284,7 +304,7 @@ def main():
         print(f"Note: {root / _common.TOKEN_FILE} is no longer used. The GitHub token is now kept in\n"
               f"      {_tokens.token_file()} (private to you). Move it there and delete the old file.")
 
-    if args.add_github or args.add_link:
+    if args.add_project or args.add_github or args.add_link:
         add_custom_from_cli(ap, args, root)
         return
     if args.list_keys:

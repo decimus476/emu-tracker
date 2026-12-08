@@ -19,26 +19,54 @@ PLAIN_UA = "emutracker/1.0"
 PLAIN_UA_HOSTS = ("sourceforge.net", "git.ryujinx.app")
 
 
+class _GitHubRedirect(urllib.request.HTTPRedirectHandler):
+    """Follows redirects like urllib's own, but keeps the GitHub token when GitHub's API sends a
+    request on to another address of its own (a renamed or moved repository: 301 to
+    api.github.com/repositories/<id>/...). Anywhere else, the token stays behind."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        token = req.unredirected_hdrs.get("Authorization")
+        if new is not None and token and _is_github_api(new.full_url):
+            new.add_unredirected_header("Authorization", token)
+        return new
+
+
+_GITHUB_OPENER = urllib.request.build_opener(_GitHubRedirect)
+
+
+def _is_github_api(url):
+    parts = urllib.parse.urlsplit(url)
+    return parts.scheme == "https" and (parts.hostname or "").lower() == "api.github.com"
+
+
 def http_open(url, retries=2, timeout=20, plain_ua=False, extra_headers=None):
     """Open a URL with the right headers for the site, retrying once on network errors.
     Errors that a retry can't fix (401/403/404/416) are raised straight away."""
     headers = {"User-Agent": _common.UA}
-    host = urllib.parse.urlsplit(url).netloc
+    parts = urllib.parse.urlsplit(url)
+    host = (parts.hostname or "").lower()
     if plain_ua or any(host == h or host.endswith("." + h) for h in PLAIN_UA_HOSTS):
         headers["User-Agent"] = PLAIN_UA
     token = _common.GITHUB["token"]
-    if "pj64-emu.com" in url:
+    if host == "pj64-emu.com" or host.endswith(".pj64-emu.com"):
         headers["Referer"] = "https://www.pj64-emu.com/public-releases"
-    if "api.github.com" in url:
+    github_api = _is_github_api(url)
+    if github_api:
         headers["Accept"] = "application/vnd.github+json"
-        if token:
-            headers["Authorization"] = f"Bearer {token}"
     headers.update(extra_headers or {})
     last = None
     for attempt in range(retries):
         print(f"    GET {url}" + (f" (retry {attempt})" if attempt else ""), flush=True)
         try:
-            return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout)
+            req = urllib.request.Request(url, headers=headers)
+            if github_api and token:
+                # The token goes to GitHub's API only: judged by the real host name (a link like
+                # https://api.github.com.example.org/ doesn't get it). It's an "unredirected"
+                # header, which urllib doesn't pass on; _GitHubRedirect passes it on within
+                # GitHub's API only.
+                req.add_unredirected_header("Authorization", f"Bearer {token}")
+                return _GITHUB_OPENER.open(req, timeout=timeout)
+            return urllib.request.urlopen(req, timeout=timeout)
         except urllib.error.HTTPError as e:
             last = e
             print(f"    -> HTTP {e.code} {e.reason}", flush=True)

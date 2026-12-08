@@ -108,3 +108,15 @@ over a network share).
   - [x] **Try CI's packages**, then `packaging/release.sh 1.7.0`.
   - [x] **The maintainer's NixOS config:** rename the flake input, module and file to
         `emutracker`, then update and rebuild.
+- [ ] **1.8.0** – custom entries from more sites, needed by emutracker-web 0.1.0 (its step 5).
+      Core, `--add-project` and the desktop app's **+ Custom** window (Project link / Direct
+      download links, checked before adding) done, not released. Planned as:
+      `load_custom` / `add_custom_emulator` accept `"source": "gitlab"` and `"forgejo"` (with
+      `host` + `repo`) and `"sourceforge"` (with `project`), checked like the GitHub ones, with
+      a helper that turns a pasted link into such an entry (the counterpart of `github_repo`).
+      Versions before 1.8.0 skip entries they don't know, **and when they add or remove a custom
+      entry they save the file without them** (found in review). From 1.8.0, `save_custom` keeps
+      entries it can't use, so later kinds survive. For the release notes: after adding GitLab /
+      Codeberg / SourceForge entries, update every Emu Tracker using that collection to 1.8.0
+      (or don't add / remove custom entries in an older one). Tests in
+      `test_files.py`; the window in `test_gui.py`.

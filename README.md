@@ -508,9 +508,10 @@ Your choices are saved in `selection.json` in the `emulators` folder. The most u
 | `--hoard` | like `--hoard-lite`, plus all extra files |
 | `--usage` | show the space each emulator, launcher and tool uses (current files and old versions), then stop |
 | `--trim` | apply the `--keep N` (or saved) limit to every `_archive` folder now, then stop; with `--check`, only say what it would free |
+| `--add-project NAME LINK` | add your own emulator from a project link – GitHub, GitLab, Codeberg / Forgejo / Gitea, SourceForge – or a direct download link; new releases are found automatically (except for direct links) |
 | `--add-github NAME owner/repo` | add your own emulator from a GitHub repository (saved; the app shows it too) |
 | `--add-link NAME URL [URL…]` | add your own emulator from direct download links |
-| `--add-as launcher\|tool` | with `--add-github` / `--add-link`: add a launcher or tool instead |
+| `--add-as launcher\|tool` | with `--add-project` / `--add-github` / `--add-link`: add a launcher or tool instead |
 | `--offline` | don't check online for an updated emulator list or a new Emu Tracker |
 
 The `emulators` folder also gets a `README.txt` and an `emulators.txt` describing what you have.

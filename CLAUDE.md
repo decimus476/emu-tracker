@@ -171,6 +171,10 @@ starting work, and tick items off there as they land.
   Python otherwise stalls on networks with a broken IPv6 route.
 - **Shared by app and CLI** (in `tracker.py`): `best_for_this_pc` / `linux_distro` /
   `HOST_OS` (`--this-pc`), `add_custom_emulator` / `github_repo` (`--add-github`, `--add-link`),
+  `identify_link` / `project_link` / `source_problem` (`--add-project`: custom entries from GitHub,
+  GitLab, Forgejo / Gitea, SourceForge or a direct link; a download on a project site, e.g.
+  `releases/download/...`, is a file; a link from another host is identified by asking its Forgejo
+  and GitLab APIs once each (`CHECK_TIMEOUT`), then a HEAD request; 1.8.0+),
   the online list (`check_online`, daily, cached in the app's cache folder; `--offline` skips).
   `--only` keys are checked after custom emulators load (`--list-keys` lists them).
 - **Release notes**: GitHub / Forgejo / GitLab fetchers fill `Release.notes` (cut at
