@@ -5,12 +5,13 @@
 # Emu Tracker
 
 > **Emu Tracker is an archival tool, and only that.** It keeps a complete, verified archive of
-> emulators, launchers and tools – the current builds and the versions before them – and
+> emulators, launchers and tools (the current builds and the versions before them) and
 > doesn't set up, check or manage anything you use them with.
 
-Emu Tracker downloads emulators and emulator front ends from their **official release pages**,
-keeps them up to date, and keeps an archive of older versions. It comes as a retro,
-Super Nintendo–styled desktop app and as a command-line tool, and both work on the same
+Emu Tracker downloads the newest releases of emulators and emulator front ends from their
+**official release pages** as they come out, and keeps an archive of older versions. It collects
+the download files: it doesn't install or update the programs themselves. It comes as a retro,
+Super Nintendo-styled desktop app and as a command-line tool, and both work on the same
 download folder.
 
 It was made for people who keep a collection of emulators, often for several computers and
@@ -53,8 +54,8 @@ last few versions in case an update breaks something.
 - **Tracks 74 emulators, 16 launchers / front ends and 17 tools**, from Atari to
   PlayStation 5 (the full list is [below](#supported-emulators-launchers-and-tools)). You can
   add your own emulators from any GitHub repository or direct download link.
-- **Follow what you use.** Tick the emulators, launchers and tools to keep up to date on the
-  **Follow** tab, with the systems, Linux package types and CPU types you want. The other tabs
+- **Follow what you use.** Tick the emulators, launchers and tools whose new releases you want on
+  the **Follow** tab, with the systems, Linux package types and CPU types you want. The other tabs
   list what you follow.
 - **Lists every build of the latest release by operating system**, including Windows, Linux (AppImage,
   Flatpak, .deb, .rpm, archives), macOS, Android and iOS. Download exactly the files you want.
@@ -312,8 +313,8 @@ xattr -dr com.apple.quarantine "/Applications/Emu Tracker.app"
 
 ### Docker (servers and NAS boxes)
 
-For keeping a collection up to date on a machine that's always on – Unraid, Synology, TrueNAS,
-any Linux server – the command line comes as a container image for x86-64 and ARM64:
+For downloading new releases on a machine that's always on (Unraid, Synology, TrueNAS, any
+Linux server), the command line comes as a container image for x86-64 and ARM64:
 `ghcr.io/decimus476/emutracker`. It runs once (on a schedule you set), downloads anything new
 and stops. [`packaging/docker/README.md`](packaging/docker/README.md) has the setup for Unraid,
 Docker Compose and plain `docker run` / Podman.
@@ -358,8 +359,8 @@ On NixOS, `nix develop` in the repository gives you a shell with everything inst
 3. Paste a **GitHub token** (optional, but recommended; see [below](#github-token)), then
    press **Test**.
 
-Then, on the **Follow** tab, tick the emulators, launchers and tools to keep up to date and
-press **Save**. The **Emulators**, **Launchers** and **Tools** tabs list what you follow; press
+Then, on the **Follow** tab, tick the emulators, launchers and tools whose new releases you want
+and press **Save**. The **Emulators**, **Launchers** and **Tools** tabs list what you follow; press
 **Check for updates** there.
 
 ![The Settings tab](docs/screenshots/settings.png)
@@ -535,7 +536,7 @@ Your choices are saved in `selection.json` in the `emulators` folder. The most u
 | `--usage` | show the space each emulator, launcher and tool uses (current files and old versions), then stop |
 | `--trim` | apply the `--keep N` (or saved) limit to every `_archive` folder now, then stop; with `--check`, only say what it would free |
 | `--delete-files KEY …` | delete every downloaded file of these entries, current and older versions, then stop. Shows what goes and asks first (`--yes` doesn't ask, for scripts); with `--check` (or `--dry-run`), only says what would go. Entries you still select are downloaded again by the next run |
-| `--add-project NAME LINK` | add your own emulator from a project link – GitHub, GitLab, Codeberg / Forgejo / Gitea, SourceForge – or a direct download link; new releases are found automatically (except for direct links) |
+| `--add-project NAME LINK` | add your own emulator from a project link (GitHub, GitLab, Codeberg / Forgejo / Gitea, SourceForge) or a direct download link; new releases are found automatically (except for direct links) |
 | `--add-github NAME owner/repo` | add your own emulator from a GitHub repository (saved; the app shows it too) |
 | `--add-link NAME URL [URL…]` | add your own emulator from direct download links |
 | `--add-as launcher\|tool` | with `--add-project` / `--add-github` / `--add-link`: add a launcher or tool instead |
@@ -597,8 +598,8 @@ Launcher, Winlator.
 **Tools (17):** BoilR, EmuDeck, extract-xiso, Igir, JRomManager, namDHC, nsz, oxyromon, PSXPackager,
 RAHasher, Repackinator, Retool, ROM Properties, RomVault, SabreTools, Skyscraper, Steam ROM
 Manager. They manage, convert and dress up ROM collections: DAT managers (No-Intro, Redump...),
-disc image converters (CHD, PBP, Xbox ISO, NSZ), scrapers and library tools. Emu Tracker keeps the
-tools up to date; the ROM work itself is done in them.
+disc image converters (CHD, PBP, Xbox ISO, NSZ), scrapers and library tools. Emu Tracker downloads
+the tools' new releases; the ROM work itself is done in them.
 
 Missing one? Use **+ Custom** in the app to add any emulator, launcher or tool published on
 GitHub or at a direct download link. To suggest it for everyone, open a **Suggest an entry**

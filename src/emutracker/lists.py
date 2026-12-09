@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 # --------------------------------------------------------------------------
-# The emulator list: definitions/emulators.json – the one place entries are written. Edit it,
+# The emulator list: definitions/emulators.json, the one place entries are written. Edit it,
 # then run scripts/format_list.py (the tests check the layout). It's loaded here into
 # EMULATORS, LAUNCHERS and TOOLS; the app also downloads it daily from the GitHub repository
 # (APP_REPO), so fixes reach everyone without a release (see use_definitions).

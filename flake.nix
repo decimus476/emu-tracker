@@ -1,5 +1,5 @@
 {
-  description = "Emu Tracker - download emulators from their official release pages and keep them up to date";
+  description = "Emu Tracker: download emulator releases from their official pages and archive old versions";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 

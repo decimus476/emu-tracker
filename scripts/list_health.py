@@ -99,7 +99,7 @@ def report(results, weeks, total):
             streak = weeks.get(key, 1)
             lines.append(f"- **{name}** (`{key}`, {titles[kind]}"
                          + (f", {version}" if version else "") + ")"
-                         + (f" – broken {streak} weeks in a row" if streak > 1 else ""))
+                         + (f": broken {streak} weeks in a row" if streak > 1 else ""))
             lines += [f"  - {p}" for p in probs]
         lines.append("")
     if review:

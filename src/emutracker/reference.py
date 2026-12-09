@@ -159,11 +159,12 @@ def readme_text():
         return "\n".join(f"    {k:<18} {table[k]['name']:<17} {table[k]['platforms']}"
                          + ("  (manual download)" if table[k].get("manual") else "")
                          for k in sorted(table, key=lambda k: table[k]["name"].lower()))
-    return f"""emutracker.py - read me
-========================
+    return f"""emutracker.py: read me
+======================
 
-emutracker.py downloads emulators (and launchers / frontends, and tools) from
-their official release pages and keeps them up to date. When a new version comes out, the version
+emutracker.py downloads the newest releases of emulators (and launchers / frontends, and tools)
+from their official release pages as they come out. It collects the download files; it doesn't
+install or update the programs themselves. When a new version comes out, the version
 it replaces is moved to an _archive folder (or deleted, if you prefer), so you build
 up an archive of every version you have downloaded.
 

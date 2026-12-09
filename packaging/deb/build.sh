@@ -27,9 +27,10 @@ Breaks: emu-tracker (<< 1.7.0)
 Replaces: emu-tracker (<< 1.7.0)
 Section: games
 Priority: optional
-Description: download emulators and keep them up to date
+Description: download emulator releases and archive old versions
  Emu Tracker downloads emulators and emulator front ends from their
- official release pages, keeps them up to date and archives old versions.
+ official release pages as they come out, and keeps an archive of older
+ versions. It collects the download files; it doesn't install or update them.
  Retro, SNES-styled desktop app with a command-line mode (emutracker cli).
 CONTROL
 cat > "$work/root/usr/share/doc/emutracker/copyright" <<COPYRIGHT

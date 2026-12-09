@@ -2,7 +2,7 @@
 # Copyright (C) 2026 The Emu Tracker authors
 # Emu Tracker is free software under the GNU General Public License, version 3 or later;
 # it comes with NO WARRANTY. See the LICENSE file for details.
-"""Emu Tracker's command line and everything but the window – standard library only.
+"""Emu Tracker's command line and everything but the window (standard library only).
 
 The code is in the modules beside this file; `tracker` is their index. Every name any of them
 defines can be reached here (tracker.process, tracker.SETTINGS...), always live: reading

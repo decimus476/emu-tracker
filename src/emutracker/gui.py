@@ -3,7 +3,7 @@
 # Copyright (C) 2026 The Emu Tracker authors
 # Emu Tracker is free software under the GNU General Public License, version 3 or later;
 # it comes with NO WARRANTY. See the LICENSE file for details.
-"""Emu Tracker's retro (SNES-styled) desktop app – the index of its modules in app/.
+"""Emu Tracker's retro (SNES-styled) desktop app: the index of its modules in app/.
 
 Run it:
     python3 emutracker_gui.py    (from the project folder, after: pip install PySide6;

@@ -3,7 +3,7 @@
 pkgname=emutracker
 pkgver=1.4.0
 pkgrel=1
-pkgdesc="Download emulators from their official release pages and keep them up to date"
+pkgdesc="Download emulator releases from their official pages and archive old versions"
 arch=('any')
 license=('GPL-3.0-or-later')
 depends=('python' 'pyside6' 'hicolor-icon-theme')

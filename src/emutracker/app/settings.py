@@ -240,12 +240,13 @@ class SettingsPage(QWidget):
         # about
         v = section("ABOUT")
         about = QLabel(
-            f"<b>{_base.APP_NAME} {__version__}</b> - downloads emulators, launchers and tools from their "
-            f"official release pages and keeps them up to date.<br>"
+            f"<b>{_base.APP_NAME} {__version__}</b>: downloads the newest releases of emulators, launchers and "
+            f"tools from their official release pages. It collects the download files; it doesn't "
+            f"install or update the programs themselves.<br>"
             f"Emulators, launchers and tools are third-party software under their own licences; this "
             f"tool is not affiliated with any of them.<br>"
-            f"Free software under the GNU General Public License, version 3 or later - "
-            f"it comes with no warranty.<br>"
+            f"Free software under the GNU General Public License, version 3 or later. "
+            f"It comes with no warranty.<br>"
             f"Built with Qt / PySide6 (LGPL-3.0). Title font: Russo One (SIL Open Font License).<br><br>"
             f"Settings: {_card._esc(str(_config.CONFIG_DIR))}<br>Cache: {_card._esc(str(_config.CACHE_DIR))}")
         about.setWordWrap(True)

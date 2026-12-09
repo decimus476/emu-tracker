@@ -2,7 +2,7 @@
 
 The image `ghcr.io/decimus476/emutracker` runs Emu Tracker's **command line** (no window): it
 checks every emulator you chose, downloads anything new, archives the old versions and stops.
-Run it on a schedule – nightly, say – on a machine that's always on. It works anywhere Docker
+Run it on a schedule (nightly, say) on a machine that's always on. It works anywhere Docker
 or Podman does: Unraid, Synology, QNAP, TrueNAS, any Linux server, Docker Desktop. Images are
 built for x86-64 and ARM64 (Raspberry Pi 4/5, ARM NAS boxes), with 7-Zip included.
 
@@ -24,7 +24,7 @@ downloading nothing), `--list`, `--verify`, `--select`.
 
 The first run asks which emulators, operating systems and CPU types you want, so it needs a
 keyboard (`-it`). The answers are saved in your collection (`emulators/selection.json`), and
-every later run uses them – the desktop app too, if it uses the same folder. Until this is done
+every later run uses them, the desktop app too if it uses the same folder. Until this is done
 the container refuses to run, rather than download every emulator for every system.
 
 ```sh

@@ -8,7 +8,7 @@
 Name:           emutracker
 Version:        %{app_version}
 Release:        1%{?dist}
-Summary:        Download emulators from their official release pages and keep them up to date
+Summary:        Download emulator releases from their official pages and archive old versions
 License:        GPL-3.0-or-later AND OFL-1.1
 URL:            https://github.com/decimus476/emutracker
 Source0:        %{name}-%{version}.tar.gz
@@ -27,7 +27,8 @@ Provides:       emu-tracker = %{version}-%{release}
 
 %description
 Emu Tracker downloads emulators and emulator front ends from their official
-release pages, keeps them up to date and archives old versions. Retro,
+release pages as they come out, and keeps an archive of older versions. It
+collects the download files; it doesn't install or update them. Retro,
 console-styled desktop app with a command-line mode (emutracker cli).
 Emulators and launchers are third-party software under their own licences;
 this tool is not affiliated with any of them.

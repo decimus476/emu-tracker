@@ -11,7 +11,7 @@ On machine B (e.g. the desktop, the same collection through its network share), 
     python3 scripts/lock_check.py try /path/to/collection
 
 "try" prints LOCK WORKS if it sees A's lock (good), or NOT SHARED if it could take the lock
-too – then the two machines must be kept apart by timing (see docs/roadmap.md).
+too; then the two machines must be kept apart by timing (see docs/roadmap.md).
 
 In the Docker image (no scripts/ folder there), the same check is:
     docker run --rm -v <collection>:/data --entrypoint python3 ghcr.io/decimus476/emutracker \\

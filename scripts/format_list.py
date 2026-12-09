@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The Emu Tracker authors
-"""Tidy definitions/emulators.json – the emulator list – into its standard layout:
+"""Tidy definitions/emulators.json (the emulator list) into its standard layout:
 
     python3 scripts/format_list.py                 rewrite the file in the standard layout
     python3 scripts/format_list.py --stamp 1.7.0   ... and set "app_version" (packaging/release.sh)

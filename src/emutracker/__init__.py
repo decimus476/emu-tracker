@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The Emu Tracker authors
-"""Emu Tracker: downloads emulators, launchers and tools from their official release pages,
-keeps them up to date and archives old versions.
+"""Emu Tracker: downloads the newest releases of emulators, launchers and tools from their
+official release pages and archives old versions (the download files; it installs nothing).
 
     tracker   everything but the window: the emulator list, sources, downloads, folders, the
               command line (standard library only)

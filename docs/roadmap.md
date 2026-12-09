@@ -78,10 +78,10 @@ over a network share).
 
 ## Work, in order
 
-- [x] **1.6.1** – the icon fix (lists older than the running version are ignored). Released.
+- [x] **1.6.1**: the icon fix (lists older than the running version are ignored). Released.
 - [x] **Repository only (no release):** the weekly List health check, the list rules in CLAUDE.md
       and the README, issue templates for suggestions and broken entries.
-- [x] **1.7.0** – released (then 1.7.1); only the SMB lock test below is still open.
+- [x] **1.7.0**: released (then 1.7.1); only the SMB lock test below is still open.
       Everything below, in small steps on `main`, tests passing after each step.
       CI builds every package on each push, so steps can be tried before the release. The
       maintainer's own machine stays on 1.6.1 until 1.7.0 is released.
@@ -102,13 +102,13 @@ over a network share).
         defined once in a `"systems"` table and a `"why"` note on entries that need explaining.
         The Python tables and the export step go. The list's minimum app version becomes 1.7.0,
         so 1.6.x apps ignore the new format and use their built-in list.
-  - [x] **GUI tests** – the headless checks used in development, made permanent.
+  - [x] **GUI tests**: the headless checks used in development, made permanent.
   - [x] **Split the command-line code** into modules in `src/emutracker/`.
   - [x] **Split the GUI** into modules.
   - [x] **Try CI's packages**, then `packaging/release.sh 1.7.0`.
   - [x] **The maintainer's NixOS config:** rename the flake input, module and file to
         `emutracker`, then update and rebuild.
-- [x] **1.8.0** – custom entries from more sites, needed by emutracker-web 0.1.0 (its step 5).
+- [x] **1.8.0**: custom entries from more sites, needed by emutracker-web 0.1.0 (its step 5).
       Core, `--add-project` and the desktop app's **+ Custom** window (Project link / Direct
       download links, checked before adding) done; released as v1.8.0. Planned as:
       `load_custom` / `add_custom_emulator` accept `"source": "gitlab"` and `"forgejo"` (with
@@ -120,7 +120,7 @@ over a network share).
       Codeberg / SourceForge entries, update every Emu Tracker using that collection to 1.8.0
       (or don't add / remove custom entries in an older one). Tests in
       `test_files.py`; the window in `test_gui.py`.
-- [x] **1.9.0** – deleting files by hand, needed by emutracker-web's Files window. Released as v1.9.0.
+- [x] **1.9.0**: deleting files by hand, needed by emutracker-web's Files window. Released as v1.9.0.
   - [x] Core: `stored_files`, `delete_file`, `delete_all` (`delete.py`; manifest and checksums
         kept in step, inside the collection lock). Tests in `test_files.py`.
   - [x] Desktop app: **Files** on each card (Show in folder, Delete, Delete all files, Delete and

@@ -1,7 +1,7 @@
-# CLAUDE.md – notes for working on Emu Tracker
+# CLAUDE.md: notes for working on Emu Tracker
 
-Emu Tracker downloads emulators, launchers and tools from their official release pages, keeps them up to
-date and archives old versions. It has a PySide6 desktop app (`emutracker_gui.py`) and a command-line
+Emu Tracker downloads the newest releases of emulators, launchers and tools from their official release
+pages and archives old versions. It collects the download files; it doesn't install or update the programs. It has a PySide6 desktop app (`emutracker_gui.py`) and a command-line
 tool (`emutracker.py`) that share one download folder; the code is in `src/emutracker/`. See `README.md` for the user-facing description.
 
 **Scope: an archival tool only.** It collects and keeps release files. Features that work on
@@ -17,12 +17,12 @@ starting work, and tick items off there as they land.
 | Path | What it is |
 |---|---|
 | `emutracker.py`, `emutracker_gui.py` | Launch files: put `src/` on the path and start `emutracker.tracker.main` / `emutracker.gui.main`. |
-| `src/emutracker/__init__.py` | `__version__` – the one place the version is set (`packaging/release.sh` changes it). |
-| `src/emutracker/tracker.py` | **The index** of the backend + CLI (**standard library only**; py7zr / 7-Zip optional): every name of the modules below, reachable as `T.<name>` and always live – reading `T.x` reads the owning module's `x`, setting `T.x` (or `mock.patch.object(T, "x")`) sets it there. Its docstring lists the modules. |
+| `src/emutracker/__init__.py` | `__version__`: the one place the version is set (`packaging/release.sh` changes it). |
+| `src/emutracker/tracker.py` | **The index** of the backend + CLI (**standard library only**; py7zr / 7-Zip optional): every name of the modules below, reachable as `T.<name>` and always live: reading `T.x` reads the owning module's `x`, setting `T.x` (or `mock.patch.object(T, "x")`) sets it there. Its docstring lists the modules. |
 | `src/emutracker/<module>.py` | The backend, one area each: `lists` (the emulator list), `folders`, `classify`, `model`, `net`, `appdata`, `thispc`, `tokens`, `logs`, `sources` (fetchers), `custom`, `files`, `download`, `unpack`, `manifest`, `process`, `verify`, `health`, `selection`, `reference`, `lock`, `delete` (an entry's files, deleting them by hand), `cli`. They refer to each other as `_module.name` (imported under underscored names, so a local variable can't hide a module); modules needed while loading are imported at the top, the rest at the end (no half-loaded modules in import cycles). A module that patches a whole stdlib module for a test must target the owner (e.g. `sys.modules["emutracker.unpack"].tarfile`). |
 | `src/emutracker/gui.py` | **The index** of the app (same as `tracker.py`: `G.<name>` is live, and setting it sets it in the owning module). Its docstring lists the modules. |
 | `src/emutracker/app/<module>.py` | The app, one part each: `base`, `dialogs`, `config` (`Config`, `set_data_dirs`, `CONFIG_DIR`...), `entry`, `store` (`ReleaseStore`), `ondisk`, `bridge` (Qt signals from threads), `worker` (`Worker`: fetches, downloads, icons), `theme` (colours, stylesheet, icons, widget helpers), `card` (`Card`), `listpage`, `settings` (`SettingsPage`), `panel` (`BottomPanel`), `notes`, `followpage` (`FollowPage`: the Follow tab), `filesdialog` (`FilesDialog`: the card's Files), `customdialog`, `window` (`MainWindow`, `main`). Each imports `tracker as T`. |
-| `definitions/emulators.json` | **The emulator list – the one place entries are written** (loaded by `T.load_builtin_definitions`; system codes in its `"systems"` table; `"why"` = maintainer notes). Edit by hand, then `python3 scripts/format_list.py`. The app downloads it daily from the GitHub repo (`APP_REPO`) and validates it entry by entry (`T.validate_definition`). |
+| `definitions/emulators.json` | **The emulator list: the one place entries are written** (loaded by `T.load_builtin_definitions`; system codes in its `"systems"` table; `"why"` = maintainer notes). Edit by hand, then `python3 scripts/format_list.py`. The app downloads it daily from the GitHub repo (`APP_REPO`) and validates it entry by entry (`T.validate_definition`). |
 | `assets/` | App icon (made by `packaging/make_icons.py` from `logo-source.jpeg`), hicolor sizes, Russo One font (OFL), `trivia.txt` (banner facts). |
 | `packaging/` | `linux/install.sh` (shared layout), `nix/package.nix`, `deb/build.sh`, `arch/PKGBUILD` + `build.sh`, `rpm/` (spec + `build.sh`, Fedora container), `appimage/` (PyInstaller in an Ubuntu 22.04 container), `pyinstaller/` (spec + pinned requirements), `windows/build.ps1`, `macos/build.sh`. See `packaging/README.md`. |
 | `.github/workflows/build.yml` | Builds every package on push to `main`; a `v*` tag also publishes a GitHub Release. |
@@ -34,9 +34,9 @@ starting work, and tick items off there as they land.
 - **Running a development build on the maintainer's machine:** give it throwaway folders
   (`XDG_CONFIG_HOME=/tmp/x/cfg XDG_CACHE_HOME=/tmp/x/cache python3 emutracker_gui.py`). From 1.7.0
   the app moves `~/.config/emu-tracker` to `~/.config/emutracker` on its first start
-  (`upgrade_app_dirs`, called by the app's and the CLI's `main()` – not for `--version` / `--help`), so a development build would take the settings away from an installed
+  (`upgrade_app_dirs`, called by the app's and the CLI's `main()`, not for `--version` / `--help`), so a development build would take the settings away from an installed
   1.6.x. The tests get throwaway folders automatically (`tests/_isolate.py`, imported first by
-  every test module – keep that in new test files).
+  every test module; keep that in new test files).
 - Unit tests (standard library `unittest`, no extra packages): `python3 -m unittest discover -s tests`.
   They run in a second or two, offline, in temporary folders. Run them before reporting a change,
   and add a test with a fix where one fits:
@@ -54,7 +54,7 @@ starting work, and tick items off there as they land.
     dropped connections, checksums.
   Also run them on Python 3.10 (see the syntax check below):
   `podman run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/src:ro,Z" -w /src docker.io/library/python:3.10-slim python -m unittest discover -s tests`
-- GUI tests: `tests/test_gui.py` (offscreen Qt, no network; skipped without PySide6 – on NixOS run the
+- GUI tests: `tests/test_gui.py` (offscreen Qt, no network; skipped without PySide6; on NixOS run the
   tests with `nix develop -c python3 -m unittest discover -s tests`). Add to it for GUI changes. How it works:
   - Run the GUI with `QT_QPA_PLATFORM=offscreen` and **temporary** `XDG_CONFIG_HOME` / `XDG_CACHE_HOME`
     so the real settings and cache are untouched; drive it from Python (click buttons, call methods),
@@ -68,7 +68,7 @@ starting work, and tick items off there as they land.
     `debian:trixie`, `archlinux:latest`, `fedora:latest` and `opensuse/tumbleweed` for the `.rpm`,
     `debian:12` for the AppImage).
 - Syntax check: `python3 -c "import ast; ast.parse(open('src/emutracker/gui.py').read())"`.
-  The AppImage is built with **Python 3.10** (Ubuntu 22.04), so newer syntax breaks only that build –
+  The AppImage is built with **Python 3.10** (Ubuntu 22.04), so newer syntax breaks only that build,
   e.g. reusing the f-string's own quotes inside `{}` (`f"{C["x"]}"`, 3.12+). Check with:
   `podman run --rm -v "$PWD:/src:ro,Z" docker.io/library/python:3.10-slim python -c "import ast; ast.parse(open('/src/src/emutracker/gui.py').read())"`
 - CI lint: `actionlint .github/workflows/build.yml`.
@@ -117,7 +117,7 @@ starting work, and tick items off there as they land.
 - Releases: `packaging/release.sh X.Y.Z` (sets `__version__`, stamps the list, runs the tests,
   commits "Version X.Y.Z" and tags vX.Y.Z), then the maintainer runs the push command it prints.
   Version numbers: patch = fixes; minor = features, list-format or folder changes; major = breaks
-  existing setups (docs/roadmap.md). Don't use GitHub's "Create a new release" button – the
+  existing setups (docs/roadmap.md). Don't use GitHub's "Create a new release" button: the
   workflow creates the release and would fail if it already exists.
 - Explain things plainly; the maintainer isn't a Python/Qt specialist. Test before reporting, say
   what was and wasn't tested, and give exact commands to run.
@@ -126,8 +126,8 @@ starting work, and tick items off there as they land.
 
 - **Downloads**: `T.process(cfg, base, oses, formats, nightly, force, dry_run, rel=..., only={names},
   progress_cls=...)`. The GUI always passes `only=` (exact files) and its own progress class, which
-  also implements pause (raises `DownloadInterrupted` – partial file kept) and cancel (raises
-  `JobCancelled` – partial file deleted). Hand-picked files only retire older files of the same
+  also implements pause (raises `DownloadInterrupted`: partial file kept) and cancel (raises
+  `JobCancelled`: partial file deleted). Hand-picked files only retire older files of the same
   slot and CPU type.
 - **Following** (1.9.0+): the Follow tab (`FollowPage`, like the web UI's Follow page, with a save
   bar) sets `cfg["followed"]` (entry ids; `None` until `start_following` fills it on the first
@@ -176,7 +176,7 @@ starting work, and tick items off there as they land.
   frozen / python + script). A folder that isn't there at start: `check_data_folder()` (retry /
   this computer for this run = `T.DATA_FALLBACK` / quit); the CLI stops. Two computers on one
   folder: last save wins. Tests: `tests/test_data_location.py`.
-- **Networking**: `T.prefer_ipv4()` (app at import, CLI in `main()`) sorts IPv4 addresses first –
+- **Networking**: `T.prefer_ipv4()` (app at import, CLI in `main()`) sorts IPv4 addresses first:
   Python otherwise stalls on networks with a broken IPv6 route.
 - **Shared by app and CLI** (in `tracker.py`): `best_for_this_pc` / `linux_distro` /
   `HOST_OS` (`--this-pc`), `add_custom_emulator` / `github_repo` (`--add-github`, `--add-link`),
@@ -188,7 +188,7 @@ starting work, and tick items off there as they land.
   `--only` keys are checked after custom emulators load (`--list-keys` lists them).
 - **Release notes**: GitHub / Forgejo / GitLab fetchers fill `Release.notes` (cut at
   `NOTES_LIMIT`), `.date` and `.url`; other sources leave them empty. `NotesDialog` shows them
-  (`notes_markdown` keeps GitHub-style single line breaks and turns HTML into Markdown – Qt's
+  (`notes_markdown` keeps GitHub-style single line breaks and turns HTML into Markdown; Qt's
   Markdown reader drops most of a document containing raw HTML, e.g. gopher64's itch.io badge;
   `scroll_to_changelog` opens at a later "What's Changed" heading); without notes, **Notes** opens the page.
   A GitHub release's date is the newest of publish date and file uploads (rolling tags).
@@ -241,11 +241,11 @@ starting work, and tick items off there as they land.
 
 ## Open issues
 
-1. **AppImage: .7z downloads marked failed** – fixed in v1.1.1 (see *Other programs* above).
+1. **AppImage: .7z downloads marked failed**: fixed in v1.1.1 (see *Other programs* above).
    Cause: PyInstaller sets `LD_LIBRARY_PATH` to the bundle, so the system's 7-Zip (newer than the
    bundle's Ubuntu 22.04 `libstdc++`) didn't start: `CXXABI_1.3.15 not found`. The downloads were
    fine; only the check failed. Without 7-Zip, py7zr checks them (some methods only get a note).
-2. **File picker isn't the desktop's own on Arch** – fixed in v1.1.0 (see *File dialogs* above).
+2. **File picker isn't the desktop's own on Arch**: fixed in v1.1.0 (see *File dialogs* above).
    Cause found on the maintainer's KDE/Wayland PC: `~/.profile` sets `QT_QPA_PLATFORMTHEME=qt5ct`;
    the old code kept it, Qt 6 can't load it, and the AppImage has no `kde` plugin to fall back on.
 
