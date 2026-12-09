@@ -49,6 +49,24 @@ class WriteSafely(TempFolder):
         self.assertEqual(p.read_text(encoding="utf-8"), "good")
         self.assertEqual(sorted(x.name for x in self.dir.iterdir()), ["a.json"])
 
+    @unittest.skipIf(os.name == "nt", "no file modes on Windows")
+    def test_private_from_the_start(self):
+        # the token must never sit in a file others can read, not even the temporary one
+        modes, real_fsync = [], os.fsync
+        common = sys.modules["emutracker.common"]
+
+        def fsync(fd):
+            modes.append(os.fstat(fd).st_mode & 0o777)
+            real_fsync(fd)
+        old = os.umask(0o022)
+        try:
+            with mock.patch.object(common.os, "fsync", fsync):
+                T.write_safely(self.dir / "token.txt", "secret", private=True)
+        finally:
+            os.umask(old)
+        self.assertEqual(modes, [0o600])
+        self.assertEqual(os.stat(self.dir / "token.txt").st_mode & 0o777, 0o600)
+
     def test_makes_the_folder(self):
         T.write_safely(self.dir / "new" / "a.txt", "x")
         self.assertTrue((self.dir / "new" / "a.txt").is_file())
@@ -608,6 +626,25 @@ class DeleteFiles(OtherProgram, TempFolder):
                                                               "Windows/pcsx2-v2.4.7z", True))
         self.assertEqual(got.size, 15 + 7 + 20 + 30)
         self.assertTrue(T.stored_files(self.root / "Nothing").empty)
+
+    def test_a_programs_own_archive_folder_is_left_alone(self):
+        # a program that ships an _archive folder of its own, unpacked here and in an archived copy
+        mine = self.emu / "Windows" / "pcsx2-v2.6" / "_archive"
+        mine.mkdir()
+        (mine / "v1__data.bin").write_bytes(b"x" * 3)
+        old_unpacked = self.emu / "Windows" / "_archive" / "v2.5__pcsx2-v2.5" / "_archive"
+        old_unpacked.mkdir(parents=True)
+        (old_unpacked / "v1__data.bin").write_bytes(b"y" * 3)
+        self.assertEqual(T.archive_folders(self.emu), [self.emu / "Windows" / "_archive"])
+        listed = [f.path for _, fs in T.stored_files(self.emu).older for f in fs]
+        self.assertFalse(any("data.bin" in p for p in listed), listed)
+        with self.assertRaises(FileNotFoundError):
+            T.delete_file(self.root, self.emu, "Windows/pcsx2-v2.6/_archive/v1__data.bin")
+        with mock.patch("builtins.print"):
+            T.trim_archives(self.root, keep=1)
+        self.assertTrue((mine / "v1__data.bin").exists())                  # trimming left it too
+        self.assertTrue((old_unpacked / "v1__data.bin").exists())
+        self.assertFalse((self.emu / "Windows" / "_archive" / "v2.4__pcsx2-v2.4.7z").exists())
 
     def test_delete_an_older_version(self):
         f = T.delete_file(self.root, self.emu, "Windows/_archive/v2.4__pcsx2-v2.4.7z")

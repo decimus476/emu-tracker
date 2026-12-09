@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 {
   description = "Emu Tracker: download emulator releases from their official pages and archive old versions";
 

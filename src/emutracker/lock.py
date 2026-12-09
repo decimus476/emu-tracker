@@ -49,7 +49,10 @@ class CollectionLock:
     """The lock described above, shared by everything in this program. The app runs several
     jobs at once: the first one to start takes the lock, the last one to finish gives it back,
     so an open but idle window never holds up a scheduled run.
-        with COLLECTION_LOCK.hold(root): ...     # raises FolderBusy if another copy has it"""
+        with COLLECTION_LOCK.hold(root): ...     # raises FolderBusy if another copy has it
+    One lock per program, not per folder: while it's held, a hold on another root only counts
+    as one more user. The app and the command line always lock the emulators folder (root),
+    so they still keep apart, also when launchers or tools have folders of their own."""
     def __init__(self):
         self._guard = threading.Lock()
         self._users = 0

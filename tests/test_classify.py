@@ -250,6 +250,9 @@ class Definitions(unittest.TestCase):
         cases = [
             ({**self.good, "nonsense": 1}, "unknown keys"),
             ({**self.good, "name": " "}, "no name"),
+            ({**self.good, "name": "../../outside"}, "bad name"),     # names become folder names
+            ({**self.good, "name": ".."}, "bad name"),
+            ({**self.good, "name": "_archive"}, "bad name"),
             ({**self.good, "source": "ftp"}, "unknown source"),
             ({**self.good, "icon": "http://example.org/a.png"}, "https://"),
             ({**self.good, "exclude": "("}, "bad pattern"),
@@ -338,6 +341,20 @@ class Versions(unittest.TestCase):
         self.assertEqual(T.version_tuple("v1.10.2"), (1, 10, 2))
         self.assertGreater(T.version_tuple("1.10.0"), T.version_tuple("1.9.9"))
         self.assertEqual(T.version_tuple(""), ())
+
+
+class ForgejoNotesLinks(unittest.TestCase):
+    """A Forgejo release with no attached files: its download links come from the notes,
+    https only (a plain http:// link could be changed on the way)."""
+    def test_https_links_only(self):
+        rel = {"tag_name": "v1.0", "name": "v1.0", "assets": [], "published_at": "2026-11-01T00:00:00Z",
+               "html_url": "https://codeberg.org/o/r/releases/tag/v1.0",
+               "body": "Get it: https://example.org/dl/app-1.0-linux-x86_64.AppImage and "
+                       "http://example.org/dl/app-1.0-windows-x64.zip"}
+        with mock.patch.object(T, "get_json", return_value=rel):
+            got = T.fetch_forgejo({"name": "App", "source": "forgejo", "host": "https://codeberg.org",
+                                   "repo": "o/r"}, False)
+        self.assertEqual([a.url for a in got.assets], ["https://example.org/dl/app-1.0-linux-x86_64.AppImage"])
 
 
 if __name__ == "__main__":

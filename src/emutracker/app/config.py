@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 
@@ -96,13 +95,7 @@ class Config(dict):
         data = dict(self)
         if T.token_kept_apart():         # settings on a drive or NAS, token kept on this computer
             data.pop("token", None)      # (in github_token.txt only)
-        tmp = CONFIG_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        try:
-            os.chmod(tmp, 0o600)         # holds the GitHub token (no effect on Windows)
-        except OSError:
-            pass
-        tmp.replace(CONFIG_FILE)
+        T.write_safely(CONFIG_FILE, json.dumps(data, indent=2), private=True)   # holds the GitHub token
 
     @property
     def chosen(self):

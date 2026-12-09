@@ -313,6 +313,8 @@ class MainWindow(QMainWindow):
         for row in self.bottom.jobs.values():
             row.recolor()
         self.settings_page.recolor()
+        if self.follow_page:
+            self.follow_page.recolor()
 
     def set_option(self, key, value):
         """Save one setting and apply it straight away."""
@@ -775,8 +777,7 @@ class MainWindow(QMainWindow):
         added, changed = self._apply_definitions(data)
         if added or changed:
             try:
-                _config.CACHE_DIR.mkdir(parents=True, exist_ok=True)
-                _config.DEFS_CACHE.write_text(json.dumps(data), encoding="utf-8")
+                T.write_safely(_config.DEFS_CACHE, json.dumps(data))
             except OSError:
                 pass
             self.statusBar().showMessage(f"Emulator list updated: {len(added)} new, {len(changed)} changed.", 15000)
@@ -881,17 +882,20 @@ class MainWindow(QMainWindow):
                                     "finish (or cancel it), then delete.")
             return
         root, folder = self.cfg.root, entry.folder(self.cfg.root)
+        gone = []                               # what was deleted, also when one fails part-way
         try:
             if paths is None:
                 gone = T.delete_all(root, folder).files
             else:
-                gone = [T.delete_file(root, folder, p) for p in paths]
+                for p in paths:
+                    gone.append(T.delete_file(root, folder, p))
         except T.FolderBusy as e:
-            QMessageBox.warning(parent, _base.APP_NAME, f"Nothing was deleted: {e}.")
-            return
+            if not gone:
+                QMessageBox.warning(parent, _base.APP_NAME, f"Nothing was deleted: {e}.")
+                return
+            QMessageBox.warning(parent, _base.APP_NAME, f"Couldn't delete everything: {e}.")
         except OSError as e:
             QMessageBox.warning(parent, _base.APP_NAME, f"Couldn't delete everything: {e}")
-            gone = []
         freed = sum(f.size for f in gone)
         print(f"Deleted {len(gone)} file(s) of {entry.name} by hand, freed {T.human(freed)}")     # Activity log
         self.statusBar().showMessage(f"Deleted {len(gone)} file(s) of {entry.name}, freed {T.human(freed)}", 10000)

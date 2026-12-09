@@ -348,6 +348,9 @@ def main():
                         ("tool", args.tools_dir)):
         path = Path(given).expanduser().resolve() if given else \
             None if args.dir else _appdata.app_folder_setting(_folders.FOLDER_SETTINGS[kind])
+        if path and not given and not path.is_dir():     # set in the app; e.g. a drive that isn't mounted
+            ap.error(f"the app's {kind}s folder {path} isn't there (is the drive connected?). "
+                     f"Connect it, or choose a folder with --{kind}s-dir.")
         if path:
             own[kind] = path
             print(f"{({'emulator': 'Emulators', 'launcher': 'Launchers', 'tool': 'Tools'})[kind]} folder: {path}")

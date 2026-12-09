@@ -167,6 +167,25 @@ class Gui(unittest.TestCase):
         self.addCleanup(lambda: (TH.apply_theme("snes"), self.app.setStyleSheet(TH.stylesheet(*TH.pick_font()))))
         self.assertIn(f"background: {faces['face_purple']}", self.app.styleSheet().split('[face="purple"]')[1][:80])
 
+    def test_follow_tab_chips_take_the_new_theme(self):
+        from emutracker.app import theme as TH
+        w = self.window()
+        page = w.follow_page
+        w.worker.projects["emulator:dolphin"] = {"archived": True, "checked": time.time()}
+        page.update_status("emulator:dolphin")
+
+        def chip_style():
+            t = page.tables["emulator"]
+            row = next(r for r in range(t.rowCount()) if t.item(r, 0).data(Qt.UserRole) == "emulator:dolphin")
+            labels = [lab for lab in t.cellWidget(row, 3).findChildren(QLabel) if lab.text() == "ARCHIVED"]
+            return labels[0].styleSheet()
+        old = TH.C["dpad"]
+        self.assertIn(f"background:{old}", chip_style())
+        w.switch_theme("xbox")
+        self.addCleanup(lambda: (TH.apply_theme("snes"), self.app.setStyleSheet(TH.stylesheet(*TH.pick_font()))))
+        self.assertNotEqual(TH.C["dpad"], old)
+        self.assertIn(f"background:{TH.C['dpad']}", chip_style())
+
     def test_app_data_moves_and_comes_back(self):
         nas = self.tmp / "nas"
         w = self.window()
@@ -377,6 +396,18 @@ class Gui(unittest.TestCase):
         self.assertFalse(folder.exists())
         self.assertNotIn("emulator:gearboy", w.cfg["followed"])
         self.assertFalse(card.isVisibleTo(w.pages["emulator"]))
+
+    def test_delete_counts_what_went_before_an_error(self):
+        w, card, folder, dlg, asked = self.files_window()
+        real = T.delete_file
+
+        def second_fails(root, f, path):
+            if "_archive" in path:
+                raise PermissionError(13, "Permission denied")
+            return real(root, f, path)
+        with mock.patch.object(T, "delete_file", second_fails):
+            w.delete_files(card.entry, ["Windows/gearboy-3.7.zip", "Windows/_archive/3.6__gearboy-3.6.zip"])
+        self.assertIn("Deleted 1 file(s) of Gearboy", w.statusBar().currentMessage())
 
     def test_no_deleting_while_downloading(self):
         w, card, folder, dlg, asked = self.files_window()

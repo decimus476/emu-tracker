@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Build the Windows app.
 # Run from the project folder, with Python 3.10+ installed (python.org, or the py launcher):
 #   powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1

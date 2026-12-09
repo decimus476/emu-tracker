@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Install Emu Tracker's files into a package root (used by the .deb, .rpm, Arch and Nix builds).
 #
 #   packaging/linux/install.sh DESTDIR [PREFIX]      PREFIX defaults to /usr

@@ -321,6 +321,15 @@ class FollowPage(QWidget):
                         t.setCellWidget(r, 3, self.status_chip(entry))
                     return
 
+    def recolor(self):
+        """A new theme: the Status chips took their colours when they were made."""
+        for kind, t in self.tables.items():
+            by_id = {e.id: e for e in self.entries(kind)}
+            for r in range(t.rowCount()):
+                entry = by_id.get(t.item(r, 0).data(Qt.UserRole))
+                if entry:
+                    t.setCellWidget(r, 3, self.status_chip(entry))
+
     def load(self):
         """Show the saved choices (also Discard changes)."""
         cfg = self.app.cfg

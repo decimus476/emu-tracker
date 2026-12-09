@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Makes a release, all but the push:
 #
 #     packaging/release.sh 1.7.0

@@ -181,7 +181,15 @@ def trim_archives(root, keep=None, dry_run=False):
     tools (it otherwise only runs when another old version is archived).
     Returns (versions, bytes) freed."""
     versions = freed = 0
-    for arch in sorted(a for base in _folders.all_folders(root, outermost=True) for a in base.rglob("_archive")):
+    ours = {}                       # entry folder -> its own _archive folders (_delete.archive_folders)
+    for base, arch in sorted((base, a) for base in _folders.all_folders(root, outermost=True)
+                             for a in base.rglob("_archive")):
+        if arch.parent != base:     # (an _archive beside the entries holds whole old folders)
+            entry = base / arch.relative_to(base).parts[0]
+            if entry not in ours:
+                ours[entry] = set(_delete.archive_folders(entry))
+            if arch not in ours[entry]:
+                continue            # came with a program: not Emu Tracker's to trim
         if arch.is_dir() and not arch.is_symlink():
             gone = prune_archive(arch, keep, dry_run)
             versions += len(gone)
@@ -212,4 +220,4 @@ def show_usage(root):
     print(f"{'All':<{width}}  {human(cur):>10}  {human(arch) if arch else '-':>12}  {human(cur + arch):>10}")
 
 
-from . import classify as _classify, common as _common, download as _download, folders as _folders, logs as _logs, unpack as _unpack  # noqa: E402,F401  (used inside functions; imported last)
+from . import classify as _classify, common as _common, delete as _delete, download as _download, folders as _folders, logs as _logs, unpack as _unpack  # noqa: E402,F401  (used inside functions; imported last)

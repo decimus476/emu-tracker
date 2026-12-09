@@ -136,6 +136,8 @@ def validate_definition(cfg):
         return "unknown keys: " + ", ".join(sorted(unknown))
     if not isinstance(cfg.get("name"), str) or not cfg["name"].strip():
         return "no name"
+    if (problem := _custom.name_problem(cfg["name"])):      # it becomes a folder name
+        return f"bad name: {problem}"
     if cfg.get("source") not in _sources.FETCHERS:
         return f"unknown source {cfg.get('source')!r}"
     if not all(_plain(v) for v in cfg.values()):
@@ -272,4 +274,4 @@ def apply_definitions(data):
     return added, changed, problems
 
 
-from . import appdata as _appdata, common as _common, folders as _folders, net as _net, sources as _sources, thispc as _thispc  # noqa: E402,F401  (used inside functions; imported last)
+from . import appdata as _appdata, common as _common, custom as _custom, folders as _folders, net as _net, sources as _sources, thispc as _thispc  # noqa: E402,F401  (used inside functions; imported last)

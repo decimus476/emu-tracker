@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Build a native .deb (Architecture: all - pure Python, uses Debian's own PySide6).
 # Needs: dpkg-deb (on NixOS: nix-shell -p dpkg --run packaging/deb/build.sh)
 # Runs on: Debian 13 (trixie) or newer, Ubuntu 24.10 or newer - the first releases with PySide6.

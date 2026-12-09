@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Build the macOS app (UNTESTED until it runs on a Mac / GitHub Actions).
 # Run from the project folder on a Mac with Python 3.12 (python.org or Homebrew):
 #   sh packaging/macos/build.sh

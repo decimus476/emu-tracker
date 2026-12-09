@@ -66,10 +66,7 @@ class Worker:
             self.projects[entry.id] = {"archived": archived, "checked": time.time()}
             snapshot = json.dumps(self.projects)
         try:
-            _config.CACHE_DIR.mkdir(parents=True, exist_ok=True)
-            tmp = _config.PROJECT_CACHE.with_suffix(".tmp")
-            tmp.write_text(snapshot, encoding="utf-8")
-            tmp.replace(_config.PROJECT_CACHE)
+            T.write_safely(_config.PROJECT_CACHE, snapshot)
         except OSError:
             pass
 
@@ -390,12 +387,12 @@ class Worker:
             if data:
                 path.write_bytes(data)
                 miss.unlink(missing_ok=True)
-                src.write_text(tag, encoding="utf-8")
+                T.write_safely(src, tag)
                 self.bridge.icon_ready.emit(entry.id, data)
             elif not transient:
                 path.unlink(missing_ok=True)
                 miss.touch()
-                src.write_text(tag, encoding="utf-8")
+                T.write_safely(src, tag)
         except OSError:
             pass
 

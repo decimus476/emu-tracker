@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Build a portable AppImage inside an Ubuntu 22.04 container (old glibc = runs on most distros).
 #   packaging/appimage/build.sh            needs podman (or docker: CONTAINER=docker)
 # Output: dist/Emu_Tracker-<version>-x86_64.AppImage

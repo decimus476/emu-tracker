@@ -27,7 +27,7 @@ Notes
 
 ## Releases and the online emulator list
 
-The app checks this GitHub repository (`APP_REPO` in `src/emutracker/tracker.py`) for two things.
+The app checks this GitHub repository (`APP_REPO` in `src/emutracker/thispc.py`) for two things.
 
 **Making a release.** One command sets the version, stamps the emulator list, runs the tests,
 commits and tags; then push what it prints:
@@ -56,8 +56,11 @@ python3 scripts/format_list.py
 ```
 
 It is plain JSON, checked entry by entry (known keys and sources only, https links only); it can
-add or change entries, not remove them. Apps older than its `"app_version"` (stamped by
-`release.sh`) keep their own list; raise `"min_app_version"` if a change needs a newer app.
+add or change entries, not remove them. Apps newer than its `"app_version"` (stamped by
+`release.sh`) keep their own built-in list, which is at least as new; apps from
+`"min_app_version"` up to that version use it. Raise `"min_app_version"` if a change needs a
+newer app.
 
 **Forks:** set `APP_REPO = "owner/repo"` to your own repository, so update checks and the
-emulator list come from there.
+emulator list come from there (or, to try it without changing the code, set the
+`EMUTRACKER_REPO` environment variable to `owner/repo`).

@@ -112,7 +112,7 @@ def write_systems_file(root, selected, sel):
     # names ignore case, so writing "emulators.txt" would keep the old capital E.
     if OLD_SYSTEMS_FILE in os.listdir(root):
         (root / OLD_SYSTEMS_FILE).unlink()
-    (root / SYSTEMS_FILE).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    _common.write_safely(root / SYSTEMS_FILE, "\n".join(lines) + "\n")
 
 
 def _side_tables(root, kind, side, chosen, width):

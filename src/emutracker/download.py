@@ -347,7 +347,8 @@ def download_part(asset, dest_dir, progress):
     changed file comes back whole). With neither a signature nor an ETag / Last-Modified
     there's no way to tell, so it starts again from zero.
 
-    Checks once the file is complete, in order: not a web page, size = announced size,
+    Checks once the file is complete, in order: not a web page, size = the size the server
+    sent (Content-Length; the host's announced size when it sent none),
     the host's checksum when it gives one (GitHub SHA-256, SourceForge MD5), and archive
     integrity (.zip / .7z / .tar.*). A failed check deletes the .part file and raises."""
     dest_dir.mkdir(parents=True, exist_ok=True)

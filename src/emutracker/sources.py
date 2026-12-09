@@ -193,8 +193,8 @@ def fetch_forgejo(cfg, nightly):
 
     items = [{"name": a["name"], "url": a["browser_download_url"], "size": a.get("size", 0)}
              for a in rel.get("assets", [])]
-    if not items:   # some projects only list files as links in the release notes
-        urls = re.findall(r"https?://[^\s)\]\"'<>]+\.(?:AppImage|deb|rpm|zip|7z|dmg|apk|tar\.(?:gz|xz|zst))",
+    if not items:   # some projects only list files as links in the release notes (https only)
+        urls = re.findall(r"https://[^\s)\]\"'<>]+\.(?:AppImage|deb|rpm|zip|7z|dmg|apk|tar\.(?:gz|xz|zst))",
                           rel.get("body") or "")
         items = [{"name": urllib.parse.unquote(u.rsplit("/", 1)[-1]), "url": u} for u in dict.fromkeys(urls)]
 

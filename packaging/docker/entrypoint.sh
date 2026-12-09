@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Starts emutracker.py on /data as the user PUID:PGID (so the files on your share belong to
 # you, not root). Any arguments are passed on, e.g. --select (first run), --check, --list.
 set -eu

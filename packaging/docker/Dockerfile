@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Emu Tracker's command line in a container, for servers and NAS boxes (Unraid, Synology,
 # TrueNAS, any Docker or Podman host). Run on a schedule; see packaging/docker/README.md.
 #

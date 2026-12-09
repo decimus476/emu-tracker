@@ -87,7 +87,7 @@ def _verify_all(root, kinds):
                 n_ok += 1
         _record_checksums(emu_dir, found)
         # archived files: checksums.sha256 in each _archive folder
-        for arch in sorted(d for d in emu_dir.rglob("_archive") if d.is_dir()):
+        for arch in _delete.archive_folders(emu_dir):
             sums, new = _files.read_sums(arch), {}
             for name in sorted(set(sums) - {f.name for f in arch.iterdir()}):
                 missing += 1
@@ -129,4 +129,4 @@ def _verify_all(root, kinds):
     return not problems
 
 
-from . import download as _download, files as _files, folders as _folders, lock as _lock, logs as _logs, manifest as _manifest  # noqa: E402,F401  (used inside functions; imported last)
+from . import delete as _delete, download as _download, files as _files, folders as _folders, lock as _lock, logs as _logs, manifest as _manifest  # noqa: E402,F401  (used inside functions; imported last)

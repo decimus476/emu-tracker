@@ -1,4 +1,5 @@
 # -*- mode: python -*-
+# SPDX-License-Identifier: GPL-3.0-or-later
 # PyInstaller spec shared by the AppImage, Windows and macOS builds.
 #   pyinstaller packaging/pyinstaller/emutracker.spec
 # Output: dist/emutracker/ (a folder with the program and Qt), plus "Emu Tracker.app" on macOS.

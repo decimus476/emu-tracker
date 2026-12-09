@@ -19,10 +19,10 @@ starting work, and tick items off there as they land.
 | `emutracker.py`, `emutracker_gui.py` | Launch files: put `src/` on the path and start `emutracker.tracker.main` / `emutracker.gui.main`. |
 | `src/emutracker/__init__.py` | `__version__`: the one place the version is set (`packaging/release.sh` changes it). |
 | `src/emutracker/tracker.py` | **The index** of the backend + CLI (**standard library only**; py7zr / 7-Zip optional): every name of the modules below, reachable as `T.<name>` and always live: reading `T.x` reads the owning module's `x`, setting `T.x` (or `mock.patch.object(T, "x")`) sets it there. Its docstring lists the modules. |
-| `src/emutracker/<module>.py` | The backend, one area each: `lists` (the emulator list), `folders`, `classify`, `model`, `net`, `appdata`, `thispc`, `tokens`, `logs`, `sources` (fetchers), `custom`, `files`, `download`, `unpack`, `manifest`, `process`, `verify`, `health`, `selection`, `reference`, `lock`, `delete` (an entry's files, deleting them by hand), `cli`. They refer to each other as `_module.name` (imported under underscored names, so a local variable can't hide a module); modules needed while loading are imported at the top, the rest at the end (no half-loaded modules in import cycles). A module that patches a whole stdlib module for a test must target the owner (e.g. `sys.modules["emutracker.unpack"].tarfile`). |
+| `src/emutracker/<module>.py` | The backend, one area each: `lists` (the emulator list), `folders`, `classify`, `model`, `net`, `appdata`, `thispc`, `tokens`, `logs`, `common` (`write_safely`, shared constants), `sources` (fetchers), `custom`, `files`, `download`, `unpack`, `manifest`, `process`, `verify`, `health`, `selection`, `reference`, `lock`, `delete` (an entry's files, deleting them by hand), `cli`. They refer to each other as `_module.name` (imported under underscored names, so a local variable can't hide a module); modules needed while loading are imported at the top, the rest at the end (no half-loaded modules in import cycles). A module that patches a whole stdlib module for a test must target the owner (e.g. `sys.modules["emutracker.unpack"].tarfile`). |
 | `src/emutracker/gui.py` | **The index** of the app (same as `tracker.py`: `G.<name>` is live, and setting it sets it in the owning module). Its docstring lists the modules. |
 | `src/emutracker/app/<module>.py` | The app, one part each: `base`, `dialogs`, `config` (`Config`, `set_data_dirs`, `CONFIG_DIR`...), `entry`, `store` (`ReleaseStore`), `ondisk`, `bridge` (Qt signals from threads), `worker` (`Worker`: fetches, downloads, icons), `theme` (colours, stylesheet, icons, widget helpers), `card` (`Card`), `listpage`, `settings` (`SettingsPage`), `panel` (`BottomPanel`), `notes`, `followpage` (`FollowPage`: the Follow tab), `filesdialog` (`FilesDialog`: the card's Files), `customdialog`, `window` (`MainWindow`, `main`). Each imports `tracker as T`. |
-| `definitions/emulators.json` | **The emulator list: the one place entries are written** (loaded by `T.load_builtin_definitions`; system codes in its `"systems"` table; `"why"` = maintainer notes). Edit by hand, then `python3 scripts/format_list.py`. The app downloads it daily from the GitHub repo (`APP_REPO`) and validates it entry by entry (`T.validate_definition`). |
+| `definitions/emulators.json` | **The emulator list: the one place entries are written** (loaded by `T.load_builtin_definitions`; system codes in its `"systems"` table; `"why"` = maintainer notes). Edit by hand, then `python3 scripts/format_list.py`. The app downloads it daily from the GitHub repo (`APP_REPO`) and validates it entry by entry (`T.validate_definition`: known keys and sources, https links, and names that work as folder names, as custom entries' do). |
 | `assets/` | App icon (made by `packaging/make_icons.py` from `logo-source.jpeg`), hicolor sizes, Russo One font (OFL), `trivia.txt` (banner facts). |
 | `packaging/` | `linux/install.sh` (shared layout), `nix/package.nix`, `deb/build.sh`, `arch/PKGBUILD` + `build.sh`, `rpm/` (spec + `build.sh`, Fedora container), `appimage/` (PyInstaller in an Ubuntu 22.04 container), `pyinstaller/` (spec + pinned requirements), `windows/build.ps1`, `macos/build.sh`. See `packaging/README.md`. |
 | `.github/workflows/build.yml` | Builds every package on push to `main`; a `v*` tag also publishes a GitHub Release. |
@@ -34,7 +34,7 @@ starting work, and tick items off there as they land.
 - **Running a development build on the maintainer's machine:** give it throwaway folders
   (`XDG_CONFIG_HOME=/tmp/x/cfg XDG_CACHE_HOME=/tmp/x/cache python3 emutracker_gui.py`). From 1.7.0
   the app moves `~/.config/emu-tracker` to `~/.config/emutracker` on its first start
-  (`upgrade_app_dirs`, called by the app's and the CLI's `main()`, not for `--version` / `--help`), so a development build would take the settings away from an installed
+  (`upgrade_app_dirs`, called by the app's and the CLI's `main()`, not for `--help` or the app's `--version`), so a development build would take the settings away from an installed
   1.6.x. The tests get throwaway folders automatically (`tests/_isolate.py`, imported first by
   every test module; keep that in new test files).
 - Unit tests (standard library `unittest`, no extra packages): `python3 -m unittest discover -s tests`.
@@ -100,7 +100,8 @@ starting work, and tick items off there as they land.
 - The version is `__version__` in `src/emutracker/__init__.py` (the CLI reads it through
   `T.app_version()`; packaging through `packaging/version.sh`). `packaging/release.sh` raises it.
   `APP_REPO` (`decimus476/emutracker`; the repository was `emu-tracker` before 1.7.1, and GitHub
-  redirects the old address) lives in `thispc.py`.
+  redirects the old address) lives in `thispc.py`; the `EMUTRACKER_REPO` environment variable
+  overrides it (`app_repo()`), for testing a fork without changing the code.
 - Names: the command, packages, app ID, desktop file, icon and settings folders are `emutracker`
   (`emu-tracker` before 1.7.0; packages declare that they replace it). The display name is
   "Emu Tracker".
@@ -194,7 +195,8 @@ starting work, and tick items off there as they land.
   `scroll_to_changelog` opens at a later "What's Changed" heading); without notes, **Notes** opens the page.
   A GitHub release's date is the newest of publish date and file uploads (rolling tags).
 - **Deleting files** (1.9.0+): `T.stored_files(folder)` lists an entry's files (current per channel
-  from `manifest.json`, older ones from `_archive`); `T.delete_file(root, folder, path)` /
+  from `manifest.json`, older ones from the `_archive` folders `T.archive_folders` finds: not
+  one inside an unpacked program, which may ship its own; trim and verify use it too); `T.delete_file(root, folder, path)` /
   `T.delete_all(root, folder)` delete only what that lists (no links out), inside
   `COLLECTION_LOCK`, and keep the manifest and checksum lists in step. Used by the app's Files
   window (`MainWindow.delete_files`: not while that entry downloads; "Delete and unfollow" stops

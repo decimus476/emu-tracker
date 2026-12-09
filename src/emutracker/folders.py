@@ -145,8 +145,20 @@ def upgrade_layout(root):
     stays as it is, and the move is a rename, so it takes no time. Does nothing once
     done. If the move isn't possible, the launchers stay where they are and are still
     used there (folder_of() finds them). Also renames rom-tools/ to tools/ (1.6.0).
-    Returns a message for the app, or ""."""
+    Returns a message for the app, or "". Moves only inside the collection lock: if another
+    copy of Emu Tracker is working on the collection, nothing moves (the next start tries
+    again)."""
     root = Path(root)
+    if not root.is_dir():
+        return ""
+    try:
+        with _lock.COLLECTION_LOCK.hold(root):
+            return _upgrade_layout(root)
+    except _lock.FolderBusy:
+        return ""
+
+
+def _upgrade_layout(root):
     new = _side_folder(root, "launcher")
     try:
         names = os.listdir(root)       # exact names: on Windows / macOS, case doesn't count
@@ -210,10 +222,10 @@ def write_reference_files(root, selected, sel):
     _reference.write_systems_file(root, selected, sel)
     p, text = root / _reference.README_FILE, _reference.readme_text()
     if not p.exists() or p.read_text(encoding="utf-8") != text:
-        p.write_text(text, encoding="utf-8")
+        _common.write_safely(p, text)
     old = root / _reference.OLD_COMMANDS_FILE           # replaced by README.txt: remove the script's old copy
     if old.exists() and old.read_text(encoding="utf-8", errors="replace").startswith("emu_tracker.py - command"):
         old.unlink()
 
 
-from . import health as _health, logs as _logs, reference as _reference, selection as _selection  # noqa: E402,F401  (used inside functions; imported last)
+from . import common as _common, health as _health, lock as _lock, logs as _logs, reference as _reference, selection as _selection  # noqa: E402,F401  (used inside functions; imported last)

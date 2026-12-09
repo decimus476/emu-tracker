@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Make the app icons from the logo artwork (assets/logo-source.jpeg).
 
     python3 packaging/make_icons.py      -> assets/emutracker.png (512 px), assets/emutracker.ico,

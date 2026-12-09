@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Build the Arch package on an Arch machine:   packaging/arch/build.sh
 # then install it with:                       sudo pacman -U dist/emutracker-*-any.pkg.tar.zst
 set -eu

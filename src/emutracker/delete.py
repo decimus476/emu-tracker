@@ -64,6 +64,28 @@ def _inside(folder, p):
         return False
 
 
+def archive_folders(folder):
+    """The _archive folders Emu Tracker made in an entry's folder (beside the files it
+    archived, at any depth: Windows/_archive, nightly/Linux/_archive...). Not one that came
+    with a program: inside a folder unpacked from a download, or inside an archived one."""
+    folder = Path(folder)
+    if not folder.is_dir():
+        return []
+    manifest = _manifest.load_manifest(folder)
+    unpacked = [folder / rec["unpacked"] for ch in ("stable", "nightly")
+                for rec in _manifest.channel_state(manifest, ch)["files"].values() if rec.get("unpacked")]
+    out = []
+    for arch in sorted(folder.rglob(ARCHIVE)):
+        if not arch.is_dir() or not _inside(folder, arch):
+            continue
+        if ARCHIVE in arch.relative_to(folder).parts[:-1]:      # inside an archived (unpacked) folder
+            continue
+        if any(arch.is_relative_to(u) for u in unpacked):
+            continue
+        out.append(arch)
+    return out
+
+
 def stored_files(folder):
     """An entry's files in `folder` (its own folder, e.g. emulators/PCSX2): see Stored."""
     folder = Path(folder)
@@ -85,9 +107,7 @@ def stored_files(folder):
             out.current.append((channel, files))
 
     versions = {}                                 # version -> ([StoredFile], newest time)
-    for arch in sorted(folder.rglob(ARCHIVE)):
-        if not arch.is_dir() or not _inside(folder, arch):
-            continue
+    for arch in archive_folders(folder):
         sub = arch.parent.relative_to(folder).as_posix()
         for p in sorted(arch.iterdir()):
             if p.name == _files.ARCHIVE_SUMS or not _inside(folder, p):

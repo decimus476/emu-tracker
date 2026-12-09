@@ -69,7 +69,8 @@ last few versions in case an update breaks something.
 - **Flags projects that have stopped.** A badge marks emulators whose repository is archived, or
   that haven't released anything in over two years.
 - **Keeps old versions.** Replaced files move to an `_archive` folder, limited to the
-  last *N* versions if you like (3 by default), or are deleted if you prefer. Each entry shows how
+  last *N* versions if you like (3 by default in the app; the command line keeps them all
+  unless you give `--keep`), or are deleted if you prefer. Each entry shows how
   much space it uses, and **Trim now** applies the limit to everything at once. **Files** lists
   an entry's current and older files, and deletes one or all of them if you want the space back.
 - **Downloads everything if you want.** **Download all**, on the toolbar or on any emulator,
@@ -165,7 +166,7 @@ doesn't block anything. The lock is let go when the program ends, even after a c
 `definitions/emulators.json` in this repository, and the app can fetch it once a day, so a fixed
 or newly added emulator reaches you without installing a new version. The file is plain data,
 checked entry by entry; it is never run as code. The app reads it from this repository on
-GitHub (set by `APP_REPO` in `emutracker.py`).
+GitHub (set by `APP_REPO` in `src/emutracker/thispc.py`).
 
 ---
 
@@ -337,10 +338,11 @@ python emutracker.py --help       # the command-line tool
 ```
 
 `certifi` supplies HTTPS certificates where the system's aren't found (macOS in particular).
-`py7zr` checks and unpacks `.7z` files when 7-Zip isn't installed. Installing **7-Zip 23 or
-newer** (`7zz`; the `7zip` package on Debian 13+, Arch and Homebrew, or 7-zip.org on Windows) is
-better: it's faster, and some builds (for example Windows-on-ARM ones) use a compression method
-only 7-Zip 23+ can read. Without it, such files are still downloaded and checked against their
+`py7zr` checks `.7z` files when 7-Zip isn't installed, and unpacks them (if you turn unpacking
+on) whenever it can. Installing **7-Zip 23 or newer** (`7zz`; the `7zip` package on Debian 13+,
+Arch and Homebrew, or 7-zip.org on Windows) is better: checks are faster, and some builds (for
+example Windows-on-ARM ones) use a compression method only 7-Zip 23+ can read, so 7-Zip takes
+over for those. Without it, such files are still downloaded and checked against their
 size and published checksum, just not opened.
 The command-line tool alone needs nothing but Python.
 
@@ -396,7 +398,9 @@ Click an entry to expand it:
   `_archive`, with each file's size, **Show in folder** and **Delete**, and **Delete all files**
   at the bottom. Both ask first, and deleting can't be undone. With a Normal collection, deleted
   files stay deleted (**Download** brings them back); a data hoard downloads them again unless you
-  choose **Delete and unfollow**. Files Emu Tracker didn't download are never touched.
+  choose **Delete and unfollow**. Files Emu Tracker didn't download are never touched, with one
+  exception: anything you put in an `_archive` folder yourself counts as an older version
+  (an `_archive` folder that came inside an unpacked program is left alone).
 
   ![The Files window for PCSX2: the current version and an older one, each file with Show in folder and Delete](docs/screenshots/files.png)
 - **Folder** opens its download folder. **Notes** shows the release notes in the app (a tab

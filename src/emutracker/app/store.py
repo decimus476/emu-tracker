@@ -55,10 +55,7 @@ class ReleaseStore:
             snapshot = {k: {"rel": asdict(v["rel"]) if v["rel"] else None, "error": v["error"],
                             "fetched": v["fetched"]} for k, v in self.data.items()}
         try:
-            _config.CACHE_DIR.mkdir(parents=True, exist_ok=True)
-            tmp = _config.RELEASE_CACHE.with_suffix(".tmp")
-            tmp.write_text(json.dumps(snapshot), encoding="utf-8")
-            tmp.replace(_config.RELEASE_CACHE)
+            T.write_safely(_config.RELEASE_CACHE, json.dumps(snapshot))   # (a temporary file per thread)
         except OSError:
             pass
 

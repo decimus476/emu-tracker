@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Make dist/emutracker-<version>.tar.gz from the working tree (what the Arch PKGBUILD builds from).
 set -eu
 src=$(cd "$(dirname "$0")/.." && pwd)

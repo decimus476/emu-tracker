@@ -270,6 +270,7 @@ _OWNER = {
     'folder_of': 'folders',
     'folder_usage': 'files',
     'get_json': 'net',
+    'archive_folders': 'delete',
     'delete_all': 'delete',
     'delete_file': 'delete',
     'get_text': 'net',

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Native Arch package: pure Python, uses Arch's own PySide6.
 # Build with packaging/arch/build.sh (makes the source tarball and fills in pkgver / checksum).
 pkgname=emutracker
