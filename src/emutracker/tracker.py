@@ -31,6 +31,7 @@ tests do, e.g. mock.patch.object(tracker, "get_json", ...)) sets it there.
     selection  selection.json and the picker's questions
     reference  emulators.txt and README.txt
     lock       one copy at a time (.emutracker.lock)
+    delete     an entry's files, and deleting them by hand
     cli        the command line: main()
 """
 import importlib
@@ -69,7 +70,7 @@ from pathlib import Path
 
 # Load every module (without binding their names here: "unpack" and "process" are both a
 # module and a function, and tracker.unpack must be the function)
-for _m in "common, lists, folders, classify, model, net, appdata, thispc, tokens, logs, sources, custom, files, download, unpack, manifest, process, verify, health, selection, reference, lock, cli".split(", "):
+for _m in "common, lists, folders, classify, model, net, appdata, thispc, tokens, logs, sources, custom, files, download, unpack, manifest, process, verify, health, selection, reference, lock, delete, cli".split(", "):
     importlib.import_module(f"{__package__}.{_m}")
 
 _OWNER = {
@@ -153,6 +154,8 @@ _OWNER = {
     'RPM_DISTROS': 'thispc',
     'Release': 'model',
     'SELECTION_FILE': 'selection',
+    'Stored': 'delete',
+    'StoredFile': 'delete',
     'SETTINGS': 'classify',
     'SIDE_DEFAULTS': 'lists',
     'SIDE_LISTS': 'folders',
@@ -267,6 +270,8 @@ _OWNER = {
     'folder_of': 'folders',
     'folder_usage': 'files',
     'get_json': 'net',
+    'delete_all': 'delete',
+    'delete_file': 'delete',
     'get_text': 'net',
     'github_error': 'sources',
     'github_repo': 'custom',
@@ -343,6 +348,7 @@ _OWNER = {
     'token_create_url': 'appdata',
     'token_file': 'tokens',
     'token_kept_apart': 'appdata',
+    'stored_files': 'delete',
     'trim_archives': 'files',
     'unpack': 'unpack',
     'upgrade_app_dirs': 'appdata',

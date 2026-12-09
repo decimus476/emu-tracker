@@ -175,6 +175,58 @@ def run_once(args, root, keys, oses, formats, sides):
         _logs.LOG.info(f"run finished: {summary}")
 
 
+def delete_files(args, root, sel, interactive):
+    """--delete-files KEY...: show what each entry has, ask once, delete (T.delete_all)."""
+    todo = []
+    for key in dict.fromkeys(args.delete_files):
+        kind, cfg = _folders.kind_of(key)
+        folder = _folders.folder_of(root, kind) / cfg["name"]
+        listing = _delete.stored_files(folder)
+        print(f"{cfg['name']} ({folder}):")
+        if listing.empty:
+            print("  nothing downloaded")
+            continue
+        for channel, files in listing.current:
+            label = "Current version" if channel == "stable" else \
+                f"Current {cfg.get('nightly_label', 'nightly')} build"
+            print(f"  {label} {files[0].version}: {len(files)} file(s), {_files.human(sum(f.size for f in files))}")
+        if listing.older:
+            files = [f for _, fs in listing.older for f in fs]
+            print(f"  Older versions {', '.join(v or '(unknown)' for v, _ in listing.older)}: "
+                  f"{len(files)} file(s), {_files.human(sum(f.size for f in files))}")
+        todo.append((key, kind, cfg, folder, listing))
+    if not todo:
+        print("Nothing to delete.")
+        return
+    total = sum(x[4].size for x in todo)
+    if args.check:
+        print(f"Would delete {sum(len(x[4].files) for x in todo)} file(s), freeing {_files.human(total)}.")
+        return
+    if not args.yes:
+        if not interactive:
+            sys.exit("--delete-files: add --yes to delete without being asked (no keyboard to ask on)")
+        answer = _selection._ask(f"Delete them for good? This frees {_files.human(total)} and can't be undone. [y/N] ")
+        if answer.lower() not in ("y", "yes"):
+            print("Nothing deleted.")
+            return
+    try:
+        with _lock.COLLECTION_LOCK.hold(root):
+            for key, kind, cfg, folder, _listing in todo:
+                gone = _delete.delete_all(root, folder)
+                print(f"Deleted {len(gone.files)} file(s) of {cfg['name']}, freed {_files.human(gone.size)}.")
+                if sel is None:                  # no saved choices: a run checks every emulator
+                    followed = kind == "emulator"
+                elif kind == "emulator":
+                    followed = key in sel["emulators"]
+                else:
+                    followed = key in (sel.get(_folders.SIDE_LISTS[kind]["sel"]) or {})
+                if followed:
+                    print(f"  ({cfg['name']} is still selected, so the next run downloads it again. "
+                          f"To stop that, untick it with --select.)")
+    except _lock.FolderBusy as e:
+        sys.exit(f"--delete-files: {e}")
+
+
 def main():
     """Read the command line, ask any questions that are due (GitHub token first, then
     the picker or new settings), apply the settings for this run, then check every
@@ -223,7 +275,8 @@ def main():
     ap.add_argument("--no-progress", action="store_true",
                     help="plain text output instead of live progress bars")
     ap.add_argument("--nightly", action="store_true", help="use dev/nightly builds where available")
-    ap.add_argument("--check", action="store_true", help="dry run - report only, download nothing")
+    ap.add_argument("--check", "--dry-run", action="store_true",
+                    help="dry run - report only, download (or delete) nothing")
     ap.add_argument("--force", action="store_true", help="re-download even if up to date")
     ap.add_argument("--old-versions", choices=["ask", "archive", "delete"], default="ask",
                     help="what to do with older versions when an update arrives "
@@ -252,6 +305,11 @@ def main():
     ap.add_argument("--trim", action="store_true",
                     help="apply the 'keep N old versions' limit (--keep or your saved setting) to every "
                          "_archive folder now, then exit; with --check, only say what it would free")
+    ap.add_argument("--delete-files", nargs="+", metavar="KEY",
+                    help="delete every downloaded file of these emulators / launchers / tools, current and "
+                         "older versions, then exit (asks first; with --check, only says what would go)")
+    ap.add_argument("--yes", action="store_true",
+                    help="with --delete-files: don't ask, delete (for scripts)")
     ap.add_argument("--verify", action="store_true",
                     help="check every downloaded and archived file against its recorded checksum, then exit")
     ap.add_argument("--watch", type=float, metavar="HOURS", help="keep running, re-check every N hours")
@@ -313,9 +371,10 @@ def main():
             for k, c in sorted(table.items()):
                 print(f"  {k:<20} {c['name']}" + ("  (custom)" if c.get("custom") else ""))
         return
-    unknown = [k for k in args.only or [] if _folders.kind_of(k)[0] is None]
-    if unknown:
-        ap.error(f"--only: unknown key(s) {', '.join(unknown)} - see --list-keys")
+    for opt, given in (("--only", args.only), ("--delete-files", args.delete_files)):
+        unknown = [k for k in given or [] if _folders.kind_of(k)[0] is None]
+        if unknown:
+            ap.error(f"{opt}: unknown key(s) {', '.join(unknown)} - see --list-keys")
 
     sel = _selection.load_selection(root)
     if args.select and not interactive:
@@ -324,7 +383,7 @@ def main():
     # wait while they add one, before any other question and before anything is
     # checked with GitHub's low limit. Scheduled runs never wait.
     never_ask_token = False
-    quick = args.list or args.verify or args.usage or args.trim     # look at / tidy the folder only
+    quick = args.list or args.verify or args.usage or args.trim or args.delete_files  # look at / tidy the folder only
     if not token_source and interactive and not quick and (sel is None or sel["ask_github_token"]):
         token_source = _tokens.ask_for_github_token(root, sel)
         never_ask_token = _tokens._TOKEN_NEVER["set"]
@@ -363,6 +422,9 @@ def main():
             print(f"Would remove {n} old version(s), freeing {_files.human(freed)} (keeping the last {keep} of each).")
         else:
             print(f"Removed {n} old version(s), freed {_files.human(freed)} (kept the last {keep} of each).")
+        return
+    if args.delete_files:
+        delete_files(args, root, sel, interactive)
         return
     if not args.offline:
         _lists.check_online()
@@ -458,4 +520,4 @@ def main():
             break
 
 
-from . import appdata as _appdata, classify as _classify, common as _common, custom as _custom, download as _download, files as _files, folders as _folders, health as _health, lists as _lists, lock as _lock, logs as _logs, process as _process, selection as _selection, sources as _sources, thispc as _thispc, tokens as _tokens, verify as _verify  # noqa: E402,F401  (used inside functions; imported last)
+from . import appdata as _appdata, classify as _classify, common as _common, custom as _custom, delete as _delete, download as _download, files as _files, folders as _folders, health as _health, lists as _lists, lock as _lock, logs as _logs, process as _process, selection as _selection, sources as _sources, thispc as _thispc, tokens as _tokens, verify as _verify  # noqa: E402,F401  (used inside functions; imported last)

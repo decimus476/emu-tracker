@@ -10,6 +10,7 @@ import email.message
 import hashlib
 import io
 import json
+import os
 import subprocess
 import urllib.error
 import sys
@@ -518,9 +519,9 @@ with T.COLLECTION_LOCK.hold(sys.argv[2]):
 """
 
 
-class OneCopyAtATime(TempFolder):
-    def other_program(self):
-        p = subprocess.Popen([sys.executable, "-c", HOLDER, str(PROJECT / "src"), str(self.dir)],
+class OtherProgram:
+    def other_program(self, folder=None):
+        p = subprocess.Popen([sys.executable, "-c", HOLDER, str(PROJECT / "src"), str(folder or self.dir)],
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         self.addCleanup(self.finish, p)
         self.assertEqual(p.stdout.readline().strip(), "held")
@@ -534,6 +535,8 @@ class OneCopyAtATime(TempFolder):
             if pipe and not pipe.closed:
                 pipe.close()
 
+
+class OneCopyAtATime(OtherProgram, TempFolder):
     def test_busy_while_another_program_works(self):
         p = self.other_program()
         with self.assertRaises(T.FolderBusy):
@@ -567,6 +570,122 @@ class OneCopyAtATime(TempFolder):
         p = self.other_program()                                 # now free for others
         p.stdin.close()
         p.wait(10)
+
+
+class DeleteFiles(OtherProgram, TempFolder):
+    """Deleting an entry's files by hand (the Files window, --delete-files, the web UI)."""
+    def setUp(self):
+        super().setUp()
+        self.root = self.dir / "emulators"
+        self.emu = self.root / "PCSX2"
+        win = self.emu / "Windows"
+        (win / "nightly").mkdir(parents=True)
+        (win / "pcsx2-v2.6.7z").write_bytes(b"s" * 10)
+        (win / "pcsx2-v2.6").mkdir()                              # unpacked next to it
+        (win / "pcsx2-v2.6" / "pcsx2.exe").write_bytes(b"u" * 5)
+        (win / "nightly" / "pcsx2-dev.7z").write_bytes(b"n" * 7)
+        arch = win / "_archive"
+        arch.mkdir()
+        (arch / "v2.4__pcsx2-v2.4.7z").write_bytes(b"o" * 20)
+        (arch / "v2.5__pcsx2-v2.5.7z").write_bytes(b"p" * 30)
+        os.utime(arch / "v2.4__pcsx2-v2.4.7z", (1000, 1000))      # v2.5 is the newer one
+        T.write_sums(arch, {"v2.4__pcsx2-v2.4.7z": "a" * 64, "v2.5__pcsx2-v2.5.7z": "b" * 64})
+        T.save_manifest(self.emu, {
+            "stable": {"version": "v2.6", "key": "k1", "files": {
+                "Windows/pcsx2-v2.6.7z": {"key": "k1", "version": "v2.6", "sha256": "c" * 64,
+                                          "unpacked": "Windows/pcsx2-v2.6"}}},
+            "nightly": {"version": "v2.7-dev", "key": "k2", "files": {
+                "Windows/nightly/pcsx2-dev.7z": {"key": "k2", "version": "v2.7-dev", "sha256": "d" * 64}}}})
+
+    def test_listing(self):
+        got = T.stored_files(self.emu)
+        self.assertEqual([(ch, [f.path for f in fs]) for ch, fs in got.current],
+                         [("stable", ["Windows/pcsx2-v2.6.7z"]), ("nightly", ["Windows/nightly/pcsx2-dev.7z"])])
+        self.assertEqual(got.current[0][1][0].size, 15)               # with its unpacked folder
+        self.assertEqual([v for v, _ in got.older], ["v2.5", "v2.4"])  # newest first
+        old = got.older[1][1][0]
+        self.assertEqual((old.path, old.name, old.archived), ("Windows/_archive/v2.4__pcsx2-v2.4.7z",
+                                                              "Windows/pcsx2-v2.4.7z", True))
+        self.assertEqual(got.size, 15 + 7 + 20 + 30)
+        self.assertTrue(T.stored_files(self.root / "Nothing").empty)
+
+    def test_delete_an_older_version(self):
+        f = T.delete_file(self.root, self.emu, "Windows/_archive/v2.4__pcsx2-v2.4.7z")
+        self.assertEqual(f.size, 20)
+        arch = self.emu / "Windows" / "_archive"
+        self.assertFalse((arch / "v2.4__pcsx2-v2.4.7z").exists())
+        self.assertEqual(T.read_sums(arch), {"v2.5__pcsx2-v2.5.7z": "b" * 64})
+        T.delete_file(self.root, self.emu, "Windows/_archive/v2.5__pcsx2-v2.5.7z")
+        self.assertFalse(arch.exists())                     # empty: gone, checksum list too
+
+    def test_delete_a_current_file(self):
+        T.delete_file(self.root, self.emu, "Windows/pcsx2-v2.6.7z")
+        self.assertFalse((self.emu / "Windows" / "pcsx2-v2.6.7z").exists())
+        self.assertFalse((self.emu / "Windows" / "pcsx2-v2.6").exists())     # and its unpacked copy
+        manifest = T.load_manifest(self.emu)
+        self.assertEqual(T.channel_state(manifest, "stable")["files"], {})
+        self.assertIn("Windows/nightly/pcsx2-dev.7z", T.channel_state(manifest, "nightly")["files"])
+        self.assertEqual(T.read_sums(self.emu), {"Windows/nightly/pcsx2-dev.7z": "d" * 64})
+
+    def test_only_listed_files(self):
+        (self.dir / "secret.txt").write_text("keep")
+        (self.emu / "mine.txt").write_text("keep")
+        for path in ("../../secret.txt", str(self.dir / "secret.txt"), "manifest.json", "mine.txt",
+                     "Windows/_archive/" + T.ARCHIVE_SUMS, "Windows\\pcsx2-v2.6.7z", "",
+                     "Windows/../Windows/pcsx2-v2.6.7z", "Windows/pcsx2-v2.6"):
+            with self.assertRaises(FileNotFoundError, msg=path):
+                T.delete_file(self.root, self.emu, path)
+        self.assertTrue((self.dir / "secret.txt").exists())
+        self.assertTrue((self.emu / "mine.txt").exists())
+
+    def test_links_out_are_not_followed(self):
+        (self.dir / "secret.txt").write_text("keep")
+        link = self.emu / "Windows" / "_archive" / "v1__evil.7z"
+        link.symlink_to(self.dir / "secret.txt")
+        self.assertNotIn("Windows/_archive/v1__evil.7z", [f.path for f in T.stored_files(self.emu).files])
+        T.delete_all(self.root, self.emu)
+        self.assertTrue((self.dir / "secret.txt").exists())
+
+    def test_delete_all(self):
+        gone = T.delete_all(self.root, self.emu)
+        self.assertEqual((len(gone.files), gone.size), (4, 72))
+        self.assertFalse(self.emu.exists())                 # nothing else was in it
+        self.assertTrue(self.root.is_dir())
+        self.assertTrue(T.delete_all(self.root, self.emu).empty)     # nothing left: fine
+
+    def test_delete_all_keeps_other_files(self):
+        (self.emu / "Windows" / "my-settings.ini").write_text("mine")
+        T.delete_all(self.root, self.emu)
+        self.assertEqual(sorted(p.relative_to(self.emu).as_posix() for p in self.emu.rglob("*")),
+                         ["Windows", "Windows/my-settings.ini", "manifest.json"])
+        self.assertTrue(T.stored_files(self.emu).empty)
+
+    def test_command_line(self):
+        def run(*args):
+            return subprocess.run([sys.executable, str(PROJECT / "emutracker.py"), "--dir", str(self.dir),
+                                   "--offline", "--delete-files", "pcsx2", *args],
+                                  stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+        r = run("--check")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Current version v2.6: 1 file(s)", r.stdout)
+        self.assertIn("Older versions v2.5, v2.4: 2 file(s), 50.0 B", r.stdout)
+        self.assertIn("Would delete 4 file(s), freeing 72.0 B.", r.stdout)
+        r = run()                                            # no keyboard to ask on, no --yes
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("add --yes", r.stderr)
+        self.assertTrue(self.emu.exists())
+        r = run("--yes")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Deleted 4 file(s) of PCSX2, freed 72.0 B.", r.stdout)
+        self.assertFalse(self.emu.exists())
+
+    def test_not_while_another_program_works(self):
+        self.other_program(self.root)
+        with self.assertRaises(T.FolderBusy):
+            T.delete_file(self.root, self.emu, "Windows/pcsx2-v2.6.7z")
+        with self.assertRaises(T.FolderBusy):
+            T.delete_all(self.root, self.emu)
+        self.assertTrue((self.emu / "Windows" / "pcsx2-v2.6.7z").exists())
 
 
 if __name__ == "__main__":
