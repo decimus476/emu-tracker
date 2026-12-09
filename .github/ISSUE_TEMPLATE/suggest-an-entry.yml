@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Thanks! Entries follow the list rules: official downloads (not only source code), a release
-        in the last 12 months, and nothing that ships games, BIOS files, firmware or keys.
+        in the last 2 years, and nothing that ships games, BIOS files, firmware or keys.
   - type: input
     id: name
     attributes:

@@ -608,7 +608,7 @@ GitHub or at a direct download link. To suggest it for everyone, open a **Sugges
 issue (or a **Broken entry** issue if one stops working). The list follows these rules:
 
 - **Added** when the project has official downloads (not only source code), a release in the last
-  12 months, and fits Emu Tracker's scope: emulators, launchers and tools, nothing that ships
+  2 years, and fits Emu Tracker's scope: emulators, launchers and tools, nothing that ships
   games, BIOS files, firmware or keys.
 - **QUIET** when there has been no release for 2 years (shown as a badge).
 - **Retired** when its source is gone, archived or taken down: it stays in the list, your files

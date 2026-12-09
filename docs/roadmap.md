@@ -19,7 +19,7 @@ a decision changes. Every session working on Emu Tracker should read it (CLAUDE.
 ## List rules
 
 - **Add** an entry when the project has official downloads (not source code only), a release in
-  the last 12 months, and fits the scope (emulators, launchers, tools; nothing that ships games,
+  the last 2 years, and fits the scope (emulators, launchers, tools; nothing that ships games,
   BIOS files or keys).
 - **QUIET** badge: no release in 2 years.
 - **Retire** an entry when its source is gone, archived or taken down. Its files stay; it's no

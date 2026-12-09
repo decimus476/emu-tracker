@@ -76,7 +76,7 @@ starting work, and tick items off there as they land.
 ## Conventions
 
 - **The list rules** (also in the README): add entries with official downloads, a release in the
-  last 12 months and in scope; QUIET after 2 years without a release; retire (`"retired"`) when
+  last 2 years and in scope; QUIET after 2 years without a release; retire (`"retired"`) when
   the source is gone, archived or taken down. Quiet and archived entries are reviewed quarterly.
   `scripts/list_health.py` checks every entry (weekly in CI, into the "List health" issue; run it
   locally with `GITHUB_TOKEN=... python3 scripts/list_health.py [--only key ...]`).
