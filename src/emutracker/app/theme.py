@@ -25,6 +25,8 @@ PROJECT = HERE.parent.parent                    # the folder with emutracker_gui
 #   purple: accent (tabs, headings, selection)              lav: unselected tabs
 #   field: text boxes           red / yellow / blue / green: face buttons and badges
 #   on_yellow: text on yellow   bottom_accent: the Downloads / Activity log tabs
+#   face_*: the coloured buttons - the same in every theme (BUTTONS), so Download is always
+#           green and Update always purple, whichever theme is picked
 SNES = {"body": "#d4d4db", "panel": "#e4e4ea", "shell": "#b8b8c2", "edge": "#8a8a96",
         "ink": "#2c2c35", "dpad": "#3d3d47", "purple": "#5a4fa6", "lav": "#b6b1e4",
         "red": "#cf3030", "yellow": "#efb425", "blue": "#2f5fb5", "green": "#2e9a4c",
@@ -74,6 +76,11 @@ THEMES = {
 }
 DEFAULT_THEME = "snes"
 
+# The coloured buttons keep the Super Nintendo theme's colours in every theme. A face's name is
+# its colour: face(btn, "green")...; "purple" is for Update / Update all, "green" for Download.
+BUTTONS = {"red": SNES["red"], "yellow": SNES["yellow"], "blue": SNES["blue"],
+           "green": SNES["green"], "purple": SNES["purple"]}
+
 
 def _rgb(h):
     h = h.lstrip("#")
@@ -99,6 +106,11 @@ def build_theme(base):
         d[f"{k}_hover"] = mix(c[k], "#ffffff", 0.18)
     for k, v in d.items():
         c.setdefault(k, v)
+    for k, v in BUTTONS.items():
+        c[f"face_{k}"] = v
+        c[f"face_{k}_dark"] = SNES.get(f"{k}_dark", mix(v, "#000000", 0.35))
+        c[f"face_{k}_hover"] = SNES.get(f"{k}_hover", mix(v, "#ffffff", 0.15))
+    c["face_on_yellow"] = SNES["ink"]
     c.setdefault("bottom_accent", c["purple"])
     c.setdefault("bottom_hover", mix(c["lav"], c["bottom_accent"], 0.3) if "bottom_accent" in base
                  else c["tab_hover"])
@@ -212,16 +224,22 @@ def stylesheet(head, body):
     QPushButton:hover {{ background: {c['btn_hover']}; }}
     QPushButton:pressed {{ border-bottom-width: 2px; padding-top: 7px; }}
     QPushButton:disabled {{ background: {c['disabled_bg']}; color: {c['disabled_text']}; border-color: {c['edge']}; }}
-    QPushButton[face="a"] {{ background: {c['red']}; border-color: {c['red_dark']}; color: white; }}
-    QPushButton[face="a"]:hover {{ background: {c['red_hover']}; }}
-    QPushButton[face="b"] {{ background: {c['yellow']}; border-color: {c['yellow_dark']}; color: {c['on_yellow']}; }}
-    QPushButton[face="b"]:hover {{ background: {c['yellow_hover']}; }}
-    QPushButton[face="x"] {{ background: {c['blue']}; border-color: {c['blue_dark']}; color: white; }}
-    QPushButton[face="x"]:hover {{ background: {c['blue_hover']}; }}
-    QPushButton[face="y"] {{ background: {c['green']}; border-color: {c['green_dark']}; color: white; }}
-    QPushButton[face="y"]:hover {{ background: {c['green_hover']}; }}
+    QPushButton[face="red"] {{ background: {c['face_red']}; border-color: {c['face_red_dark']}; color: white; }}
+    QPushButton[face="red"]:hover {{ background: {c['face_red_hover']}; }}
+    QPushButton[face="yellow"] {{ background: {c['face_yellow']}; border-color: {c['face_yellow_dark']}; color: {c['face_on_yellow']}; }}
+    QPushButton[face="yellow"]:hover {{ background: {c['face_yellow_hover']}; }}
+    QPushButton[face="blue"] {{ background: {c['face_blue']}; border-color: {c['face_blue_dark']}; color: white; }}
+    QPushButton[face="blue"]:hover {{ background: {c['face_blue_hover']}; }}
+    QPushButton[face="green"] {{ background: {c['face_green']}; border-color: {c['face_green_dark']}; color: white; }}
+    QPushButton[face="green"]:hover {{ background: {c['face_green_hover']}; }}
+    QPushButton[face="purple"] {{ background: {c['face_purple']}; border-color: {c['face_purple_dark']}; color: white; }}
+    QPushButton[face="purple"]:hover {{ background: {c['face_purple_hover']}; }}
     QPushButton[flat="true"] {{ background: {c['shell']}; color: {c['ink']}; border-color: {c['edge']}; }}
     QPushButton[flat="true"]:hover {{ background: {c['lav']}; }}
+    QPushButton[flat="true"]:checked {{ background: {c['purple']}; color: white; border-color: {c['purple']}; }}
+    QPushButton[danger="true"] {{ background: transparent; color: {c['face_red']}; border-color: {c['face_red']}; }}
+    QPushButton[danger="true"]:hover {{ background: {c['face_red']}; color: white; }}
+    QPushButton[danger="true"]:disabled {{ color: {c['disabled_text']}; border-color: {c['edge']}; }}
     QPushButton[small="true"] {{ padding: 2px 10px; font-size: 9pt; border-radius: 8px;
                                 border-bottom-width: 3px; }}
     QPushButton[small="true"]:pressed {{ border-bottom-width: 1px; padding-top: 4px; }}
@@ -236,6 +254,8 @@ def stylesheet(head, body):
                           background: {c['field']}; }}
     QRadioButton::indicator {{ border-radius: 9px; }}
     QCheckBox::indicator:checked, QRadioButton::indicator:checked {{ background: {c['purple']}; }}
+    QTableWidget::indicator {{ width: 12px; height: 12px; border: 2px solid {c['ink']}; background: {c['field']}; }}
+    QTableWidget::indicator:checked {{ background: {c['purple']}; }}
     #card {{ background: {c['panel']}; border: 3px solid {c['shell']}; border-radius: 14px; }}
     #card[open="true"] {{ border-color: {c['purple']}; }}
     #cardBody {{ background: {c['card_body']}; border-top: 2px dashed {c['edge']};
@@ -280,6 +300,8 @@ def light_palette():
 
 
 def face(btn, which):
+    """A coloured button: which is a colour from BUTTONS."""
+    assert which in BUTTONS, which
     btn.setProperty("face", which)
     return btn
 

@@ -176,7 +176,7 @@ class CustomDialog(QDialog):
         self.error.setStyleSheet(f"color:{_theme.C['red']}; font-weight:bold;")
         lay.addWidget(self.error)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        self.add_button = _theme.face(bb.button(QDialogButtonBox.Ok), "a")
+        self.add_button = _theme.face(bb.button(QDialogButtonBox.Ok), "red")
         self.add_button.setText("Add")
         bb.accepted.connect(self.validate)
         bb.rejected.connect(self.reject)

@@ -29,6 +29,7 @@ sets it there. tracker (the backend, as T) does all the real work.
     app/settings     SettingsPage
     app/panel        BottomPanel: the download queue and Activity log
     app/notes        NotesDialog: release notes
+    app/filesdialog  FilesDialog: an entry's files (Files), deleting them
     app/customdialog CustomDialog: + Custom
     app/window       MainWindow, check_data_folder, main()
 """
@@ -70,7 +71,7 @@ PROJECT = HERE.parent.parent                    # the folder with emutracker_gui
 from . import __version__  # noqa: E402
 from . import tracker as T  # noqa: E402
 
-for _m in "base, dialogs, config, entry, store, ondisk, bridge, worker, theme, card, listpage, settings, panel, notes, customdialog, window".split(", "):
+for _m in "base, dialogs, config, entry, store, ondisk, bridge, worker, theme, card, listpage, settings, panel, notes, filesdialog, customdialog, window".split(", "):
     importlib.import_module(f"{__package__}.app.{_m}")
 
 _OWNER = {
@@ -114,6 +115,7 @@ _OWNER = {
     'ListPage': 'listpage',
     'MainWindow': 'window',
     'NATIVE_DIALOG_THEMES': 'dialogs',
+    'FilesDialog': 'filesdialog',
     'NotesDialog': 'notes',
     'OLD_APP_IDS': 'base',
     'OS_COLORS': 'theme',
@@ -146,7 +148,6 @@ _OWNER = {
     '_short': 'card',
     '_theme_keys': 'dialogs',
     '_use_bundled_certs': 'base',
-    'all_file_names': 'ondisk',
     'app_repo': 'config',
     'apply_theme': 'theme',
     'asset_state': 'ondisk',
@@ -187,9 +188,11 @@ _OWNER = {
     'scaled_icon': 'theme',
     'scroll_to_changelog': 'notes',
     'set_data_dirs': 'config',
+    'show_in_folder': 'filesdialog',
     'small': 'theme',
     'stylesheet': 'theme',
     'version_tuple': 'config',
+    'wanted_names': 'ondisk',
 }
 
 

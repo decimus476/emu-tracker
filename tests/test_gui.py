@@ -24,7 +24,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 try:
-    from PySide6.QtCore import QPoint
+    from PySide6.QtCore import QPoint, Qt
     from PySide6.QtGui import QColor, QFont, QImage
     from PySide6.QtWidgets import QApplication, QLabel, QMenu, QMessageBox, QPushButton
     from emutracker import gui as G
@@ -135,7 +135,7 @@ class Gui(unittest.TestCase):
     def test_tabs_and_settings(self):
         w = self.window()
         self.assertEqual([w.tabs.tabText(i) for i in range(w.tabs.count())],
-                         ["Emulators", "Launchers", "Tools", "Settings"])
+                         ["Emulators", "Launchers", "Tools", "Follow", "Settings"])
         labels = {lab.text() for lab in w.settings_page.findChildren(QLabel)}
         for section in ("DOWNLOAD LOCATION", "GITHUB API TOKEN", "BACKUP", "APP DATA", "ABOUT"):
             self.assertIn(section, labels)
@@ -144,16 +144,39 @@ class Gui(unittest.TestCase):
         self.assertTrue(T.token_create_url().startswith("https://github.com/settings/personal-access-tokens/new?"))
 
     # ------------------------------------------------------------------ App data
+    def test_buttons_look_the_same_in_every_theme(self):
+        from emutracker.app import theme as TH
+        faces = {k: v for k, v in TH.build_theme(TH.SNES).items() if k.startswith("face_")}
+        for key, (_name, base) in TH.THEMES.items():
+            self.assertEqual({k: v for k, v in TH.build_theme(base).items() if k.startswith("face_")},
+                             faces, key)
+        self.assertEqual(faces["face_purple"], TH.SNES["purple"])
+        w = self.window()
+        page = w.pages["emulator"]
+        by_text = {b.text(): b.property("face") for b in page.findChildren(QPushButton)}
+        self.assertEqual(by_text["Update all"], "purple")
+        self.assertEqual(by_text["Download all"], "green")
+        self.assertEqual(by_text["Check for updates"], "blue")
+        card = w.all_cards()[0]
+        self.assertEqual((card.update_btn.text(), card.update_btn.property("face")), ("Update", "purple"))
+        row = card.update_btn.parentWidget().layout()
+        order = [row.indexOf(b) for b in (card.update_btn, card.channel, card.notes_btn, card.folder_btn,
+                                          card.unfollow_btn)]
+        self.assertEqual(order, sorted(order))
+        w.switch_theme("xbox")
+        self.addCleanup(lambda: (TH.apply_theme("snes"), self.app.setStyleSheet(TH.stylesheet(*TH.pick_font()))))
+        self.assertIn(f"background: {faces['face_purple']}", self.app.styleSheet().split('[face="purple"]')[1][:80])
+
     def test_app_data_moves_and_comes_back(self):
         nas = self.tmp / "nas"
         w = self.window()
         w.set_token("github_pat_TEST")
-        w.cfg["favorites"] = ["emulator:dolphin"]
+        w.cfg["followed"] = ["emulator:dolphin"]
         w.cfg.save()
         w.change_data_location(str(nas), "computer", "computer")
         self.assertTrue(w.restarted)
         saved = json.loads((nas / "gui.json").read_text())
-        self.assertEqual(saved["favorites"], ["emulator:dolphin"])
+        self.assertEqual(saved["followed"], ["emulator:dolphin"])
         self.assertNotIn("token", saved)                        # the token stays on this computer
         self.assertIn("github_pat_TEST", (self.home / T.TOKEN_FILE).read_text())
 
@@ -187,27 +210,27 @@ class Gui(unittest.TestCase):
     def test_export_and_import(self):
         w = self.window()
         w.set_token("github_pat_TEST")
-        w.cfg["favorites"] = ["emulator:mame"]
+        w.cfg["followed"] = ["emulator:mame"]
         backup = self.tmp / "backup.json"
         with mock.patch.object(G, "pick_json_file", lambda *a, **k: str(backup)):
             w.settings_page.export_token.setChecked(True)
             w.export_settings()
             data = json.loads(backup.read_text())
             self.assertEqual((data["app"], data["github_token"]), (G.APP_ID, "github_pat_TEST"))
-            w.cfg["favorites"] = []
+            w.cfg["followed"] = []
             w.set_token("")
             w.import_settings()
-        self.assertEqual(w.cfg["favorites"], ["emulator:mame"])
+        self.assertEqual(w.cfg["followed"], ["emulator:mame"])
         self.assertEqual(w.cfg["token"], "github_pat_TEST")
 
     def test_import_backup_from_before_the_rename(self):
         w = self.window()
         backup = self.tmp / "old.json"
         backup.write_text(json.dumps({"app": "emu-tracker", "format": 1,
-                                      "settings": {"favorites": ["emulator:stella"]}}))
+                                      "settings": {"theme": "xbox"}}))
         with mock.patch.object(G, "pick_json_file", lambda *a, **k: str(backup)):
             w.import_settings()
-        self.assertEqual(w.cfg["favorites"], ["emulator:stella"])
+        self.assertEqual(w.cfg["theme"], "xbox")
 
     # ------------------------------------------------------------------ icons
     def test_icons_never_from_owner_pictures(self):
@@ -276,6 +299,196 @@ class Gui(unittest.TestCase):
         self.assertEqual(files[0].parent.name, "Windows")
         manifest = json.loads((entry.folder(w.cfg.root) / "manifest.json").read_text())
         self.assertIn("9.9.9", json.dumps(manifest))
+
+    # -- the Files window: what's on disk, deleting files --
+    def files_window(self):
+        w = self.window()
+        card = w.card("emulator:gearboy")
+        folder = card.entry.folder(w.cfg.root)
+        arch = folder / "Windows" / "_archive"
+        arch.mkdir(parents=True)
+        (folder / "Windows" / "gearboy-3.7.zip").write_bytes(b"c" * 10)
+        (arch / "3.6__gearboy-3.6.zip").write_bytes(b"o" * 20)
+        T.write_sums(arch, {"3.6__gearboy-3.6.zip": "a" * 64})
+        T.save_manifest(folder, {"stable": {"version": "3.7", "key": "k", "files": {
+            "Windows/gearboy-3.7.zip": {"key": "k", "version": "3.7", "sha256": "b" * 64}}}})
+        card.refresh()
+        asked = []
+        real_exec = QMessageBox.exec
+
+        def exec_(box):
+            asked.append((box.text(), box.informativeText(), [b.text() for b in box.buttons()]))
+            return real_exec(box)
+        patch = mock.patch.object(QMessageBox, "exec", exec_)
+        patch.start()
+        self.addCleanup(patch.stop)
+        dlg = G.FilesDialog(w, card.entry)
+        self.addCleanup(dlg.close)
+        dlg.show()
+        self.pump(0.1)
+        return w, card, folder, dlg, asked
+
+    def test_files_window(self):
+        w, card, folder, dlg, _asked = self.files_window()
+        row = card.notes_btn.parentWidget().layout()
+        order = [row.indexOf(b) for b in (card.notes_btn, card.files_btn, card.folder_btn, card.unfollow_btn)]
+        self.assertEqual(order, sorted(order))
+        texts = [lab.text() for lab in dlg.findChildren(QLabel)]
+        self.assertIn("CURRENT VERSION · 3.7", texts)
+        self.assertIn("OLDER VERSIONS (_ARCHIVE)", texts)
+        self.assertIn("Windows/gearboy-3.6.zip", texts)
+        self.assertEqual(set(dlg.rows), {"Windows/gearboy-3.7.zip", "Windows/_archive/3.6__gearboy-3.6.zip"})
+        self.assertTrue(dlg.delete_all_btn.isEnabled())
+        dlg.grab().save(str(self.tmp / "files.png"))
+
+    def test_delete_one_file(self):
+        w, card, folder, dlg, asked = self.files_window()
+        ANSWER[:] = ["Cancel"]
+        dlg.rows["Windows/_archive/3.6__gearboy-3.6.zip"][1].click()
+        self.assertTrue((folder / "Windows" / "_archive" / "3.6__gearboy-3.6.zip").exists())
+        self.assertEqual(asked[-1][0], "Delete gearboy-3.6.zip?")
+        self.assertIn("An older version of Gearboy (3.6, in Windows/_archive), 20.0 B", asked[-1][1])
+        self.assertEqual(sorted(asked[-1][2]), ["Cancel", "Delete"])     # in the desktop's order
+        ANSWER[:] = ["Delete"]
+        dlg.rows["Windows/_archive/3.6__gearboy-3.6.zip"][1].click()
+        self.assertFalse((folder / "Windows" / "_archive").exists())
+        self.assertEqual(set(dlg.rows), {"Windows/gearboy-3.7.zip"})            # the window was redrawn
+        # a current file: also out of the manifest; Normal collection = it stays deleted
+        dlg.rows["Windows/gearboy-3.7.zip"][1].click()
+        self.assertIn("Your collection is Normal, so it stays deleted", asked[-1][1])
+        self.assertEqual(T.stored_files(folder).files, [])
+        self.assertFalse(dlg.delete_all_btn.isEnabled())
+
+    def test_delete_all_files(self):
+        w, card, folder, dlg, asked = self.files_window()
+        ANSWER[:] = ["Cancel"]
+        dlg.delete_all_btn.click()
+        text, info, buttons = asked[-1]
+        self.assertEqual(text, "Delete all Gearboy files?")
+        self.assertIn("Current version 3.7: 1 file(s), 10.0 B", info)
+        self.assertIn("Older versions 3.6: 1 file(s), 20.0 B", info)
+        self.assertIn("freeing 30.0 B", info)
+        self.assertEqual(sorted(buttons), ["Cancel", "Delete and unfollow", "Delete files"])
+        self.assertTrue(folder.exists())
+        w.cfg["collection"] = "hoard_lite"
+        ANSWER[:] = ["Delete and unfollow"]
+        dlg.delete_all_btn.click()
+        self.assertIn("data hoard, so Download all and Update all bring them back", asked[-1][1])
+        self.assertFalse(folder.exists())
+        self.assertNotIn("emulator:gearboy", w.cfg["followed"])
+        self.assertFalse(card.isVisibleTo(w.pages["emulator"]))
+
+    def test_no_deleting_while_downloading(self):
+        w, card, folder, dlg, asked = self.files_window()
+        with mock.patch.object(type(w), "downloading", lambda self, entry: True):
+            ANSWER[:] = ["Delete files"]
+            dlg.delete_all_btn.click()
+        self.assertIn("Gearboy is downloading", SHOWN[-1])
+        self.assertTrue((folder / "Windows" / "gearboy-3.7.zip").exists())
+
+    # -- the Follow tab --
+    def follow_row(self, page, eid):
+        for kind, t in page.tables.items():
+            for r in range(t.rowCount()):
+                if t.item(r, 0).data(Qt.UserRole) == eid:
+                    return t, r
+        raise AssertionError(f"{eid} not on the Follow tab")
+
+    def test_first_start_follows_what_was_not_hidden(self):
+        w = self.window()
+        w.cfg["followed"] = None
+        w.cfg["hidden"] = ["emulator:gearboy"]
+        w.start_following()
+        self.assertNotIn("emulator:gearboy", w.cfg["followed"])
+        self.assertIn("emulator:pcsx2", w.cfg["followed"])
+        self.assertFalse(w.card("emulator:gearboy").followed)
+
+    def test_follow_tab(self):
+        w = self.window()
+        page = w.follow_page
+        self.assertTrue(page.bar.isHidden())
+        labels = {lab.text() for lab in page.findChildren(QLabel)}
+        for box in ("SYSTEMS TO DOWNLOAD FOR", "LINUX FORMATS", "CPU TYPES", "COLLECTION"):
+            self.assertIn(box, labels)
+        settings = {lab.text() for lab in w.settings_page.findChildren(QLabel)}
+        self.assertNotIn("OLD VERSIONS", settings)                 # moved to the Follow tab
+        w.tabs.setCurrentWidget(page)
+        self.pump(0.05)
+        # untick Gearboy, pick PCSX2's nightly builds, untick ARM 32-bit: nothing changes until Save
+        t, r = self.follow_row(page, "emulator:gearboy")
+        t.item(r, 0).setCheckState(Qt.Unchecked)
+        t2, r2 = self.follow_row(page, "emulator:pcsx2")
+        t2.cellWidget(r2, 4).setCurrentIndex(1)
+        page.cpu_boxes["arm32"].setChecked(False)
+        self.assertFalse(page.bar.isHidden())
+        self.assertIn("emulator:gearboy", w.cfg["followed"])
+        page.save()
+        self.assertTrue(page.bar.isHidden())
+        self.assertNotIn("emulator:gearboy", w.cfg["followed"])
+        self.assertEqual(w.cfg["channels"]["emulator:pcsx2"], "nightly")
+        self.assertEqual(w.card("emulator:pcsx2").channel.currentIndex(), 1)
+        self.assertNotIn("arm32", w.cfg["cpu"])
+        self.assertEqual(T.SETTINGS["cpu"], w.cfg["cpu"])
+        self.assertFalse(w.card("emulator:gearboy").isVisibleTo(w.emu_page))
+        self.assertNotIn(w.card("emulator:gearboy").entry, w.emu_page.entries())   # Update all skips it
+        # Discard changes puts the saved choices back
+        t, r = self.follow_row(page, "emulator:gearboy")
+        t.item(r, 0).setCheckState(Qt.Checked)
+        self.assertFalse(page.bar.isHidden())
+        page.discard_btn.click()
+        self.assertTrue(page.bar.isHidden())
+        self.assertEqual(t.item(r, 0).checkState(), Qt.Unchecked)
+        # no system ticked: not saved
+        for cb in page.os_boxes.values():
+            cb.setChecked(False)
+        with mock.patch.object(QMessageBox, "warning", staticmethod(lambda *a, **k: SHOWN.append(a[2]))):
+            page.save()
+        self.assertIn("Tick at least one system", SHOWN[-1])
+        self.assertTrue(w.cfg["show_oses"])
+
+    def test_follow_tab_status_after_a_check(self):
+        w = self.window()
+        page = w.follow_page
+        t, r = self.follow_row(page, "emulator:gearboy")
+        self.assertEqual(t.cellWidget(r, 3).text(), "–")              # not checked yet
+        w.store.put("emulator:gearboy", False, T.Release("3.7", "k", [], date="2026-12-01"), "")
+        w.on_release("emulator:gearboy", False)
+        labels = [lab.text() for lab in t.cellWidget(r, 3).findChildren(QLabel)]
+        self.assertEqual(labels, ["ACTIVE"])
+
+    def test_unfollow_from_a_card(self):
+        w = self.window()
+        page = w.follow_page
+        card = w.card("emulator:gearboy")
+        page.cpu_boxes["x86"].setChecked(False)              # a change waiting to be saved
+        card.unfollow_btn.click()
+        self.assertNotIn("emulator:gearboy", w.cfg["followed"])
+        self.assertFalse(card.isVisibleTo(w.emu_page))
+        t, r = self.follow_row(page, "emulator:gearboy")
+        self.assertEqual(t.item(r, 0).checkState(), Qt.Unchecked)
+        self.assertFalse(page.bar.isHidden())                 # the CPU change is still waiting
+        self.assertIn("x86", w.cfg["cpu"])
+
+    def test_nothing_followed(self):
+        w = self.window()
+        w.cfg["followed"] = []
+        tools = w.pages["tool"]
+        tools.apply_filter()
+        self.assertFalse(tools.empty.isHidden())
+        self.assertTrue(tools.scroll.isHidden())
+        buttons = tools.empty.findChildren(QPushButton)
+        buttons[0].click()
+        self.assertIs(w.tabs.currentWidget(), w.follow_page)
+        self.assertEqual(w.follow_page.kind, "tool")
+
+    def test_download_all_uses_the_follow_choices(self):
+        cfg = {"show_oses": ["Linux", "Windows"], "formats": ["appimage"], "cpu": ["x64"]}
+        names = ["emu-linux-x86_64.AppImage", "emu-linux-aarch64.AppImage", "emu_amd64.deb",
+                 "emu-windows-x64.zip", "emu-windows-arm64.zip", "emu-macos.dmg", "emu-src.tar.gz"]
+        rel = T.Release("1", "k", [T.Asset(n, "https://example.org/" + n, T.detect_os(n) or "Other", 1,
+                                           extra=T.extra_category(n) or "") for n in names])
+        got = G.wanted_names(rel, cfg)
+        self.assertEqual(got, {"emu-linux-x86_64.AppImage", "emu-windows-x64.zip"})
 
     # -- + Custom: project links and direct links, checked before adding --
     def custom_window(self, name="Berg"):

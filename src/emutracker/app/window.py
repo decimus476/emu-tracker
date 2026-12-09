@@ -71,6 +71,7 @@ class MainWindow(QMainWindow):
         for kind, side in T.SIDE_LISTS.items():
             self.pages[kind] = _listpage.ListPage(self, kind, [_entry.Entry(kind, k, c) for k, c in side["table"].items()])
             self.tabs.addTab(self.pages[kind], side["title"])
+        self.follow_page = None                  # built once the custom entries are loaded
         self.settings_page = _settings.SettingsPage(self)
         self.tabs.addTab(self.settings_page, "Settings")
         wrap = QWidget()
@@ -110,7 +111,7 @@ class MainWindow(QMainWindow):
         b.app_update.connect(self.on_app_update)
         b.definitions.connect(self.on_definitions)
 
-        self.app_update_btn = _theme.face(QPushButton(""), "a")
+        self.app_update_btn = _theme.face(QPushButton(""), "purple")
         self.app_update_btn.hide()
         self.statusBar().addPermanentWidget(self.app_update_btn)   # not hidden by status messages
         self._manual_check = False
@@ -118,6 +119,9 @@ class MainWindow(QMainWindow):
         self.app_update_btn.clicked.connect(lambda: _dialogs.open_url(QUrl(self._app_update_url)))
 
         self.reload_custom()
+        self.start_following()
+        self.follow_page = _followpage.FollowPage(self)
+        self.tabs.insertTab(self.tabs.indexOf(self.settings_page), self.follow_page, "Follow")
         self.update_status()
         QTimer.singleShot(400, self.auto_check)
         QTimer.singleShot(800, lambda: self.worker.measure([c.entry for c in self.all_cards()]))
@@ -131,6 +135,83 @@ class MainWindow(QMainWindow):
 
     def all_cards(self):
         return [c for page in self.pages.values() for c in page.cards.values()]
+
+    def followed_cards(self):
+        return [c for c in self.all_cards() if c.followed]
+
+    # -- following (the Follow tab) --
+    @property
+    def followed(self):
+        """The ids of the entries you follow. Before start_following has run: everything."""
+        f = self.cfg.get("followed")
+        return set(f) if f is not None else {c.entry.id for c in self.all_cards()}
+
+    def start_following(self):
+        """First start with a Follow tab (1.9.0): follow everything you hadn't hidden, so the
+        tabs show what they showed before."""
+        if self.cfg.get("followed") is None:
+            hidden = set(self.cfg.get("hidden") or [])
+            self.cfg["followed"] = sorted(c.entry.id for c in self.all_cards() if c.entry.id not in hidden)
+            self.cfg.save()
+        for page in self.pages.values():
+            page.apply_filter()
+
+    def show_follow(self, kind="emulator"):
+        """Open the Follow tab at a kind's list."""
+        self.tabs.setCurrentWidget(self.follow_page)
+        i = list(_followpage.KIND_TITLES).index(kind)
+        self.follow_page.kind_btns.button(i).setChecked(True)
+        self.follow_page.show_kind(i)
+
+    def set_followed(self, entry, on):
+        """Follow or unfollow one entry now (a card's Unfollow, Delete and unfollow, an entry you
+        just added)."""
+        ids = set(self.followed)
+        if (entry.id in ids) == on:
+            return
+        ids = ids | {entry.id} if on else ids - {entry.id}
+        self.cfg["followed"] = sorted(ids)
+        self.cfg.save()
+        page = self.page_of(entry.id)
+        card = page.cards.get(entry.id)
+        if card:
+            card.refresh()
+        page.apply_filter()
+        if self.follow_page:
+            self.follow_page.set_followed(entry.id, on)
+        if on and card:
+            for ch in card.channels:
+                self.worker.fetch(entry, ch)
+        else:
+            self.statusBar().showMessage(f"Stopped following {entry.name}. Follow it again on the Follow tab.", 8000)
+
+    def apply_follow(self, values):
+        """The Follow tab's Save: the entries you follow, their channels, the systems, Linux
+        types and CPU types to download, the collection and old versions."""
+        before = self.followed
+        cfg = self.cfg
+        cfg["followed"] = sorted(values["follow"])
+        for eid, mode in values["follow"].items():
+            if mode == "stable":
+                cfg["channels"].pop(eid, None)
+            else:
+                cfg["channels"][eid] = mode
+        for key in ("show_oses", "formats", "cpu", "collection", "keep_archived", "old_versions"):
+            cfg[key] = values[key]
+        cfg.save()
+        self.apply_backend()
+        self.mirror_selection(keep_archived=int(values["keep_archived"]))
+        for page in self.pages.values():
+            page.update_collection()
+            for c in page.cards.values():
+                c.sync_channel()
+                c.refresh()
+            page.apply_filter()
+        new = [c for c in self.followed_cards() if c.entry.id not in before]
+        for c in new:                               # newly followed: look for its latest release
+            for ch in c.channels:
+                self.worker.fetch(c.entry, ch)
+        self.worker.measure([c.entry for c in new])
 
     def card(self, eid):
         return self.page_of(eid).cards.get(eid)
@@ -206,6 +287,7 @@ class MainWindow(QMainWindow):
                         QTimer.singleShot(0, lambda m=moved: QMessageBox.information(self, _base.APP_NAME, m))
                 except OSError as e:
                     print(f"!! can't use {root}: {e}")
+        T.SETTINGS["cpu"] = list(cfg.get("cpu") or T.CPU_TYPES)       # the Follow tab's CPU types
         if cfg.get("unpack") is not None:
             T.SETTINGS["unpack"] = bool(cfg["unpack"])
         T.SETTINGS["hoard"] = cfg.get("collection", "normal") != "normal"
@@ -434,24 +516,6 @@ class MainWindow(QMainWindow):
             used = f"   ·   Using {T.human(cur + arch)}" + (f" ({T.human(arch)} old versions)" if arch else "")
         self._perm.setText(f"{tok}   ·   Saving to: {root or 'not set yet'}{used}  ")
 
-    # -- favourites / hiding --
-    def _toggle_in(self, key, entry):
-        ids = self.cfg[key]
-        if entry.id in ids:
-            ids.remove(entry.id)
-        else:
-            ids.append(entry.id)
-        self.cfg.save()
-        page = self.page_of(entry.id)
-        page.cards[entry.id].refresh()
-        page.resort()
-
-    def toggle_favorite(self, entry):
-        self._toggle_in("favorites", entry)
-
-    def toggle_hidden(self, entry):
-        self._toggle_in("hidden", entry)
-
     # -- download queue: pause / resume / cancel --
     def job_action(self, job_id, action):
         """A job row's button was pressed: pause, resume or cancel that download."""
@@ -471,8 +535,8 @@ class MainWindow(QMainWindow):
 
     # -- export / import --
     EXPORT_KEYS = {"keep_archived": int, "old_versions": str, "show_oses": list, "show_extras": bool,
-                   "jobs": int, "channels": dict, "unpack": (bool, type(None)), "favorites": list,
-                   "hidden": list, "theme": str}
+                   "jobs": int, "channels": dict, "unpack": (bool, type(None)),
+                   "followed": list, "formats": list, "cpu": list, "collection": str, "theme": str}
 
     def change_data_location(self, folder, token, cache):
         """Settings > App data > Apply and restart: copy the app's data to the chosen place
@@ -575,7 +639,7 @@ class MainWindow(QMainWindow):
         self.close()
 
     def export_settings(self):
-        """Save settings, favourites, custom emulators and the download location to a JSON file
+        """Save settings, what you follow, custom emulators and the download location to a JSON file
         (to set up another computer the same way); the GitHub token too if that box is ticked."""
         path = _dialogs.pick_json_file(self, "Export settings", str(Path.home() / "emutracker-settings.json"), save=True)
         if not path:
@@ -602,7 +666,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Settings exported to {path}", 8000)
 
     def import_settings(self):
-        """Load a file made by export_settings: settings, favourites, custom emulators and
+        """Load a file made by export_settings: settings, what you follow, custom emulators and
         (if wanted) the download location and GitHub token."""
         path = _dialogs.pick_json_file(self, "Import settings", str(Path.home()))
         if not path:
@@ -619,7 +683,10 @@ class MainWindow(QMainWindow):
             v = data["settings"].get(k)
             if k in data["settings"] and isinstance(v, typ) and not (typ is int and isinstance(v, bool)):
                 self.cfg[k] = v
-        done.append("settings, favourites and hidden entries")
+        if "followed" not in data["settings"] and isinstance(data["settings"].get("hidden"), list):
+            hidden = set(data["settings"]["hidden"])     # a backup from before the Follow tab
+            self.cfg["followed"] = sorted(c.entry.id for c in self.all_cards() if c.entry.id not in hidden)
+        done.append("settings and what you follow")
         loc = data.get("download_location") or ""
         if loc and not self.cfg["root"] and Path(loc).expanduser().is_dir():
             self.cfg["root"] = loc
@@ -735,9 +802,11 @@ class MainWindow(QMainWindow):
                     entry = _entry.Entry(kind, key, table[key])
                     page.remove_entry(entry.id)          # rebuilt with the new definition
                     page.add_entry(entry)
-                    if key in changed:
+                    if key in changed and entry.id in self.followed:
                         for ch in self.channels_of(entry):
                             self.worker.fetch(entry, ch)
+        if (added or changed) and self.follow_page:
+            self.follow_page.rebuild()          # new entries are listed there, not followed yet
         return added, changed
 
     # -- custom emulators, launchers and tools --
@@ -752,6 +821,8 @@ class MainWindow(QMainWindow):
         for kind, entries in self.custom.items():
             for key, cfg in entries.items():
                 self.pages[kind].add_entry(_entry.Entry(kind, key, cfg))
+        if self.follow_page:
+            self.follow_page.rebuild()
 
     def add_custom(self, kind="emulator"):
         """"+ Custom": ask for the emulator / launcher / tool, save it in its custom file
@@ -771,6 +842,7 @@ class MainWindow(QMainWindow):
         page = self.pages[kind]
         card = page.cards.get(f"{kind}:{key}")
         if card:
+            self.set_followed(card.entry, True)         # you add what you want to follow
             self.tabs.setCurrentWidget(page)
             card.toggle()
             QTimer.singleShot(100, lambda: page.scroll.ensureWidgetVisible(card))
@@ -785,6 +857,49 @@ class MainWindow(QMainWindow):
         T.save_custom(self.cfg.root, entry.kind, entries)
         T.table_for(entry.kind).pop(entry.key, None)
         self.pages[entry.kind].remove_entry(entry.id)
+        if entry.id in self.followed:
+            self.cfg["followed"] = sorted(self.followed - {entry.id})
+            self.cfg.save()
+        if self.follow_page:
+            self.follow_page.saved["follow"].pop(entry.id, None)
+            self.follow_page.rebuild()
+
+    # -- deleting files (the Files window) --
+    def downloading(self, entry):
+        """True while a download of this entry is queued or running here."""
+        return any(not row.done and row.status != "paused"
+                   and (info := self.worker.jobs_info.get(jid)) and info[0].id == entry.id
+                   for jid, row in self.bottom.jobs.items())
+
+    def delete_files(self, entry, paths, dialog=None, unfollow=False):
+        """Delete some of an entry's files (paths as T.stored_files gives them), or all of them
+        (paths None); then refresh its card, sizes and the Files window. unfollow: also stop
+        following it (Delete and unfollow), so Download all and data hoards leave it alone."""
+        parent = dialog or self
+        if self.downloading(entry):
+            QMessageBox.information(parent, _base.APP_NAME, f"{entry.name} is downloading. Wait for it to "
+                                    "finish (or cancel it), then delete.")
+            return
+        root, folder = self.cfg.root, entry.folder(self.cfg.root)
+        try:
+            if paths is None:
+                gone = T.delete_all(root, folder).files
+            else:
+                gone = [T.delete_file(root, folder, p) for p in paths]
+        except T.FolderBusy as e:
+            QMessageBox.warning(parent, _base.APP_NAME, f"Nothing was deleted: {e}.")
+            return
+        except OSError as e:
+            QMessageBox.warning(parent, _base.APP_NAME, f"Couldn't delete everything: {e}")
+            gone = []
+        freed = sum(f.size for f in gone)
+        print(f"Deleted {len(gone)} file(s) of {entry.name} by hand, freed {T.human(freed)}")     # Activity log
+        self.statusBar().showMessage(f"Deleted {len(gone)} file(s) of {entry.name}, freed {T.human(freed)}", 10000)
+        if unfollow:
+            self.set_followed(entry, False)
+        self.on_entry_changed(entry.id)
+        if dialog is not None:
+            dialog.fill()
 
     # -- actions --
     def queue_files(self, entry, nightly, assets):
@@ -818,7 +933,7 @@ class MainWindow(QMainWindow):
         root = self.cfg.root
         if records is None:
             records = _ondisk.channel_records(entry, root, nightly)
-        names = _ondisk.all_file_names(rel, set(self.cfg["show_oses"]), extras=self.cfg.get("collection") == "hoard")
+        names = _ondisk.wanted_names(rel, self.cfg, extras=self.cfg.get("collection") == "hoard")
         todo = [a for a in rel.assets if a.name in names
                 and not (root and _ondisk.asset_state(entry, rel, a, records, root, nightly)[0] == "have")]
         self._unsized = getattr(self, "_unsized", 0) + sum(1 for a in todo if not a.size)
@@ -831,8 +946,7 @@ class MainWindow(QMainWindow):
             return
         mode = self.cfg.get("collection", "normal")
         if self.hoarding and confirm:            # everything, from every tab
-            hidden = set(self.cfg["hidden"])
-            entries = [c.entry for c in self.all_cards() if c.entry.id not in hidden]
+            entries = [c.entry for c in self.followed_cards()]
         if not entries:
             return
         jobs = [(e, n) for e in entries for n in (channels if channels is not None else self.channels_for(e))]
@@ -857,7 +971,7 @@ class MainWindow(QMainWindow):
             if unknown:
                 msg += (f" - plus {unknown} release{'' if unknown == 1 else 's'} not checked yet "
                         f"(sizes unknown{', nightly builds mostly' if self.hoarding else ''})")
-            msg += ".\n\nChange which operating systems are included under Settings > Show downloads for."
+            msg += ".\n\nChange which systems, Linux formats and CPU types are included on the Follow tab."
             if QMessageBox.question(self, _base.APP_NAME, msg) != QMessageBox.Yes:
                 return
         marker = self.all_marker()
@@ -866,7 +980,7 @@ class MainWindow(QMainWindow):
             self.worker.enqueue(e, n, marker, label)
 
     def queue_update(self, entries):
-        """UPDATE / Update all: download the newer versions of the files you have (in a hoard,
+        """Update / Update all: download the newer versions of the files you have (in a hoard,
         everything the collection should hold)."""
         if self.hoarding:                        # a hoard is kept complete: new builds, nightlies, extras
             self.download_all(entries)
@@ -903,7 +1017,7 @@ class MainWindow(QMainWindow):
                                                 "the Activity log lists them.")
 
     def auto_check(self):
-        entries = [c.entry for c in self.all_cards()]
+        entries = [c.entry for c in self.followed_cards()]
         if not self.cfg["token"]:
             self.statusBar().showMessage("Tip: add a GitHub token under Settings, then press "
                                          "'Check for updates'.", 15000)
@@ -919,6 +1033,8 @@ class MainWindow(QMainWindow):
         if c and nightly in c.channels:
             c.refresh()
             self.page_of(eid).apply_filter()
+        if self.follow_page:
+            self.follow_page.update_status(eid)
 
     def on_icon(self, eid, data):
         c = self.card(eid)
@@ -1000,11 +1116,11 @@ class MainWindow(QMainWindow):
                                 f"freeing {T.human(freed)}?\n\nThe newest {keep} old version(s) of each "
                                 f"emulator are kept. This can't be undone.") != QMessageBox.Yes:
             return
-        self.settings_page.trim_btn.setEnabled(False)
+        self.follow_page.trim_btn.setEnabled(False)
         self.worker.trim(keep)
 
     def on_trim_done(self, n, freed):
-        self.settings_page.trim_btn.setEnabled(True)
+        self.follow_page.trim_btn.setEnabled(True)
         if n < 0:
             QMessageBox.warning(self, _base.APP_NAME, "Couldn't remove every old version - see the Activity log.")
         else:
@@ -1115,4 +1231,4 @@ def main():
     sys.exit(app.exec())
 
 
-from . import bridge as _bridge, card as _card, config as _config, customdialog as _customdialog, dialogs as _dialogs, entry as _entry, listpage as _listpage, ondisk as _ondisk, panel as _panel, settings as _settings, store as _store, theme as _theme, worker as _worker  # noqa: E402,F401  (used inside functions; imported last)
+from . import bridge as _bridge, card as _card, config as _config, customdialog as _customdialog, dialogs as _dialogs, entry as _entry, followpage as _followpage, listpage as _listpage, ondisk as _ondisk, panel as _panel, settings as _settings, store as _store, theme as _theme, worker as _worker  # noqa: E402,F401  (used inside functions; imported last)

@@ -53,6 +53,9 @@ last few versions in case an update breaks something.
 - **Tracks 74 emulators, 16 launchers / front ends and 17 tools**, from Atari to
   PlayStation 5 (the full list is [below](#supported-emulators-launchers-and-tools)). You can
   add your own emulators from any GitHub repository or direct download link.
+- **Follow what you use.** Tick the emulators, launchers and tools to keep up to date on the
+  **Follow** tab, with the systems, Linux package types and CPU types you want. The other tabs
+  list what you follow.
 - **Lists every build of the latest release by operating system**, including Windows, Linux (AppImage,
   Flatpak, .deb, .rpm, archives), macOS, Android and iOS. Download exactly the files you want.
 - **"Get for this PC"** picks the build that fits the computer you're on in one click. That's
@@ -64,7 +67,8 @@ last few versions in case an update breaks something.
   that haven't released anything in over two years.
 - **Keeps old versions.** Replaced files move to an `_archive` folder, limited to the
   last *N* versions if you like (3 by default), or are deleted if you prefer. Each entry shows how
-  much space it uses, and **Trim now** applies the limit to everything at once.
+  much space it uses, and **Trim now** applies the limit to everything at once. **Files** lists
+  an entry's current and older files, and deletes one or all of them if you want the space back.
 - **Downloads everything if you want.** **Download all**, on the toolbar or on any emulator,
   gets every build of the latest release.
 - **Downloads safely.** Interrupted downloads resume. Every file is checked against
@@ -75,11 +79,11 @@ last few versions in case an update breaks something.
 - **Unpacks if you want.** `.zip`, `.7z` and `.tar` downloads can be unpacked into a
   ready-to-run folder next to the archive.
 - **Stable, nightly or both**, per emulator, where the project publishes development builds.
-- **Favourites, hiding and search**, by emulator name or by system (e.g. "SNES", "PlayStation 2").
+- **Search**, by emulator name or by system (e.g. "SNES", "PlayStation 2").
 - **Download queue** with pause, resume and cancel.
-- **Data hoard modes** for people who want everything: every emulator, launcher and tool,
-  stable *and* nightly builds, optionally with all extra files.
-- **Backup**: export and import your settings, favourites and custom entries to set up another
+- **Data hoard modes** for people who want everything: every emulator, launcher and tool you
+  follow, stable *and* nightly builds, optionally with all extra files.
+- **Backup**: export and import your settings, what you follow and custom entries to set up another
   computer the same way.
 
 ---
@@ -354,7 +358,9 @@ On NixOS, `nix develop` in the repository gives you a shell with everything inst
 3. Paste a **GitHub token** (optional, but recommended; see [below](#github-token)), then
    press **Test**.
 
-Then press **Check for updates** on the **Emulators**, **Launchers** or **Tools** tab.
+Then, on the **Follow** tab, tick the emulators, launchers and tools to keep up to date and
+press **Save**. The **Emulators**, **Launchers** and **Tools** tabs list what you follow; press
+**Check for updates** there.
 
 ![The Settings tab](docs/screenshots/settings.png)
 
@@ -364,12 +370,12 @@ emulates (or what it does), and badges:
 | Badge | Meaning |
 |---|---|
 | `HAVE 1.63` | the version you have downloaded |
-| `NEW 2.0` | a newer version is available (**UPDATE** downloads it) |
+| `NEW 2.0` | a newer version is available (**Update** downloads it) |
 | `NIGHTLY` | you follow development builds for this entry |
 | `⚠ FAILING` | its download source has failed several checks in a row (hover for the error) |
 | `ARCHIVED` | the project's repository is archived (read-only): no more releases are coming |
 | `QUIET 3Y+` | no new release for over two years: finished, paused or abandoned (hover for the date) |
-| `CUSTOM` / `HIDDEN` | an entry you added / an entry you've hidden |
+| `CUSTOM` | an entry you added |
 
 ![The Tools tab, with Igir, JRomManager, oxyromon, Retool, RomVault and SabreTools](docs/screenshots/tools.png)
 
@@ -377,24 +383,32 @@ Click an entry to expand it:
 
 - **Get for this PC** downloads the build that fits this computer (shown next to the button).
 - Below it is every file of the latest release, by operating system, with **Download**
-  (green), **Update** (red, it replaces an older file you have) or **✓ HAVE**.
+  (green), **Update** (purple, it replaces an older file you have) or **✓ HAVE**.
 - **Stable / Nightly / Both** chooses releases, development builds, or both. With **Both**, the
   card lists each in its own section, and downloads, badges and **Update all** cover both. If
   a project has no separate development builds, its nightly section says so instead of
   repeating the stable files.
+- **Update** (only when a newer version is waiting) downloads the newer versions of the files you have.
+- **Files** lists what you have: the current version (each channel) and the older versions in
+  `_archive`, with each file's size, **Show in folder** and **Delete**, and **Delete all files**
+  at the bottom. Both ask first, and deleting can't be undone. With a Normal collection, deleted
+  files stay deleted (**Download** brings them back); a data hoard downloads them again unless you
+  choose **Delete and unfollow**. Files Emu Tracker didn't download are never touched.
+
+  ![The Files window for PCSX2: the current version and an older one, each file with Show in folder and Delete](docs/screenshots/files.png)
 - **Folder** opens its download folder. **Notes** shows the release notes in the app (a tab
   each for stable and nightly), with links to the project and the release at the top, or opens
   the download page when the project publishes none.
   The space the entry uses on disk is shown next to **Folder** (hover for current files versus
   old versions); the total is at the bottom of the window.
-- **☆** makes it a favourite (sorted to the top), and **Hide** removes it from the list.
+- **Unfollow** stops following it: it leaves the tab (its files stay), and you can follow it
+  again on the **Follow** tab.
 
 ![An expanded entry, listing every file of the latest Dolphin release](docs/screenshots/card.png)
 
-The toolbar has search, filters (**★ Favourites**, **Installed**, **Updates**,
-**Show hidden**), **Check for updates**, **Update all**, **+ Custom** (add your own emulator,
-launcher or tool from a GitHub repository or download links, on each tab) and **Verify
-files** (checks that tab's downloaded and archived files against their checksums;
+The toolbar has search, filters (**Installed**, **Updates**), **Check for updates**, **Update
+all**, **+ Custom** (add your own emulator, launcher or tool from a GitHub repository or download
+links, on each tab) and **Verify files** (checks that tab's downloaded and archived files against their checksums;
 `--verify` on the command line checks all three folders).
 
 **Downloads panel.** At the bottom, every download shows its progress, with **Pause** (the
@@ -403,36 +417,47 @@ deleted). The **Activity log** tab shows what's happening in detail.
 
 ![Downloads in progress, with Pause and Cancel](docs/screenshots/downloads.png)
 
+**Follow tab.** Like the web UI's Follow page. On the left, the Emulators, Launchers and Tools
+lists: tick what to follow, pick each project's channel (Stable, Nightly or Both), see its status
+(active, `QUIET`, `ARCHIVED`, failing) and add or remove your own entries. On the right, what
+**Download all** and the data hoards fetch:
+- **Systems to download for:** the operating systems (also what's listed when you open a card).
+- **Linux formats** and **CPU types:** a system with no build for your CPU types gets the builds
+  it has (as on the command line).
+- **Collection**, which sets what **Download all** and **Update all** cover:
+
+  | Collection | Download all / Update all cover |
+  |---|---|
+  | **Normal** | each project you follow on the current tab, in its chosen channel, without extra files |
+  | **Hoard lite** | every emulator, launcher **and** tool you follow, stable **and** nightly builds, without extra files |
+  | **Hoard** | the same, **plus** extra files (source code, debug symbols, checksums, libretro cores, servers…) |
+
+  In the hoard modes the toolbar button reads **Hoard lite** / **Hoard everything**, and **Update
+  all** keeps the whole collection complete. Hoarding can take hundreds of gigabytes, and nightly
+  builds change often, so set **Keep old versions**. When a project has no separate development
+  builds, its "nightly" is the same release as stable and is not downloaded twice.
+- **Keep old versions** in each `_archive` folder (All = never remove), **Trim now** (applies the
+  limit to everything at once, after saying how much space that frees) and **Replaced versions**
+  (archive them, or delete them instead).
+
+Changes wait until you press **Save** in the bar that appears (or **Discard changes**). The first
+time 1.9.0 starts, you follow everything you hadn't hidden, so the tabs look as before.
+
+![The Follow tab: the emulator list with ticks, status and channel, and the systems, Linux formats, CPU types and collection beside it](docs/screenshots/follow.png)
+
 **Settings** also has:
 - **Download location:** the main folder, which holds `emulators`, `launchers` and `tools`.
   Below it is a row each for **Emulators**, **Launchers** and **Tools**: leave a row empty to
   use its folder inside the main folder (shown greyed out), or press **Browse...** to keep that
   kind somewhere else, such as another drive. **Default** empties the row again. Changing a folder
   offers to move what you already have there.
-- **Old versions:** how many to keep in each `_archive` folder, or delete them instead. The limit
-  is applied each time another old version is archived; **Trim now** applies it to every
-  emulator at once, after saying how much space that frees.
-- **Show downloads for:** which operating systems' files are listed, and whether to list
-  extra files such as source code, debug symbols and checksums.
-- **Downloads:** how many files download at the same time, **Unpack downloads**, and
-  **Collection**, which sets what **Download all** and **Update all** cover:
-
-  | Collection | Download all / Update all cover |
-  |---|---|
-  | **Normal** | the stable builds of everything on the current tab, without extra files |
-  | **Data hoard lite** | every emulator, launcher **and** tool, stable **and** nightly builds, without extra files |
-  | **Data hoard** | the same, **plus** extra files (source code, debug symbols, checksums, libretro cores, servers…) |
-
-  All three only include the operating systems ticked under **Show downloads for**. In the hoard
-  modes the toolbar button reads **Hoard lite** / **Hoard everything**, and **Update all** keeps the
-  whole collection complete. Hoarding can take hundreds of gigabytes, and nightly builds change
-  often, so set **Versions to keep in the archive**. When a project has no separate development
-  builds, its "nightly" is the same release as stable and is not downloaded twice.
+- **Lists:** whether to list extra files such as source code, debug symbols and checksums.
+- **Downloads:** how many files download at the same time, and **Unpack downloads**.
 - **Appearance:** a colour theme inspired by a classic console: Super Nintendo (the default),
   NES, Nintendo 64, GameCube, Switch, Genesis, PlayStation, Xbox or Atari 2600.
   The colours change as soon as you pick one.
 - **Backup:** export and import your settings.
-- **App data:** where the app keeps its settings, favourites, hidden entries and your own icons:
+- **App data:** where the app keeps its settings, what you follow and your own icons:
   on this computer (the default), **with my collection** (an `app-data` folder in your download
   folder) or any folder you choose. On an external drive or NAS, another computer can use the same
   setup: choose the same folder there. The GitHub token and the cache stay on each computer unless
@@ -468,6 +493,7 @@ emutracker cli --check      # dry run: show what's new, download nothing
 emutracker cli --list       # show what you have
 emutracker cli --verify     # check every file against its checksum
 emutracker cli --usage      # how much space each emulator uses
+emutracker cli --delete-files pcsx2   # delete every PCSX2 file (asks first)
 emutracker cli --this-pc    # only the one build of each emulator that fits this computer
 emutracker cli --explain --only pcsx2   # how each file is sorted, and why it would (not) be downloaded
 ```
@@ -508,6 +534,7 @@ Your choices are saved in `selection.json` in the `emulators` folder. The most u
 | `--hoard` | like `--hoard-lite`, plus all extra files |
 | `--usage` | show the space each emulator, launcher and tool uses (current files and old versions), then stop |
 | `--trim` | apply the `--keep N` (or saved) limit to every `_archive` folder now, then stop; with `--check`, only say what it would free |
+| `--delete-files KEY …` | delete every downloaded file of these entries, current and older versions, then stop. Shows what goes and asks first (`--yes` doesn't ask, for scripts); with `--check` (or `--dry-run`), only says what would go. Entries you still select are downloaded again by the next run |
 | `--add-project NAME LINK` | add your own emulator from a project link – GitHub, GitLab, Codeberg / Forgejo / Gitea, SourceForge – or a direct download link; new releases are found automatically (except for direct links) |
 | `--add-github NAME owner/repo` | add your own emulator from a GitHub repository (saved; the app shows it too) |
 | `--add-link NAME URL [URL…]` | add your own emulator from direct download links |

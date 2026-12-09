@@ -120,3 +120,14 @@ over a network share).
       Codeberg / SourceForge entries, update every Emu Tracker using that collection to 1.8.0
       (or don't add / remove custom entries in an older one). Tests in
       `test_files.py`; the window in `test_gui.py`.
+- [ ] **1.9.0** – deleting files by hand, needed by emutracker-web's Files window.
+  - [x] Core: `stored_files`, `delete_file`, `delete_all` (`delete.py`; manifest and checksums
+        kept in step, inside the collection lock). Tests in `test_files.py`.
+  - [x] Desktop app: **Files** on each card (Show in folder, Delete, Delete all files, Delete and
+        unfollow); card buttons Notes, Files, Folder, Unfollow (Update, when waiting, left of the channel box); coloured buttons the same in every
+        theme (green = download, purple = update). Tests in `test_gui.py`.
+  - [x] Command line: `--delete-files KEY…` (`--yes`, `--check` / `--dry-run`).
+  - [x] Desktop app: a **Follow** tab like the web UI's (projects + channel + status; systems,
+        Linux formats, CPU types, collection, old versions; save bar). The tabs list what you
+        follow; Hide became Unfollow. Settings lost the parts that moved.
+  - [ ] `packaging/release.sh 1.9.0`, then emutracker-web moves to `emutracker:1.9.0`.

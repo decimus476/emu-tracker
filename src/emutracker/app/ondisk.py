@@ -3,6 +3,7 @@
 """What's on disk compared with the latest release."""
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 
@@ -14,6 +15,9 @@ from .. import tracker as T  # noqa: E402
 # --------------------------------------------------------------------------
 # What's on disk vs. the latest release
 # --------------------------------------------------------------------------
+_CPU_LOCK = threading.Lock()
+
+
 def channel_records(entry, root, nightly):
     if not root:
         return {}
@@ -44,11 +48,21 @@ ALL_FILES = "*all*"          # queue "names" meaning: every build of the latest 
 ALL_WITH_EXTRAS = "*all+extras*"   # ... plus the extra files (data hoard mode)
 
 
-def all_file_names(rel, oses, extras=False):
-    """Every build of a release for these operating systems. extras: also the extra files
-    (source code, debug symbols, checksums...), including ones not tied to an OS."""
-    return {a.name for a in rel.assets
-            if (a.os in oses and (extras or not a.extra)) or (extras and a.extra and a.os == "Other")}
+def wanted_names(rel, cfg, extras=False):
+    """The files "every build" (Download all, data hoards) means with the Follow tab's choices:
+    its operating systems, Linux package types and CPU types, by the command line's rules
+    (T.choose_files: a system with no build for your CPU types gets the builds it has).
+    extras: also the extra files (source code, debug symbols...) for those systems, and
+    the ones not tied to one."""
+    oses = list(cfg["show_oses"])
+    plain = [a for a in rel.assets if not a.extra]
+    with _CPU_LOCK:                        # choose_files reads the CPU types from T.SETTINGS
+        T.SETTINGS["cpu"] = list(cfg.get("cpu") or T.CPU_TYPES)
+        why, _, _ = T.choose_files(plain, oses, list(cfg.get("formats") or T.LINUX_FORMATS))
+    names = {a.name for a in plain if not why.get(id(a))}
+    if extras:
+        names |= {a.name for a in rel.assets if a.extra and (a.os in oses or a.os == "Other")}
+    return names
 
 
 def outdated_names(entry, rel, records, nightly):

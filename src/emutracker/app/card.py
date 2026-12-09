@@ -48,10 +48,6 @@ class Card(QFrame):
         hl.setSpacing(10)
         self.arrow = QLabel("▶")
         self.arrow.setFixedWidth(14)
-        self.star = QPushButton()
-        self.star.setFixedSize(34, 34)
-        self.star.setCursor(Qt.PointingHandCursor)
-        self.star.clicked.connect(lambda: self.app.toggle_favorite(self.entry))
         self.icon = QLabel()
         self.icon.setFixedSize(44, 44)
         self.icon.setPixmap(self.icon_pm)
@@ -79,7 +75,7 @@ class Card(QFrame):
                                      if self.app.cfg["channels"].get(entry.id) in CHANNEL_MODES else 0)
         self.channel.currentIndexChanged.connect(self.channel_changed)
 
-        self.update_btn = _theme.face(QPushButton("UPDATE"), "a")
+        self.update_btn = _theme.face(QPushButton("Update"), "purple")
         self.update_btn.setToolTip("Download the newer versions of the files you have")
         self.update_btn.clicked.connect(lambda: self.app.queue_update([self.entry]))
         self.update_btn.hide()
@@ -88,22 +84,27 @@ class Card(QFrame):
         self.folder_btn.clicked.connect(self.open_folder)
         self.notes_btn = _theme.flat(QPushButton("Notes"))
         self.notes_btn.clicked.connect(self.show_notes)
+        self.files_btn = _theme.flat(QPushButton("Files"))
+        self.files_btn.setToolTip("The files you have: current and older versions (show in folder, delete)")
+        self.files_btn.clicked.connect(self.show_files)
 
         hl.addWidget(self.arrow)
-        hl.addWidget(self.star)
         hl.addWidget(self.icon)
         hl.addLayout(names, 1)
         hl.addLayout(self.badges)
+        hl.addWidget(self.update_btn)          # Update (when one is waiting), left of the channel box
         hl.addWidget(self.channel)
-        hl.addWidget(self.update_btn)
         self.size_lab = QLabel("")
         self.size_lab.setObjectName("muted")
         hl.addWidget(self.size_lab)
-        hl.addWidget(self.folder_btn)
         hl.addWidget(self.notes_btn)
-        self.hide_btn = _theme.flat(QPushButton("Hide"))
-        self.hide_btn.clicked.connect(lambda: self.app.toggle_hidden(self.entry))
-        hl.addWidget(self.hide_btn)
+        hl.addWidget(self.files_btn)
+        hl.addWidget(self.folder_btn)
+        self.unfollow_btn = _theme.flat(QPushButton("Unfollow"))
+        self.unfollow_btn.setToolTip("Stop following it: it leaves this tab, and Update all / Download all "
+                                     "leave it alone (follow it again on the Follow tab). Files are kept.")
+        self.unfollow_btn.clicked.connect(lambda: self.app.set_followed(self.entry, False))
+        hl.addWidget(self.unfollow_btn)
         if entry.cfg.get("custom"):
             rm = _theme.flat(QPushButton("Remove"))
             rm.setToolTip(f"Remove this custom {T.CUSTOM_WHAT[entry.kind]} from the list (downloaded files are kept)")
@@ -134,12 +135,9 @@ class Card(QFrame):
         return self.channels == [True]
 
     @property
-    def favorite(self):
-        return self.entry.id in self.app.cfg["favorites"]
-
-    @property
-    def hidden(self):
-        return self.entry.id in self.app.cfg["hidden"]
+    def followed(self):
+        ids = self.app.cfg.get("followed")
+        return ids is None or self.entry.id in ids          # None: not chosen yet (first start)
 
     def set_icon(self, data):
         pm = _theme.scaled_icon(data)
@@ -167,7 +165,7 @@ class Card(QFrame):
         if not getattr(self, "real_icon", False):
             self.icon_pm = _theme.letter_icon(self.entry.name)
             self.icon.setPixmap(self.icon_pm)
-        self.refresh()                          # badges, star, and the open body
+        self.refresh()                          # badges and the open body
 
     def fetch_missing(self):
         for ch in self.channels:
@@ -194,6 +192,16 @@ class Card(QFrame):
         self.app.cfg.save()
         self.fetch_missing()
         self.refresh()
+        page = self.app.follow_page
+        if page and not page.dirty:              # keep the Follow tab's Channel column in step
+            page.load()
+
+    def sync_channel(self):
+        """Show the channel saved in the settings (after the Follow tab's Save)."""
+        mode = self.app.cfg["channels"].get(self.entry.id, "stable")
+        self.channel.blockSignals(True)
+        self.channel.setCurrentIndex(CHANNEL_MODES.index(mode) if mode in CHANNEL_MODES else 0)
+        self.channel.blockSignals(False)
 
     def set_usage(self, current, archived):
         """Show the space this emulator's folder uses (blank when nothing is downloaded)."""
@@ -214,6 +222,10 @@ class Card(QFrame):
         page = own or T.release_page(self.entry.cfg)
         if page:
             _dialogs.open_url(QUrl(page))
+
+    def show_files(self):
+        if self.app.ensure_root():
+            _filesdialog.FilesDialog(self.app, self.entry).exec()
 
     def open_folder(self):
         root = self.app.cfg.root
@@ -239,7 +251,7 @@ class Card(QFrame):
     # -- state --
     def refresh(self):
         """Work out the card's state again (latest release vs. what's on disk, per channel) and
-        redraw the header: badges, star, buttons, tooltips. Also refills the body if it's open."""
+        redraw the header: badges, buttons, tooltips. Also refills the body if it's open."""
         root = self.app.cfg.root
         self.state = {}
         for ch in self.channels:
@@ -252,19 +264,7 @@ class Card(QFrame):
         self.outdated = set().union(*(s["outdated"] for s in self.state.values()))
         both = len(self.channels) > 1
 
-        fav = self.favorite
-        self.star.setText("★" if fav else "☆")
-        self.star.setToolTip("Remove from favourites" if fav else "Add to favourites (shown at the top)")
-        self.star.setStyleSheet(
-            f"QPushButton {{ background: transparent; border: none; font-size: 20pt; padding: 0;"
-            f" color: {_theme.C['yellow'] if fav else _theme.C['edge']}; }}"
-            f" QPushButton:hover {{ color: {_theme.C['yellow']}; }}")
-        self.hide_btn.setText("Unhide" if self.hidden else "Hide")
-        self.hide_btn.setToolTip("Show it in the list again" if self.hidden else
-                                 "Hide it from the list (tick 'Show hidden' to see it again)")
         _theme.clear_layout(self.badges)
-        if self.hidden:
-            self.badges.addWidget(_theme.chip("HIDDEN", _theme.C["edge"]))
         if self.entry.cfg.get("custom"):
             self.badges.addWidget(_theme.chip("CUSTOM", _theme.C["purple"]))
         if both:
@@ -357,7 +357,7 @@ class Card(QFrame):
             lab.setWordWrap(True)
             lab.setStyleSheet(f"color:{_theme.C['red']}; font-weight:bold;")
             self.body_lay.addWidget(lab)
-            retry = _theme.face(QPushButton("Try again"), "x")
+            retry = _theme.face(QPushButton("Try again"), "blue")
             retry.clicked.connect(lambda: (self.app.worker.fetch(self.entry, nightly), self.refresh()))
             row = QHBoxLayout()
             row.addWidget(retry)
@@ -369,13 +369,14 @@ class Card(QFrame):
         info = QLabel(f"Latest: <b>{_esc(rel.version)}</b>   <span style='color:{_theme.C['muted']}'>checked {when}</span>")
         top.addWidget(info, 1)
         files, size, _ = self.app.download_estimate(self.entry, nightly, rel, records)
-        get_all = _theme.small(_theme.face(QPushButton("Download all"), "y"))
+        get_all = _theme.small(_theme.face(QPushButton("Download all"), "green"))
         mode = self.app.cfg.get("collection", "normal")
-        what = {"normal": "Every build for the operating systems shown in Settings - no extra files.",
-                "hoard_lite": "Data hoard lite: every stable and nightly build for the operating systems "
-                              "shown in Settings - no extra files.",
-                "hoard": "Data hoard: every stable and nightly build for the operating systems shown in "
-                         "Settings, plus extra files."}[mode]
+        what = {"normal": "Every build for the systems, Linux formats and CPU types on the Follow tab - "
+                          "no extra files.",
+                "hoard_lite": "Data hoard lite: every stable and nightly build for the systems, Linux "
+                              "formats and CPU types on the Follow tab - no extra files.",
+                "hoard": "Data hoard: every stable and nightly build for the systems, Linux formats and "
+                         "CPU types on the Follow tab, plus extra files."}[mode]
         with_nightly = mode != "normal" and self.entry.nightly_ok and not nightly
         if files or with_nightly:                # (nightly builds may be missing even if this is complete)
             this = (f"{files} file(s) to download in this release" + (f", about {T.human(size)}" if size else "")
@@ -385,7 +386,7 @@ class Card(QFrame):
                                                                   channels=None if mode != "normal" else [nightly]))
         else:
             get_all.setEnabled(False)
-            get_all.setToolTip("You have every build for the operating systems shown in Settings.")
+            get_all.setToolTip("You have every build for the systems chosen on the Follow tab.")
         top.addWidget(get_all)
         top.addSpacing(6)
         refresh = _theme.small(_theme.flat(QPushButton("Re-check")))
@@ -415,7 +416,8 @@ class Card(QFrame):
                 btn = _theme.small(_theme.flat(QPushButton("✓ Have the build for this PC")))
                 btn.setEnabled(False)
             else:
-                btn = _theme.small(_theme.face(QPushButton("Update for this PC" if state == "old" else "Get for this PC"), "a"))
+                btn = _theme.small(_theme.face(QPushButton("Update for this PC" if state == "old" else "Get for this PC"),
+                                                     "purple" if state == "old" else "green"))
                 btn.clicked.connect(lambda: self.app.queue_files(self.entry, nightly, [best]))
             btn.setToolTip(f"Best match for this computer ({where}):\n{best.name}")
             lab = QLabel(f"{_esc(best.name)}  <span style='color:{_theme.C['muted']}'>({where})</span>")
@@ -437,7 +439,7 @@ class Card(QFrame):
             hidden = len(rel.assets)
             msg = "No files for the operating systems you show" if hidden else "This release has no files"
             if hidden:
-                msg += f" ({hidden} hidden - change what's shown in Settings)."
+                msg += f" ({hidden} not listed - choose the systems on the Follow tab)."
             self.body_lay.addWidget(QLabel(msg))
             return
         grid = QGridLayout()
@@ -477,7 +479,7 @@ class Card(QFrame):
                 btn.setEnabled(False)
                 btn.setToolTip("Already downloaded and up to date")
             else:
-                btn = _theme.face(QPushButton("Update" if state == "old" else "Download"), "a" if state == "old" else "y")
+                btn = _theme.face(QPushButton("Update" if state == "old" else "Download"), "purple" if state == "old" else "green")
                 btn.clicked.connect(lambda _=False, a=a: self.app.queue_files(self.entry, nightly, [a]))
             grid.addWidget(os_chip, row, 0)
             grid.addWidget(name, row, 1)
@@ -487,7 +489,7 @@ class Card(QFrame):
         self.body_lay.addLayout(grid)
         hidden = len(rel.assets) - len(assets)
         if hidden:
-            note = QLabel(f"{hidden} more file(s) hidden by your Settings (OS filter / extra files).")
+            note = QLabel(f"{hidden} more file(s) not listed: other systems (Follow tab) or extra files (Settings).")
             note.setObjectName("muted")
             self.body_lay.addSpacing(4)
             self.body_lay.addWidget(note)
@@ -501,4 +503,4 @@ def _esc(text):
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-from . import config as _config, dialogs as _dialogs, notes as _notes, ondisk as _ondisk, theme as _theme  # noqa: E402,F401  (used inside functions; imported last)
+from . import config as _config, dialogs as _dialogs, filesdialog as _filesdialog, notes as _notes, ondisk as _ondisk, theme as _theme  # noqa: E402,F401  (used inside functions; imported last)

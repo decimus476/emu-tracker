@@ -45,7 +45,11 @@ DEFAULTS = {"root": "", "token": "", "keep_archived": 3, "old_versions": "archiv
             "emulators_folder": "", "launchers_folder": "", "tools_folder": "",
             "show_oses": list(T.ALL_OSES), "show_extras": False, "jobs": 3, "channels": {},
             "unpack": None,             # None = as in the download folder's selection.json (else off)
-            "favorites": [], "hidden": [], "last_remote_check": 0,
+            "hidden": [], "last_remote_check": 0,
+            # The Follow tab: the entries you follow (None = not chosen yet: on the first start
+            # of 1.9.0 everything you hadn't hidden), and which Linux package types and CPU types
+            # Download all / data hoards fetch ("hidden" is only read for that first start)
+            "followed": None, "formats": list(T.LINUX_FORMATS), "cpu": list(T.CPU_TYPES),
             "collection": "normal",      # normal / hoard_lite / hoard - what Download all / Update all cover
             "show_trivia": True,         # retro trivia in the banner
             "theme": "snes"}             # colour theme (THEMES)
@@ -56,14 +60,15 @@ FOLDER_WHAT = {"emulator": "emulators", **{k: s["what"] for k, s in T.SIDE_LISTS
 
 COLLECTIONS = {
     "normal": ("Normal", "Download all",
-               "Download all / Update all cover the stable builds of the emulators on the current tab, "
-               "without extra files."),
+               "Download all / Update all cover the channel you chose for each project you follow on "
+               "the current tab, without extra files."),
     "hoard_lite": ("Data hoard lite", "Hoard lite",
-                   "Download all / Update all cover every emulator, launcher AND tool, stable AND nightly "
-                   "builds, without extra files."),
+                   "Download all / Update all cover every emulator, launcher AND tool you follow, stable "
+                   "AND nightly builds, without extra files."),
     "hoard": ("Data hoard", "Hoard everything",
-              "Download all / Update all cover every emulator, launcher and tool, stable and nightly builds, "
-              "PLUS extra files (source code, debug symbols, checksums, libretro cores, servers...)."),
+              "Download all / Update all cover every emulator, launcher and tool you follow, stable and "
+              "nightly builds, PLUS extra files (source code, debug symbols, checksums, libretro cores, "
+              "servers...)."),
 }
 
 # This computer, and the app's own repository: shared with the command line, so they live in

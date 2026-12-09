@@ -181,7 +181,7 @@ class Worker:
     # -- downloads --
     def enqueue(self, entry, nightly, names, label, exact=False):
         """Queue a download. names: asset filenames, None = "update what I have", or
-        ALL_FILES = every build of the latest release (for the OSes shown in Settings).
+        ALL_FILES = every build of the latest release (for the Follow tab's systems, Linux formats and CPU types).
         exact: only these files from the cached listing, never re-matched to newer ones
         (used to unpack files already on disk)."""
         job_id = next(self.job_ids)
@@ -244,7 +244,7 @@ class Worker:
                               f"({rel.version}) - nothing extra to download")
                         names = set()
                 if names in (_ondisk.ALL_FILES, _ondisk.ALL_WITH_EXTRAS):   # every build (worked out after the check)
-                    names = _ondisk.all_file_names(rel, set(self.cfg["show_oses"]), extras=names == _ondisk.ALL_WITH_EXTRAS)
+                    names = _ondisk.wanted_names(rel, self.cfg, extras=names == _ondisk.ALL_WITH_EXTRAS)
                 elif names is None:                    # "update": whatever replaces old files
                     names = _ondisk.outdated_names(entry, rel, _ondisk.channel_records(entry, root, nightly), nightly)
                 elif exact:

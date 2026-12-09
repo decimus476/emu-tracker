@@ -20,8 +20,8 @@ from .. import tracker as T  # noqa: E402
 # Settings page
 # --------------------------------------------------------------------------
 class SettingsPage(QWidget):
-    """The Settings tab: download location, GitHub token, old versions, what's shown,
-    downloads, appearance, backup and about. Most choices are saved as soon as they change
+    """The Settings tab: download location, GitHub token, lists, downloads, appearance, backup,
+    app data and about (what you follow and download is on the Follow tab). Most choices are saved as soon as they change
     (through MainWindow.set_option)."""
     def __init__(self, app):
         super().__init__()
@@ -70,7 +70,7 @@ class SettingsPage(QWidget):
         self.root_edit = QLineEdit(cfg["root"])
         self.root_edit.setPlaceholderText("Not set - you'll be asked on your first download")
         self.root_edit.editingFinished.connect(lambda: self.app.set_root(self.root_edit.text().strip()))
-        browse = _theme.face(QPushButton("Browse..."), "x")
+        browse = _theme.face(QPushButton("Browse..."), "blue")
         browse.clicked.connect(self.browse)
         row.addWidget(self.root_edit, 1)
         row.addWidget(browse)
@@ -84,7 +84,7 @@ class SettingsPage(QWidget):
             lab.setMinimumWidth(130)
             edit = QLineEdit(cfg.get(key, ""))
             edit.editingFinished.connect(lambda k=kind, e=edit: self.app.set_own_folder(k, e.text().strip()))
-            pick = _theme.face(QPushButton("Browse..."), "x")
+            pick = _theme.face(QPushButton("Browse..."), "blue")
             pick.clicked.connect(lambda _=False, k=kind: self.browse_own(k))
             reset = QPushButton("Default")
             reset.setToolTip(f"Use the {_config.FOLDER_DIRS[kind]} folder inside the main download folder again")
@@ -110,9 +110,9 @@ class SettingsPage(QWidget):
         self.token_edit.editingFinished.connect(self.save_token)
         show = QCheckBox("Show")
         show.toggled.connect(lambda on: self.token_edit.setEchoMode(QLineEdit.Normal if on else QLineEdit.Password))
-        test = _theme.face(QPushButton("Test"), "y")
+        test = _theme.face(QPushButton("Test"), "green")
         test.clicked.connect(self.test_token)
-        create = _theme.face(QPushButton("Create token"), "x")
+        create = _theme.face(QPushButton("Create token"), "blue")
         create.setToolTip("Opens github.com in your web browser")
         create.clicked.connect(lambda: _dialogs.open_url(QUrl(T.token_create_url())))
         row.addWidget(self.token_edit, 1)
@@ -124,48 +124,8 @@ class SettingsPage(QWidget):
         self.token_msg.setWordWrap(True)
         v.addWidget(self.token_msg)
 
-        # archive
-        v = section("OLD VERSIONS",
-                    "When a newer version is downloaded, the one it replaces is moved to an "
-                    "_archive folder next to it (or deleted).")
-        form = QFormLayout()
-        self.keep = QSpinBox()
-        self.keep.setRange(0, 999)
-        self.keep.setSpecialValueText("All")
-        self.keep.setValue(int(cfg["keep_archived"]))
-        self.keep.setFixedWidth(110)
-        self.keep.setToolTip("How many old versions to keep in each _archive folder (All = never remove)")
-        self.keep.valueChanged.connect(lambda n: self.app.set_option("keep_archived", n))
-        self.policy = QComboBox()
-        self.policy.addItems(["Archive them", "Delete them"])
-        self.policy.setFixedWidth(200)
-        self.policy.setCurrentIndex(1 if cfg["old_versions"] == "delete" else 0)
-        self.policy.currentIndexChanged.connect(
-            lambda i: self.app.set_option("old_versions", "delete" if i else "archive"))
-        keep_row = QHBoxLayout()
-        keep_row.addWidget(self.keep)
-        self.trim_btn = _theme.small(_theme.flat(QPushButton("Trim now")))
-        self.trim_btn.setToolTip("The limit normally applies when another old version is archived.\n"
-                                 "This applies it to every emulator now (it says how much it frees first).")
-        self.trim_btn.clicked.connect(lambda: self.app.trim_archives())
-        keep_row.addWidget(self.trim_btn)
-        keep_row.addStretch()
-        form.addRow("Versions to keep in the archive:", keep_row)
-        form.addRow("Replaced versions:", self.policy)
-        v.addLayout(form)
-
-        # what's shown
-        v = section("SHOW DOWNLOADS FOR", "Which operating systems' files are listed when you expand an emulator.")
-        row = QHBoxLayout()
-        self.os_boxes = {}
-        for o in T.ALL_OSES:
-            cb = QCheckBox(o)
-            cb.setChecked(o in cfg["show_oses"])
-            cb.toggled.connect(self.save_oses)
-            self.os_boxes[o] = cb
-            row.addWidget(cb)
-        row.addStretch()
-        v.addLayout(row)
+        # what's listed (the systems are chosen on the Follow tab)
+        v = section("LISTS", "Which systems' files are listed and downloaded is chosen on the Follow tab.")
         self.extras = QCheckBox("Also list extra files (source code, debug symbols, checksums, servers...)")
         self.extras.setChecked(bool(cfg["show_extras"]))
         self.extras.toggled.connect(lambda on: self.app.set_option("show_extras", on))
@@ -187,33 +147,6 @@ class SettingsPage(QWidget):
         self.unpack.setChecked(bool(T.SETTINGS["unpack"]))
         self.unpack.toggled.connect(self.app.set_unpack)
         v.addWidget(self.unpack)
-        row = QHBoxLayout()
-        row.addWidget(QLabel("Collection:"))
-        self.collection = QComboBox()
-        for key, (name, _, _) in _config.COLLECTIONS.items():
-            self.collection.addItem(name, key)
-        self.collection.setCurrentIndex(max(0, self.collection.findData(cfg.get("collection", "normal"))))
-        self.collection.setFixedWidth(220)
-        row.addWidget(self.collection)
-        row.addStretch()
-        v.addLayout(row)
-        self.collection_help = QLabel()
-        self.collection_help.setObjectName("muted")
-        self.collection_help.setWordWrap(True)
-        v.addWidget(self.collection_help)
-
-        def collection_changed(i):
-            key = self.collection.itemData(i)
-            hoard = key != "normal"
-            self.collection_help.setText(
-                _config.COLLECTIONS[key][2]
-                + (" Only the operating systems ticked above are included. This can mean hundreds of "
-                   "gigabytes, and nightly builds change often - set 'Versions to keep in the archive' "
-                   "so old ones don't pile up." if hoard else ""))
-            if key != cfg.get("collection", "normal"):
-                self.app.set_option("collection", key)
-        self.collection.currentIndexChanged.connect(collection_changed)
-        collection_changed(self.collection.currentIndex())
         sel_note = QLabel("")
         sel_note.setObjectName("muted")
         sel_note.setWordWrap(True)
@@ -235,12 +168,12 @@ class SettingsPage(QWidget):
         self.theme.currentIndexChanged.connect(lambda i: self.app.switch_theme(self.theme.itemData(i)))
 
         # backup
-        v = section("BACKUP", "Save your settings, favourites, hidden entries and custom entries to a "
+        v = section("BACKUP", "Save your settings, what you follow and custom entries to a "
                               "file, e.g. to set up another computer the same way.")
         row = QHBoxLayout()
-        exp = _theme.face(QPushButton("Export..."), "x")
+        exp = _theme.face(QPushButton("Export..."), "blue")
         exp.clicked.connect(self.app.export_settings)
-        imp = _theme.face(QPushButton("Import..."), "y")
+        imp = _theme.face(QPushButton("Import..."), "green")
         imp.clicked.connect(self.app.import_settings)
         self.export_token = QCheckBox("Include the GitHub token (keep that file private)")
         row.addWidget(exp)
@@ -251,7 +184,7 @@ class SettingsPage(QWidget):
 
         # app data
         v = section("APP DATA",
-                    "Where Emu Tracker keeps its settings, favourites, hidden entries and your own icons. "
+                    "Where Emu Tracker keeps its settings, what you follow and your own icons. "
                     "Keep them with your collection, e.g. on an external drive or NAS, and another "
                     "computer can use the same setup: choose the same folder here on that computer. "
                     "(Your downloads go where Download location says.)")
@@ -260,7 +193,7 @@ class SettingsPage(QWidget):
         self.data_edit = QLineEdit(loc["folder"])
         self.data_edit.setReadOnly(True)
         self.data_edit.setPlaceholderText(f"This computer: {T.default_app_dirs()[0]}")
-        data_browse = _theme.face(QPushButton("Browse..."), "x")
+        data_browse = _theme.face(QPushButton("Browse..."), "blue")
         data_browse.clicked.connect(self.browse_data)
         with_coll = QPushButton("With my collection")
         with_coll.setToolTip(f"The {T.DATA_IN_COLLECTION} folder inside your main download folder")
@@ -290,7 +223,7 @@ class SettingsPage(QWidget):
         form.addRow("Cache (release info, icons):", self.data_cache)
         v.addLayout(form)
         row = QHBoxLayout()
-        apply_data = _theme.face(QPushButton("Apply and restart"), "y")
+        apply_data = _theme.face(QPushButton("Apply and restart"), "green")
         apply_data.clicked.connect(lambda: self.app.change_data_location(
             self.data_edit.text().strip(), self.data_token.currentData(), self.data_cache.currentData()))
         row.addWidget(apply_data)
@@ -408,9 +341,6 @@ class SettingsPage(QWidget):
     def recolor(self):
         if hasattr(self, "_token_ok"):
             self.token_result(self._token_ok, self.token_msg.text())
-
-    def save_oses(self):
-        self.app.set_option("show_oses", [o for o, cb in self.os_boxes.items() if cb.isChecked()])
 
 
 from . import base as _base, card as _card, config as _config, dialogs as _dialogs, theme as _theme  # noqa: E402,F401  (used inside functions; imported last)
