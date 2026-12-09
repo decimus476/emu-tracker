@@ -105,7 +105,8 @@ starting work, and tick items off there as they land.
   (`emu-tracker` before 1.7.0; packages declare that they replace it). The display name is
   "Emu Tracker".
 - Source files carry `SPDX-License-Identifier: GPL-3.0-or-later`; licence is GPL-3.0-or-later.
-- Text style in the app and docs: plain, friendly English, British spelling ("colour", "licence").
+- Text style in the app and docs: plain, friendly English, British spelling ("colour", "licence"),
+  except "License" in the README (as GitHub spells it).
 
 ## Working with the maintainer
 

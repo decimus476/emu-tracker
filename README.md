@@ -23,7 +23,7 @@ last few versions in case an update breaks something.
 
 > Emu Tracker only downloads the emulators themselves, from the places their developers
 > publish them. It never downloads games, BIOS files, firmware or keys. Every emulator and
-> launcher is third-party software under its own licence; this project is not affiliated
+> launcher is third-party software under its own license; this project is not affiliated
 > with any of them.
 
 ![Emu Tracker's emulator list](docs/screenshots/main.png)
@@ -642,17 +642,17 @@ raises it for each release, so package managers treat a new build as an upgrade.
 
 ---
 
-## Licence
+## License
 
 Emu Tracker is free software: you can redistribute it and/or modify it under the terms of the
 **GNU General Public License, version 3 or (at your option) any later version**, as published
 by the Free Software Foundation. It comes with **no warranty**. See [`LICENSE`](LICENSE).
 
 In short: you may use, study, change and share it. If you distribute a changed version, you must
-publish its source code under the same licence.
+publish its source code under the same license.
 
 This covers Emu Tracker's own code and the emulator list (`definitions/emulators.json`). The
-emulators and launchers it downloads are separate projects under their own licences.
+emulators and launchers it downloads are separate projects under their own licenses.
 
 ---
 
