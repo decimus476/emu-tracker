@@ -71,7 +71,18 @@
     "model3": "Sega Model 3 (arcade)",
     "flash": "Adobe Flash",
     "libretro": "Many systems (through libretro cores)",
-    "adventure": "Classic adventure and role-playing games (ScummVM's engines)"
+    "adventure": "Classic adventure and role-playing games (ScummVM's engines)",
+    "atarist": "Atari ST / STE / TT / Falcon",
+    "laserdisc": "Laserdisc arcade games (Dragon's Lair...)",
+    "bbc": "Acorn BBC Micro",
+    "electron": "Acorn Electron",
+    "cpc": "Amstrad CPC",
+    "mac68k": "Apple Macintosh (128K to Plus)",
+    "oric": "Oric-1 / Atmos",
+    "zx81": "Sinclair ZX80 / ZX81",
+    "coco": "Tandy Color Computer 1 / 2",
+    "enterprise": "Enterprise 64 / 128",
+    "thomson": "Thomson MO5 / MO6"
   },
   "emulators": {
     "dolphin": {
@@ -98,6 +109,20 @@
       "source": "github",
       "repo": "mgba-emu/mgba",
       "flathub": "io.mgba.mGBA",
+      "systems": ["gba", "gb", "gbc"]
+    },
+    "nanoboyadvance": {
+      "name": "NanoBoyAdvance",
+      "source": "forgejo",
+      "host": "https://codeberg.org",
+      "repo": "nba-emu/NanoBoyAdvance",
+      "systems": ["gba"]
+    },
+    "vbam": {
+      "name": "VisualBoyAdvance-M",
+      "source": "github",
+      "repo": "visualboyadvance-m/visualboyadvance-m",
+      "flathub": "com.vba_m.visualboyadvance-m",
       "systems": ["gba", "gb", "gbc"]
     },
     "sameboy": {
@@ -194,6 +219,12 @@
       "tag_os": {"PreviewVer": "Windows", "AndroidVer": "Android"},
       "systems": ["sat", "stv"]
     },
+    "kronos": {
+      "name": "Kronos",
+      "source": "github",
+      "repo": "FCare/Kronos",
+      "systems": ["sat", "stv"]
+    },
     "virtual_jaguar": {
       "name": "Virtual Jaguar Rx",
       "icon": "https://raw.githubusercontent.com/djipi/Virtual-Jaguar-Rx/HEAD/res/vj-icon.png",
@@ -233,6 +264,12 @@
       "source": "github",
       "repo": "azahar-emu/azahar",
       "flathub": "org.azahar_emu.Azahar",
+      "systems": ["n3ds"]
+    },
+    "borked3ds": {
+      "name": "Borked3DS",
+      "source": "github",
+      "repo": "Borked3DS/Borked3DS",
       "systems": ["n3ds"]
     },
     "cemu": {
@@ -476,6 +513,12 @@
       "link_re": "/downloads/Altirra-(\\d+\\.\\d+)(?:-ARM64|-src)?\\.(?:zip|7z)",
       "systems": ["atari8", "atari5200"]
     },
+    "atari800": {
+      "name": "Atari800",
+      "source": "github",
+      "repo": "atari800/atari800",
+      "systems": ["atari8", "atari5200"]
+    },
     "gearboy": {
       "name": "Gearboy",
       "icon": "https://raw.githubusercontent.com/drhelius/Gearboy/HEAD/platforms/shared/desktop/icons/gearboy-256.png",
@@ -554,6 +597,12 @@
       "systems": ["model3"],
       "why": "Supermodel publishes a dated build for every change"
     },
+    "hypseus_singe": {
+      "name": "Hypseus Singe",
+      "source": "github",
+      "repo": "DirtBagXon/hypseus-singe",
+      "systems": ["laserdisc"]
+    },
     "xenia_canary": {
       "name": "Xenia Canary",
       "icon": "https://raw.githubusercontent.com/xenia-canary/xenia-canary/HEAD/assets/icon/256.png",
@@ -594,6 +643,21 @@
       "extra_re": [["source", "sources\\.tar"]],
       "systems": ["amiga"]
     },
+    "fs_uae": {
+      "name": "FS-UAE",
+      "source": "github",
+      "repo": "FrodeSolheim/fs-uae",
+      "flathub": "net.fsuae.FS-UAE",
+      "systems": ["amiga"]
+    },
+    "hatari": {
+      "name": "Hatari",
+      "source": "gitlab",
+      "host": "https://framagit.org",
+      "repo": "hatari/hatari",
+      "flathub": "org.tuxfamily.hatari",
+      "systems": ["atarist"]
+    },
     "applewin": {
       "name": "AppleWin",
       "icon": "https://raw.githubusercontent.com/AppleWin/AppleWin/HEAD/resource/APPLEWIN.ICO",
@@ -611,6 +675,12 @@
       "systems": ["zx"],
       "note": "also other Sinclair, Amstrad and 8-bit computers",
       "why": "exclude: text files without an extension"
+    },
+    "clock_signal": {
+      "name": "Clock Signal",
+      "source": "github",
+      "repo": "TomHarte/CLK",
+      "systems": ["electron", "bbc", "cpc", "apple2", "atari2600", "atarist", "coleco", "plus4", "vic20", "enterprise", "mac68k", "msx", "oric", "sms", "zx81", "zx", "coco", "thomson"]
     },
     "ruffle": {
       "name": "Ruffle",

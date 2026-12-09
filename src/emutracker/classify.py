@@ -107,7 +107,7 @@ def detect_cpu(name):
     n = name.lower()
     if re.search(r"arm64|aarch64|armv8", n):
         return "arm64"
-    if re.search(r"x86[_-]64|x64|amd64|win64|linux64|64[-_]?bit", n):
+    if re.search(r"x86[_-]64|x64|amd64|win(?:dows)?64|linux64|64[-_]?bit", n):
         return "x64"
     if re.search(r"armhf|armv7|armeabi|arm32|armel|(?<![a-z0-9])arm(?![a-z0-9])", n):
         return "arm32"

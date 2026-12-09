@@ -72,6 +72,8 @@ class DetectCPU(unittest.TestCase):
             "app-win32-x64.zip": "x64",              # "win32" here is the platform, not the CPU
             "emu-amd64.deb": "x64",
             "emu-win64.zip": "x64",
+            "hatari-2.6.1_windows64.zip": "x64",                  # Hatari: "windows64" = 64-bit
+            "hatari-2.6.1_windows.zip": None,
             "emu-64bit.zip": "x64",
             "emu-aarch64.AppImage": "arm64",
             "emu-arm64.dmg": "arm64",

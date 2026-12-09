@@ -53,7 +53,7 @@ last few versions in case an update breaks something.
 
 ## What it does
 
-- **Tracks 75 emulators, 16 launchers / front ends and 17 tools**, from Atari to
+- **Tracks 83 emulators, 16 launchers / front ends and 17 tools**, from Atari to
   PlayStation 5 (the full list is [below](#supported-emulators-launchers-and-tools)). You can
   add your own emulators from any GitHub repository or direct download link.
 - **Follow what you use.** Tick the emulators, launchers and tools whose new releases you want on
@@ -584,14 +584,15 @@ data is kept elsewhere, unless you choose otherwise under **Settings → App dat
 
 ## Supported emulators, launchers and tools
 
-**Emulators (75):** 86Box, Altirra, Amiberry, AppleWin, ares, Azahar, AzaharPlus, BizHawk, bsnes,
-Cemu, Cxbx-Reloaded, Dolphin, DOSBox Staging, DOSBox-X, DuckStation, Eden, FCEUX, FinalBurn Neo,
-Flycast, Gearboy, Gearcoleco, Geargrafx, Gearlynx, Gearsystem, Genesis Plus GX, gopher64, Hades,
-Hydra, jgenesis, Kega Fusion, KytyPS5, Ludo, MAME, Mednafen, melonDS, melonDS Android, Mesen,
-MesenCE, mGBA, NanoBoyAdvance, Nestopia, NooDS, openMSX, Panda3DS, PCSX2, PicoDrive, PPSSPP,
-Project64, Provenance, Redream, RetroArch, RMG, RPCS3, Ruffle, Ryubing, SameBoy, ScummVM, shadPS4,
-SkyEmu, Snes9x, SSF, Stella, Supermodel, uoYabause, VICE, Virtual Jaguar Rx, Vita3K, xbased, xemu,
-Xenia Canary, Xenia Edge, Xenia Manager, Yabause, Ymir, ZEsarUX.
+**Emulators (83):** 86Box, Altirra, Amiberry, AppleWin, ares, Atari800, Azahar, AzaharPlus, BizHawk,
+Borked3DS, bsnes, Cemu, Clock Signal, Cxbx-Reloaded, Dolphin, DOSBox Staging, DOSBox-X, DuckStation,
+Eden, FCEUX, FinalBurn Neo, Flycast, FS-UAE, Gearboy, Gearcoleco, Geargrafx, Gearlynx, Gearsystem,
+Genesis Plus GX, gopher64, Hades, Hatari, Hydra, Hypseus Singe, jgenesis, Kega Fusion, Kronos,
+KytyPS5, Ludo, MAME, Mednafen, melonDS, melonDS Android, Mesen, MesenCE, mGBA, NanoBoyAdvance,
+Nestopia, NooDS, openMSX, Panda3DS, PCSX2, PicoDrive, PPSSPP, Project64, Provenance, Redream,
+RetroArch, RMG, RPCS3, Ruffle, Ryubing, SameBoy, ScummVM, shadPS4, SkyEmu, Snes9x, SSF, Stella,
+Supermodel, uoYabause, VICE, Virtual Jaguar Rx, VisualBoyAdvance-M, Vita3K, xbased, xemu, Xenia
+Canary, Xenia Edge, Xenia Manager, Yabause, Ymir, ZEsarUX.
 
 **Launchers / front ends (16):** Argosy Launcher, Attract-Mode Plus, CocoonFE, Daijishou, ES-DE,
 iiSU, Lemuroid, Lutris, Pegasus, Playnite, RetroBat, RetroDECK, Retrom, shadPS4 Qt Launcher, Simple
