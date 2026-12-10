@@ -82,7 +82,11 @@
     "zx81": "Sinclair ZX80 / ZX81",
     "coco": "Tandy Color Computer 1 / 2",
     "enterprise": "Enterprise 64 / 128",
-    "thomson": "Thomson MO5 / MO6"
+    "thomson": "Thomson MO5 / MO6",
+    "ngage": "Nokia N-Gage / Symbian phones",
+    "x16": "Commander X16",
+    "lindbergh": "Sega Lindbergh (arcade)",
+    "pinball": "Pinball machines and tables"
   },
   "emulators": {
     "dolphin": {
@@ -245,6 +249,14 @@
       "systems": ["dc"],
       "why": "source: stable = old v1.5.0; --nightly = dev builds"
     },
+    "deecy": {
+      "name": "Deecy",
+      "source": "github",
+      "repo": "Senryoku/Deecy",
+      "exclude": "x86_64_v[234]",
+      "systems": ["dc"],
+      "why": "exclude: the same build tuned for newer CPU levels (x86_64_v2 / v3 / v4); the plain x86_64 build runs on all of them."
+    },
     "azaharplus": {
       "name": "AzaharPlus",
       "icon": "https://raw.githubusercontent.com/AzaharPlus/AzaharPlus/HEAD/dist/doc-icon.png",
@@ -265,6 +277,13 @@
       "repo": "azahar-emu/azahar",
       "flathub": "org.azahar_emu.Azahar",
       "systems": ["n3ds"]
+    },
+    "citravr": {
+      "name": "CitraVR",
+      "source": "github",
+      "repo": "amwatson/CitraVR",
+      "systems": ["n3ds"],
+      "note": "Meta Quest headsets (Android .apk)"
     },
     "borked3ds": {
       "name": "Borked3DS",
@@ -303,6 +322,12 @@
       "repo": "stenzek/duckstation",
       "systems": ["ps1"]
     },
+    "starpsx": {
+      "name": "StarPSX",
+      "source": "github",
+      "repo": "kaezrr/starpsx",
+      "systems": ["ps1"]
+    },
     "pcsx2": {
       "name": "PCSX2",
       "source": "github",
@@ -316,6 +341,13 @@
       "repos": ["RPCS3/rpcs3-binaries-win", "RPCS3/rpcs3-binaries-linux", "RPCS3/rpcs3-binaries-linux-arm64", "RPCS3/rpcs3-binaries-mac"],
       "flathub": "net.rpcs3.RPCS3",
       "systems": ["ps3"]
+    },
+    "aps3e": {
+      "name": "aPS3e",
+      "source": "github",
+      "repo": "aenu1/aps3e",
+      "systems": ["ps3"],
+      "note": "Android"
     },
     "ppsspp": {
       "name": "PPSSPP",
@@ -355,6 +387,13 @@
       "source": "github",
       "repo": "ares-emulator/ares",
       "systems": ["nes", "snes", "n64", "gb", "gbc", "gba", "sg1000", "sms", "gg", "md", "scd", "s32x", "pce", "pcecd", "sgx", "ngp", "ngpc", "neogeo", "ws", "wsc", "ps1", "atari2600", "coleco", "msx", "zx"]
+    },
+    "sly": {
+      "name": "Sly",
+      "source": "github",
+      "repo": "ioncodes/sly",
+      "systems": ["snes", "gba", "gb", "gbc", "ps1", "md", "dc", "nds", "n3ds"],
+      "why": "Three desktop programs per release (Classic, Launcher, Debugger) plus an unsigned iOS build; its pre-release is the rolling \"nightly\" tag. The Debugger is a tool for developers: its name puts it with the debug extras, so it is only downloaded when those are chosen."
     },
     "retroarch": {
       "name": "RetroArch",
@@ -428,6 +467,13 @@
       "systems": ["n3ds"],
       "why": "Panda3DS: GitHub releases stopped at v0.9 (Dec 2024); its download page offers the current development builds through nightly.link, which is what this uses."
     },
+    "3beans": {
+      "name": "3Beans",
+      "source": "github",
+      "repo": "Hydr8gon/3Beans",
+      "systems": ["n3ds"],
+      "why": "Releases come from the rolling \"release\" tag."
+    },
     "cxbx_reloaded": {
       "name": "Cxbx-Reloaded",
       "icon": "https://raw.githubusercontent.com/Cxbx-Reloaded/Cxbx-Reloaded/HEAD/src/gui/resource/Cxbx-R.ico",
@@ -478,6 +524,14 @@
       "source": "github",
       "repo": "stella-emu/stella",
       "systems": ["atari2600"]
+    },
+    "gopher2600": {
+      "name": "Gopher2600",
+      "source": "github",
+      "repo": "JetSetIlly/Gopher2600",
+      "default_os": "Linux",
+      "systems": ["atari2600"],
+      "why": "default_os: the Linux build (gopher2600_linux_amd64) is a bare program; its pre-release is the rolling \"nightly\" tag."
     },
     "vice": {
       "name": "VICE",
@@ -566,6 +620,15 @@
       "repo": "TASEmulators/fceux",
       "systems": ["nes"]
     },
+    "tetanes": {
+      "name": "TetaNES",
+      "source": "github",
+      "repo": "lukexor/tetanes",
+      "tag_re": "^tetanes-v",
+      "exclude": "wasm32",
+      "systems": ["nes"],
+      "why": "tag_re: the repository also publishes its library as empty \"tetanes-core-v...\" releases. exclude: the web (wasm) build."
+    },
     "melonds_android": {
       "name": "melonDS Android",
       "icon": "https://raw.githubusercontent.com/rafaelvcaetano/melonDS-android/HEAD/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
@@ -589,6 +652,13 @@
       "repo": "jsgroth/jgenesis",
       "systems": ["md", "scd", "s32x", "sms", "gg", "sg1000", "nes", "snes", "gb", "gbc", "gba"]
     },
+    "clownmdemu": {
+      "name": "ClownMDEmu",
+      "source": "github",
+      "repo": "Clownacy/clownmdemu-frontend",
+      "systems": ["md", "scd"],
+      "why": "The standalone frontend; the emulation core (Clownacy/clownmdemu) has no releases of its own."
+    },
     "supermodel": {
       "name": "Supermodel",
       "icon": "https://raw.githubusercontent.com/trzy/Supermodel/HEAD/Resources/supermodel.ico",
@@ -597,11 +667,39 @@
       "systems": ["model3"],
       "why": "Supermodel publishes a dated build for every change"
     },
+    "lindbergh_loader": {
+      "name": "Lindbergh Loader",
+      "source": "github",
+      "repo": "lindbergh-loader/lindbergh-loader",
+      "default_os": "Linux",
+      "systems": ["lindbergh"],
+      "note": "Linux only",
+      "why": "default_os: build.tar.gz is the Linux build."
+    },
     "hypseus_singe": {
       "name": "Hypseus Singe",
       "source": "github",
       "repo": "DirtBagXon/hypseus-singe",
       "systems": ["laserdisc"]
+    },
+    "vpinball": {
+      "name": "Visual Pinball X",
+      "source": "github",
+      "repo": "vpinball/vpinball",
+      "exclude": "Debug|wasm",
+      "default_os": "Windows",
+      "systems": ["pinball"],
+      "why": "Stable releases are rare (10.8.0, January 2025); test builds come often as pre-releases, some titled \"DO NOT USE\". exclude: debug and web (wasm) builds. default_os: the \"Main.Download\" minimal package (VPinballX80_Minimal.zip) is for Windows."
+    },
+    "pinmame": {
+      "name": "PinMAME",
+      "source": "github",
+      "repo": "vpinball/pinmame",
+      "exclude": "^libpinmame|simulator",
+      "default_os": "Windows",
+      "systems": ["pinball"],
+      "note": "VPinMAME (Windows) is the one Visual Pinball X uses",
+      "why": "Stable releases are rare (3.6.0, January 2025); test builds come as pre-releases. exclude: libpinmame (a library for developers) and iOS simulator builds. default_os: the \"Main.Download\" minimal package (VPinMAME36_Minimal.zip) is for Windows."
     },
     "xenia_canary": {
       "name": "Xenia Canary",
@@ -617,6 +715,15 @@
       "repo": "has207/xenia-edge",
       "systems": ["x360"],
       "note": "fork of Xenia Canary"
+    },
+    "xenios": {
+      "name": "XeniOS",
+      "source": "github",
+      "repo": "xenios-jp/XeniOS",
+      "exclude": "^symbols-",
+      "systems": ["x360"],
+      "note": "iOS and macOS (Apple Silicon)",
+      "why": "exclude: symbols-<id>.bin debug files."
     },
     "dosbox_x": {
       "name": "DOSBox-X",
@@ -635,6 +742,18 @@
       "repo": "86Box/86Box",
       "systems": ["pc_vintage"]
     },
+    "bochs": {
+      "name": "Bochs",
+      "source": "github",
+      "repo": "bochs-emu/Bochs",
+      "systems": ["pc_vintage"]
+    },
+    "ibmulator": {
+      "name": "IBMulator",
+      "source": "github",
+      "repo": "barotto/IBMulator",
+      "systems": ["pc_vintage", "dos"]
+    },
     "amiberry": {
       "name": "Amiberry",
       "icon": "https://raw.githubusercontent.com/BlitterStudio/amiberry/HEAD/packaging/linux/icons/256x256/amiberry.png",
@@ -649,6 +768,15 @@
       "repo": "FrodeSolheim/fs-uae",
       "flathub": "net.fsuae.FS-UAE",
       "systems": ["amiga"]
+    },
+    "vamiga": {
+      "name": "vAmiga",
+      "source": "github",
+      "repo": "dirkwhoffmann/vAmiga",
+      "default_os": "macOS",
+      "systems": ["amiga"],
+      "note": "macOS only",
+      "why": "default_os: vAmiga.app.zip doesn't name its OS."
     },
     "hatari": {
       "name": "Hatari",
@@ -682,6 +810,27 @@
       "repo": "TomHarte/CLK",
       "systems": ["electron", "bbc", "cpc", "apple2", "atari2600", "atarist", "coleco", "plus4", "vic20", "enterprise", "mac68k", "msx", "oric", "sms", "zx81", "zx", "coco", "thomson"]
     },
+    "snow": {
+      "name": "Snow",
+      "source": "github",
+      "repo": "twvd/snow",
+      "systems": ["mac68k"]
+    },
+    "x16emu": {
+      "name": "Commander X16 Emulator",
+      "source": "github",
+      "repo": "X16Community/x16-emulator",
+      "exclude": "wasm",
+      "systems": ["x16"],
+      "why": "exclude: the web (wasm) build."
+    },
+    "eka2l1": {
+      "name": "EKA2L1",
+      "source": "github",
+      "repo": "EKA2L1/EKA2L1",
+      "systems": ["ngage"],
+      "why": "Releases come from the rolling \"continous\" tag (spelled that way)."
+    },
     "ruffle": {
       "name": "Ruffle",
       "icon": "https://raw.githubusercontent.com/ruffle-rs/ruffle/HEAD/desktop/assets/Assets.xcassets/RuffleMacIcon.iconset/icon_256x256.png",
@@ -709,6 +858,23 @@
       "systems": ["nes", "snes", "n64", "gb", "gbc", "gba", "nds", "vb", "sg1000", "sms", "gg", "md", "scd", "s32x", "sat", "dc", "ps1", "psp", "pce", "pcecd", "pcfx", "sgx", "ws", "wsc", "ngp", "ngpc", "lynx", "jag", "atari2600", "atari5200", "atari7800", "coleco"],
       "note": "iOS and tvOS (sideloaded .ipa)",
       "why": "tag_re: the repository also publishes its PPSSPP engine builds as releases (ppsspp-engine-...), which GitHub marks \"latest\"; the app's own releases are tagged with plain version numbers. Its pre-release is the rolling \"alpha\" tag."
+    },
+    "manic_emu": {
+      "name": "Manic EMU",
+      "source": "github",
+      "repo": "Manic-EMU/ManicEMU",
+      "systems": ["nes", "snes", "n64", "gb", "gbc", "gba", "nds", "n3ds", "vb", "gcn", "wii", "sg1000", "sms", "gg", "md", "scd", "s32x", "sat", "dc", "ps1", "psp", "atari2600", "atari5200", "atari7800", "lynx", "jag", "ngp", "ngpc", "arcade"],
+      "note": "iOS (sideloaded .ipa)"
+    },
+    "openemu_silicon": {
+      "name": "OpenEmu-Silicon",
+      "source": "github",
+      "repo": "OpenEmu-Silicon/OpenEmu-Silicon",
+      "tag_re": "^(?:v\\d|preview-)",
+      "exclude": "\\.oecoreplugin",
+      "systems": ["nes", "snes", "n64", "gb", "gbc", "gba", "nds", "n3ds", "vb", "gcn", "wii", "sg1000", "sms", "gg", "md", "scd", "s32x", "sat", "dc", "ps1", "psp", "pce", "pcecd", "pcfx", "ws", "wsc", "ngp", "ngpc", "lynx", "jag", "atari2600", "atari5200", "atari7800", "coleco", "intv", "arcade"],
+      "note": "macOS (Apple Silicon); a community continuation of OpenEmu",
+      "why": "tag_re: the repository also publishes its emulation cores (cores-v...) and review builds as releases. The cores are updated from inside the app."
     },
     "ludo": {
       "name": "Ludo",
@@ -858,6 +1024,35 @@
       "about": "game library service and client: one collection, played from any computer",
       "why": "The desktop client; the server itself runs in Docker (ghcr.io/jmberesford/retrom-service). exclude: update signatures and build inputs. default_os: the macOS builds (Retrom_aarch64.app.tar.gz) are the only files without an OS in the name.",
       "default_os": "macOS"
+    },
+    "neostation": {
+      "name": "NeoStation",
+      "source": "github",
+      "repo": "misobadev/neostation-frontend",
+      "platforms": "Windows, macOS, Linux, Android",
+      "about": "emulation front end: one game library for all your emulators"
+    },
+    "cannoli": {
+      "name": "Cannoli",
+      "source": "github",
+      "repo": "CannoliHQ/cannoli",
+      "platforms": "Android",
+      "about": "emulation front end for Android handhelds"
+    },
+    "irori": {
+      "name": "Irori",
+      "source": "github",
+      "repo": "irori-app/irori",
+      "exclude": "sbom",
+      "platforms": "Windows, macOS, Linux",
+      "about": "game launcher: PC and emulated games in one library"
+    },
+    "emuze": {
+      "name": "emuze",
+      "source": "github",
+      "repo": "bmsuseluda/emuze",
+      "platforms": "Windows, Linux",
+      "about": "emulation front end: launch retro games fast, controller friendly"
     }
   },
   "tools": {
@@ -1001,6 +1196,79 @@
       "default_os": "Windows",
       "platforms": "Windows",
       "about": "shows ROM details and icons in Windows Explorer"
+    },
+    "arcade_manager": {
+      "name": "Arcade Manager",
+      "source": "github",
+      "repo": "cosmo0/arcade-manager",
+      "platforms": "Windows, macOS, Linux",
+      "about": "picks, copies and checks MAME / FBNeo romsets for a device"
+    },
+    "chd_studio": {
+      "name": "CHD Studio",
+      "source": "github",
+      "repo": "purelogiccode/CHDStudio",
+      "platforms": "Windows, macOS, Linux",
+      "about": "batch converts disc images (cue, iso, gdi...) to and from CHD"
+    },
+    "verifydump": {
+      "name": "verifydump",
+      "source": "github",
+      "repo": "j68k/verifydump",
+      "platforms": "Windows",
+      "about": "checks .chd and .rvz disc images against Redump DAT files (command line)"
+    },
+    "romsieve": {
+      "name": "RomSieve",
+      "source": "github",
+      "repo": "madvintager/RomSieve",
+      "platforms": "Windows, Linux",
+      "about": "1G1R ROM manager for No-Intro, Redump, TOSEC and MAME sets"
+    },
+    "openrom": {
+      "name": "OpenROM",
+      "source": "github",
+      "repo": "M5Devs/OpenROM",
+      "platforms": "Windows, macOS, Linux",
+      "about": "converts, patches and compresses ROMs and disc images"
+    },
+    "game_format_converter": {
+      "name": "Game Format Converter",
+      "source": "github",
+      "repo": "Mr-Shizzy/Game-Format-Converter",
+      "platforms": "Windows",
+      "about": "converts game images between formats (CHD, RVZ, ISO...)"
+    },
+    "shaderglass": {
+      "name": "ShaderGlass",
+      "source": "github",
+      "repo": "mausimus/ShaderGlass",
+      "platforms": "Windows",
+      "about": "puts RetroArch-style shaders (CRT and more) over any window"
+    },
+    "ps3_disc_dumper": {
+      "name": "PS3 Disc Dumper",
+      "source": "github",
+      "repo": "13xforever/ps3-disc-dumper",
+      "platforms": "Windows, macOS, Linux",
+      "about": "makes decrypted dumps of your own PS3 discs"
+    },
+    "rom_converto": {
+      "name": "rom-converto",
+      "source": "github",
+      "repo": "DevYukine/rom-converto",
+      "platforms": "Windows, macOS, Linux",
+      "about": "converts, compresses and decrypts ROMs (command line)"
+    },
+    "ludusavi": {
+      "name": "Ludusavi",
+      "source": "github",
+      "repo": "mtkennerly/ludusavi",
+      "flathub": "com.github.mtkennerly.ludusavi",
+      "exclude": "-legal\\.zip$",
+      "platforms": "Windows, macOS, Linux",
+      "about": "backs up save files of PC games and emulators",
+      "why": "exclude: the -legal.zip file (licence texts)."
     }
   }
 }

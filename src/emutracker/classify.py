@@ -105,11 +105,12 @@ def detect_cpu(name):
     """CPU type a filename is built for, 'universal' (macOS fat binary), or None if unknown.
     64-bit is tested first: names like 'win32-x64' and 'x86_64' are 64-bit."""
     n = name.lower()
-    if re.search(r"arm64|aarch64|armv8", n):
+    # Apple's own chips (Apple Silicon, M1...) are 64-bit ARM; Intel Macs are 64-bit
+    if re.search(r"arm64|aarch64|armv8|apple[-_ ]?silicon|(?<![a-z0-9])m[1-9](?![a-z0-9])", n):
         return "arm64"
-    if re.search(r"x86[_-]64|x64|amd64|win(?:dows)?64|linux64|64[-_]?bit", n):
+    if re.search(r"x86[_-]64|x64|amd64|win(?:dows)?64|linux64|64[-_]?bit|(?<![a-z])intel(?![a-z])", n):
         return "x64"
-    if re.search(r"armhf|armv7|armeabi|arm32|armel|(?<![a-z0-9])arm(?![a-z0-9])", n):
+    if re.search(r"armhf|armv?7|armeabi|arm32|armel|(?<![a-z0-9])arm(?![a-z0-9])", n):
         return "arm32"
     if re.search(r"(?<![a-z0-9])(?:x86|i[3-6]86|ia32|win32|32[-_]?bit)(?![a-z0-9])", n):
         return "x86"

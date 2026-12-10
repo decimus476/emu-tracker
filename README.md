@@ -53,7 +53,7 @@ last few versions in case an update breaks something.
 
 ## What it does
 
-- **Tracks 83 emulators, 16 launchers / front ends and 17 tools**, from Atari to
+- **Tracks 104 emulators, 20 launchers / front ends and 27 tools**, from Atari to
   PlayStation 5 (the full list is [below](#supported-emulators-launchers-and-tools)). You can
   add your own emulators from any GitHub repository or direct download link.
 - **Follow what you use.** Tick the emulators, launchers and tools whose new releases you want on
@@ -588,25 +588,29 @@ data is kept elsewhere, unless you choose otherwise under **Settings → App dat
 
 ## Supported emulators, launchers and tools
 
-**Emulators (83):** 86Box, Altirra, Amiberry, AppleWin, ares, Atari800, Azahar, AzaharPlus, BizHawk,
-Borked3DS, bsnes, Cemu, Clock Signal, Cxbx-Reloaded, Dolphin, DOSBox Staging, DOSBox-X, DuckStation,
-Eden, FCEUX, FinalBurn Neo, Flycast, FS-UAE, Gearboy, Gearcoleco, Geargrafx, Gearlynx, Gearsystem,
-Genesis Plus GX, gopher64, Hades, Hatari, Hydra, Hypseus Singe, jgenesis, Kega Fusion, Kronos,
-KytyPS5, Ludo, MAME, Mednafen, melonDS, melonDS Android, Mesen, MesenCE, mGBA, NanoBoyAdvance,
-Nestopia, NooDS, openMSX, Panda3DS, PCSX2, PicoDrive, PPSSPP, Project64, Provenance, Redream,
-RetroArch, RMG, RPCS3, Ruffle, Ryubing, SameBoy, ScummVM, shadPS4, SkyEmu, Snes9x, SSF, Stella,
-Supermodel, uoYabause, VICE, Virtual Jaguar Rx, VisualBoyAdvance-M, Vita3K, xbased, xemu, Xenia
-Canary, Xenia Edge, Xenia Manager, Yabause, Ymir, ZEsarUX.
+**Emulators (104):** 3Beans, 86Box, Altirra, Amiberry, AppleWin, aPS3e, ares, Atari800, Azahar,
+AzaharPlus, BizHawk, Bochs, Borked3DS, bsnes, Cemu, CitraVR, Clock Signal, ClownMDEmu, Commander X16
+Emulator, Cxbx-Reloaded, Deecy, Dolphin, DOSBox Staging, DOSBox-X, DuckStation, Eden, EKA2L1, FCEUX,
+FinalBurn Neo, Flycast, FS-UAE, Gearboy, Gearcoleco, Geargrafx, Gearlynx, Gearsystem, Genesis Plus
+GX, Gopher2600, gopher64, Hades, Hatari, Hydra, Hypseus Singe, IBMulator, jgenesis, Kega Fusion,
+Kronos, KytyPS5, Lindbergh Loader, Ludo, MAME, Manic EMU, Mednafen, melonDS, melonDS Android, Mesen,
+MesenCE, mGBA, NanoBoyAdvance, Nestopia, NooDS, OpenEmu-Silicon, openMSX, Panda3DS, PCSX2,
+PicoDrive, PinMAME, PPSSPP, Project64, Provenance, Redream, RetroArch, RMG, RPCS3, Ruffle, Ryubing,
+SameBoy, ScummVM, shadPS4, SkyEmu, Sly, Snes9x, Snow, SSF, StarPSX, Stella, Supermodel, TetaNES,
+uoYabause, vAmiga, VICE, Virtual Jaguar Rx, Visual Pinball X, VisualBoyAdvance-M, Vita3K, xbased,
+xemu, Xenia Canary, Xenia Edge, Xenia Manager, XeniOS, Yabause, Ymir, ZEsarUX.
 
-**Launchers / front ends (16):** Argosy Launcher, Attract-Mode Plus, CocoonFE, Daijishou, ES-DE,
-iiSU, Lemuroid, Lutris, Pegasus, Playnite, RetroBat, RetroDECK, Retrom, shadPS4 Qt Launcher, Simple
-Launcher, Winlator.
+**Launchers / front ends (20):** Argosy Launcher, Attract-Mode Plus, Cannoli, CocoonFE, Daijishou,
+emuze, ES-DE, iiSU, Irori, Lemuroid, Lutris, NeoStation, Pegasus, Playnite, RetroBat, RetroDECK,
+Retrom, shadPS4 Qt Launcher, Simple Launcher, Winlator.
 
-**Tools (17):** BoilR, EmuDeck, extract-xiso, Igir, JRomManager, namDHC, nsz, oxyromon, PSXPackager,
-RAHasher, Repackinator, Retool, ROM Properties, RomVault, SabreTools, Skyscraper, Steam ROM
-Manager. They manage, convert and dress up ROM collections: DAT managers (No-Intro, Redump...),
-disc image converters (CHD, PBP, Xbox ISO, NSZ), scrapers and library tools. Emu Tracker downloads
-the tools' new releases; the ROM work itself is done in them.
+**Tools (27):** Arcade Manager, BoilR, CHD Studio, EmuDeck, extract-xiso, Game Format Converter,
+Igir, JRomManager, Ludusavi, namDHC, nsz, OpenROM, oxyromon, PS3 Disc Dumper, PSXPackager, RAHasher,
+Repackinator, Retool, ROM Properties, rom-converto, RomSieve, RomVault, SabreTools, ShaderGlass,
+Skyscraper, Steam ROM Manager, verifydump. They manage, convert and dress up game collections: DAT
+managers (No-Intro, Redump...), disc image converters (CHD, PBP, Xbox ISO, NSZ), disc dumpers,
+scrapers, save backups, shader overlays and library tools. Emu Tracker downloads the tools' new
+releases; the work itself is done in them.
 
 Missing one? Use **+ Custom** in the app to add any emulator, launcher or tool published on
 GitHub or at a direct download link. To suggest it for everyone, open a **Suggest an entry**

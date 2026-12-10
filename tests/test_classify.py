@@ -86,6 +86,13 @@ class DetectCPU(unittest.TestCase):
             "emu-win32.zip": "x86",
             "emu-x86.zip": "x86",
             "emu-macos-universal.dmg": "universal",
+            "Gopher2600-macOS-AppleSilicon.zip": "arm64",         # Apple's own chips = 64-bit ARM
+            "Gopher2600-macOS-Intel.zip": "x64",                  # Intel Macs are 64-bit
+            "xenios_macos_apple_silicon.dmg": "arm64",
+            "x16emu_macos_m1-r49.zip": "arm64",                   # Apple M1
+            "x16emu_macos_intel-r49.zip": "x64",
+            "rom-converto-cli-linux-arm7": "arm32",               # ARMv7 = 32-bit ARM
+            "emulator-m10.zip": None,                             # "m1" only as a word of its own
             "emu.zip": None,
         }
         for name, want in cases.items():
