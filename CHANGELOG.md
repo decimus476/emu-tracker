@@ -6,7 +6,7 @@ desktop app shows them (the **New version** notice, Settings > About > **Release
 New changes go under "Unreleased"; `packaging/release.sh` turns that heading into the version
 and date.
 
-## Unreleased
+## 1.11.0 (2026-12-10)
 
 - The desktop app tells you when a new version is out: **New version** at the far left of the
   bottom bar, after its daily check, until you update. Click it for what's new and the
