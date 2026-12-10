@@ -17,11 +17,12 @@ from .. import tracker as T  # noqa: E402
 
 KIND_TITLES = {"emulator": "Emulators", "launcher": "Launchers", "tool": "Tools"}
 OS_HELP = {"Android": "Android apps (.apk)", "iOS": "iOS apps (.ipa, to sideload)"}
-FORMAT_LABELS = {"appimage": "AppImage", "deb": ".deb", "rpm": ".rpm", "flatpak": "Flatpak",
-                 "archive": "Archives"}
+FORMAT_LABELS = {"appimage": "AppImage", "deb": ".deb", "rpm": ".rpm", "arch": "Arch packages",
+                 "flatpak": "Flatpak", "archive": "Archives"}
 FORMAT_HELP = {"appimage": "One portable file that runs on most distributions",
                "deb": "Packages for Debian, Ubuntu, Mint...",
                "rpm": "Packages for Fedora, openSUSE...",
+               "arch": "Packages for Arch, CachyOS, EndeavourOS, Manjaro... (.pkg.tar.zst)",
                "flatpak": "Flathub installers (.flatpakref)",
                "archive": "tar / zip archives and plain programs (portable builds)"}
 CPU_LABELS = {"x64": "x86-64", "arm64": "ARM64", "x86": "x86 32-bit", "arm32": "ARM 32-bit"}

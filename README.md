@@ -60,10 +60,10 @@ last few versions in case an update breaks something.
   the **Follow** tab, with the systems, Linux package types and CPU types you want. The other tabs
   list what you follow.
 - **Lists every build of the latest release by operating system**, including Windows, Linux (AppImage,
-  Flatpak, .deb, .rpm, archives), macOS, Android and iOS. Download exactly the files you want.
+  Flatpak, .deb, .rpm, Arch packages, archives), macOS, Android and iOS. Download exactly the files you want.
 - **"Get for this PC"** picks the build that fits the computer you're on in one click. That's
-  the right operating system and CPU, and on Linux your distribution's own package when one exists,
-  else an AppImage.
+  the right operating system and CPU, and on Linux your distribution's own package when one exists
+  (.deb, .rpm or an Arch package), else an AppImage.
 - **Shows when updates are available.** One click (or **Update all**) replaces the files you
   have with their newer versions. **Notes** shows what's new in the release, inside the app.
 - **Flags projects that have stopped.** A badge marks emulators whose repository is archived, or
@@ -430,7 +430,9 @@ lists: tick what to follow, pick each project's channel (Stable, Nightly or Both
 **Download all** and the data hoards fetch:
 - **Systems to download for:** the operating systems (also what's listed when you open a card).
 - **Linux formats** and **CPU types:** a system with no build for your CPU types gets the builds
-  it has (as on the command line).
+  it has (as on the command line). **Arch packages** (`.pkg.tar.zst`, installed with
+  `sudo pacman -U <file>`) are for Arch and the distributions built on it (CachyOS, EndeavourOS,
+  Manjaro...); they arrived in 1.10.0, and are ticked for you if you had every format ticked.
 - **Collection**, which sets what **Download all** and **Update all** cover:
 
   | Collection | Download all / Update all cover |

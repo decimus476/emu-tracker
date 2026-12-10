@@ -8,6 +8,8 @@ import sys
 import tarfile
 import zipfile
 
+from . import classify as _classify
+
 
 # --------------------------------------------------------------------------
 # Unpacking (.zip / .7z / .tar.*) into a ready-to-run folder next to the download
@@ -16,8 +18,11 @@ ARCHIVE_EXTS = (".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst", ".tgz", ".txz", ".
 
 
 def archive_stem(name):
-    """'pcsx2-v2.4.0-windows-x64.7z' -> 'pcsx2-v2.4.0-windows-x64'; None if not an archive."""
+    """'pcsx2-v2.4.0-windows-x64.7z' -> 'pcsx2-v2.4.0-windows-x64'; None if not an archive.
+    Arch Linux packages (.pkg.tar.zst) are installed with pacman, so they don't count."""
     n = name.lower()
+    if _classify.ARCH_PACKAGE_RE.search(n):
+        return None
     for ext in ARCHIVE_EXTS:
         if n.endswith(ext):
             return name[:-len(ext)]

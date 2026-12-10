@@ -158,6 +158,12 @@ class CheckLinks(TempFolder):
 
 
 class Unpack(TempFolder):
+    def test_what_is_unpacked(self):
+        self.assertEqual(T.archive_stem("emu-1.0-linux.tar.zst"), "emu-1.0-linux")
+        # an Arch package is installed with pacman, not unpacked into a program folder
+        self.assertIsNone(T.archive_stem("irori-1.5.0-1-x86_64.pkg.tar.zst"))
+        self.assertIsNone(T.archive_stem("emu-1.0-1-any.pkg.tar.xz"))
+
     def test_single_top_folder_is_not_doubled(self):
         path = self.dir / "emu-1.0.zip"
         with zipfile.ZipFile(path, "w") as z:

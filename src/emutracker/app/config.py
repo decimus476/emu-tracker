@@ -89,6 +89,14 @@ class Config(dict):
         except (OSError, ValueError):
             pass
         self.pop("bios_folder", None)    # setting of the BIOS checker (removed after 1.4.0)
+        self.take_formats(self.get("formats"), self.get("formats_known"))
+
+    def take_formats(self, saved, known):
+        """The Linux types of a saved choice (this file, a settings backup) in this version's
+        terms: a choice of every type gets types added since (T.saved_formats). formats_known
+        records the types there are now, so a type left out on purpose stays out."""
+        self["formats"] = T.saved_formats(saved, known) or list(T.LINUX_FORMATS)
+        self["formats_known"] = list(T.LINUX_FORMATS)
 
     def save(self):
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)

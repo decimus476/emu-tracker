@@ -131,3 +131,14 @@ over a network share).
         Linux formats, CPU types, collection, old versions; save bar). The tabs list what you
         follow; Hide became Unfollow. Settings lost the parts that moved.
   - [x] `packaging/release.sh 1.9.0`; emutracker-web moves to `emutracker:1.9.0` (its own repository).
+- [ ] **1.10.0**: Arch Linux packages as a Linux type of their own.
+  - [x] Core: `arch` in `LINUX_FORMATS` (`.pkg.tar.zst` / `.xz`); "Get for this PC" offers them
+        first on Arch and the distros built on it (CachyOS, EndeavourOS, Manjaro...), never
+        elsewhere, nor on read-only SteamOS / ChimeraOS; never unpacked. Saved choices of every
+        type get the new one (`saved_formats`, with `formats_known` / `linux_formats_known`).
+        Tests in `test_classify.py`, `test_archives.py`, `test_files.py`, `test_gui.py`.
+  - [x] Desktop app and command line: the **Arch packages** box / `--linux-formats arch`.
+  - [x] Classifier: Apple Silicon / M1 = arm64, Intel = x64, arm7 = arm32 (Mac builds named
+        that way).
+  - [ ] `packaging/release.sh 1.10.0`; emutracker-web moves to `emutracker:1.10.0` with its
+        change ready (its own repository: `T.saved_formats`, the Arch packages box).

@@ -42,6 +42,10 @@ class DetectOS(unittest.TestCase):
             "xemu-setup.exe": "Windows",
             "Dolphin.msi": "Windows",
             "org.libretro.RetroArch.flatpakref": "Linux",
+            "irori-1.5.0-1-x86_64.pkg.tar.zst": "Linux",          # an Arch Linux package
+            "irori-sign-in-1.5.0-1-x86_64.pkg.tar.zst": "Linux",
+            "emu-1.0-1-any.pkg.tar.xz": "Linux",                  # older Arch packages
+            "emu-installer.pkg": "macOS",                         # a plain .pkg is a Mac installer
         }
         for name, want in cases.items():
             with self.subTest(name=name):
@@ -106,10 +110,51 @@ class DetectCPU(unittest.TestCase):
 class LinuxFormat(unittest.TestCase):
     def test_types(self):
         cases = {"a.AppImage": "appimage", "a.deb": "deb", "a.rpm": "rpm", "a.flatpak": "flatpak",
-                 "a.flatpakref": "flatpak", "a.tar.gz": "archive", "a.zip": "archive"}
+                 "a.flatpakref": "flatpak", "a.tar.gz": "archive", "a.zip": "archive",
+                 "irori-1.5.0-1-x86_64.pkg.tar.zst": "arch", "emu-1.0-1-any.pkg.tar.xz": "arch",
+                 "emu-1.0.tar.zst": "archive"}
         for name, want in cases.items():
             with self.subTest(name=name):
                 self.assertEqual(T.linux_format(name), want)
+
+    def test_saved_choices(self):
+        before = ["appimage", "deb", "rpm", "flatpak", "archive"]     # every type before Arch packages
+        self.assertEqual(T.saved_formats(before), T.LINUX_FORMATS)    # "every type" stays every type
+        self.assertIn("arch", T.LINUX_FORMATS)
+        self.assertEqual(T.saved_formats(["appimage", "deb"]), ["appimage", "deb"])   # narrowed: kept
+        self.assertEqual(T.saved_formats(["deb", "snap", "arch"]), ["deb", "arch"])   # unknown names go
+        self.assertEqual(T.saved_formats([]), [])
+        self.assertEqual(T.saved_formats("deb"), [])                  # not a list: nothing
+        # saved by this version (it knew Arch packages) with them left out: stays left out
+        self.assertEqual(T.saved_formats(before, known=T.LINUX_FORMATS), before)
+        self.assertEqual(T.saved_formats(T.LINUX_FORMATS, known=T.LINUX_FORMATS), T.LINUX_FORMATS)
+
+
+class Distro(unittest.TestCase):
+    """Which package type a distribution installs, from /etc/os-release."""
+    def test_package_types(self):
+        cases = {
+            'ID=arch': "arch",
+            'ID=cachyos\nID_LIKE=arch': "arch",
+            'ID=endeavouros\nID_LIKE=arch': "arch",
+            'ID=manjaro\nID_LIKE=arch': "arch",
+            'ID="garuda"\nID_LIKE="arch"': "arch",
+            'ID=steamos\nID_LIKE=arch': None,        # SteamOS: read-only system, no pacman installs
+            'ID=chimeraos\nID_LIKE=arch': None,
+            'ID=ubuntu\nID_LIKE=debian': "deb",
+            'ID=fedora': "rpm",
+            'ID=opensuse-tumbleweed\nID_LIKE="opensuse suse"': "rpm",
+            'ID=nixos': None,
+        }
+        for text, want in cases.items():
+            with self.subTest(os_release=text):
+                self.assertEqual(T.distro_package_type(T.parse_os_release(text)), want)
+
+    def test_arch_packages_only_on_arch(self):
+        self.assertEqual(T.linux_order_for("arch"), ["arch", "appimage", "flatpak", "archive"])
+        for native in ("deb", "rpm", None):
+            with self.subTest(native=native):
+                self.assertNotIn("arch", T.linux_order_for(native))
 
 
 class Extras(unittest.TestCase):
@@ -229,6 +274,14 @@ class BestForThisPC(unittest.TestCase):
         names = ["emu-x86_64.tar.gz", "emu-x86_64.AppImage", "emu-x86_64.rpm"]
         self.assertEqual(self.pick("Linux", "x64", names), "emu-x86_64.AppImage")
         self.assertEqual(self.pick("Linux", "x64", names, ("rpm", "appimage", "archive")), "emu-x86_64.rpm")
+
+    def test_arch_package_on_arch_only(self):
+        names = ["irori-1.5.0-1-x86_64.pkg.tar.zst", "Irori-1.5.0-x86_64.AppImage", "Irori-1.5.0-linux.tar.gz"]
+        self.assertEqual(self.pick("Linux", "x64", names, ("arch", "appimage", "flatpak", "archive")),
+                         "irori-1.5.0-1-x86_64.pkg.tar.zst")
+        self.assertEqual(self.pick("Linux", "x64", names), "Irori-1.5.0-x86_64.AppImage")
+        # on another distro an Arch package is never offered, even when it's the only Linux file
+        self.assertIsNone(self.pick("Linux", "x64", ["irori-1.5.0-1-x86_64.pkg.tar.zst", "emu-windows-x64.zip"]))
 
     def test_odd_variants_lose(self):
         self.assertEqual(self.pick("Linux", "x64", ["emu-x86_64-debug.AppImage", "emu-x86_64.AppImage"]),

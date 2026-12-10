@@ -145,8 +145,15 @@ starting work, and tick items off there as they land.
 - **Collection** setting: `normal` / `hoard_lite` / `hoard` decides what Download all / Update all
   cover (both channels and, for `hoard`, extras). CLI equivalents: `--hoard-lite`, `--hoard`.
 - **"Get for this PC"** (`best_for_this_pc`): on Linux, the distro's own package type first
-  (`.deb` on Debian/Ubuntu, `.rpm` on Fedora/openSUSE, from `/etc/os-release`), then AppImage,
-  Flatpak, archive; never another distro's packages.
+  (`.deb` on Debian/Ubuntu, `.rpm` on Fedora/openSUSE, `arch` = `.pkg.tar.zst` on Arch and
+  distros built on it, from `/etc/os-release`: `distro_package_type`; SteamOS and ChimeraOS,
+  read-only systems, get none), then AppImage, Flatpak, archive; never another distro's packages.
+- **Linux types** (`T.LINUX_FORMATS`; `arch` added in 1.10.0): a saved choice (gui.json
+  `formats`, selection.json `linux_formats`, the web UI's settings) is read through
+  `T.saved_formats(saved, known)`: a choice of every type there was when it was saved gets
+  types added since. Each is saved with the types it knew (`formats_known`,
+  `linux_formats_known`), so one left out on purpose stays out. Arch packages are never
+  unpacked (`archive_stem`).
 - **.7z checks**: 7-Zip (`7zz`, 23+) first, then py7zr. A compression method neither can read is
   noted, not failed (e.g. the ARM64 filter in Windows-on-ARM builds).
 - **CLI and app share a folder**: without `--dir`, the CLI uses the download folder from the app's

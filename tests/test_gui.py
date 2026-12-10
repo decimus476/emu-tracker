@@ -434,6 +434,22 @@ class Gui(unittest.TestCase):
         self.assertIn("emulator:pcsx2", w.cfg["followed"])
         self.assertFalse(w.card("emulator:gearboy").followed)
 
+    def test_saved_linux_types(self):
+        """Settings from before Arch packages (1.10.0): every type ticked gets them too; a
+        choice saved by this version with them left out stays that way."""
+        before = ["appimage", "deb", "rpm", "flatpak", "archive"]
+        G.CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        G.CONFIG_FILE.write_text(json.dumps({"formats": before}))
+        self.assertEqual(G.Config()["formats"], T.LINUX_FORMATS)
+        G.CONFIG_FILE.write_text(json.dumps({"formats": ["appimage"]}))
+        self.assertEqual(G.Config()["formats"], ["appimage"])
+        G.CONFIG_FILE.write_text(json.dumps({"formats": before, "formats_known": T.LINUX_FORMATS}))
+        self.assertEqual(G.Config()["formats"], before)
+        w = self.window()
+        box = w.follow_page.format_boxes["arch"]
+        self.assertEqual(box.text(), "Arch packages")
+        self.assertFalse(box.isChecked())
+
     def test_follow_tab(self):
         w = self.window()
         page = w.follow_page

@@ -50,30 +50,54 @@ DEB_DISTROS = {"debian", "ubuntu", "linuxmint", "pop", "elementary", "zorin", "r
                "deepin", "mx", "devuan", "pureos"}
 RPM_DISTROS = {"fedora", "rhel", "centos", "rocky", "almalinux", "nobara", "ultramarine", "suse", "opensuse",
                "opensuse-leap", "opensuse-tumbleweed", "sles", "mageia", "openmandriva", "amzn"}
+# Arch Linux and the distros built on it (most say ID_LIKE=arch): Arch packages, pacman -U <file>
+ARCH_DISTROS = {"arch", "archarm", "manjaro", "endeavouros", "cachyos", "garuda", "artix", "arcolinux"}
+# Built on one of those but with a read-only system, where you don't install packages yourself
+NO_PACKAGE_DISTROS = {"steamos", "chimeraos"}
+
+
+def parse_os_release(text):
+    """The settings in an os-release file, as a dict (ID, ID_LIKE, NAME...)."""
+    info = {}
+    for line in text.splitlines():
+        k, _, v = line.partition("=")
+        info[k.strip()] = v.strip().strip('"')
+    return info
+
+
+def distro_package_type(info):
+    """The package type a distribution installs ("deb", "rpm", "arch"), from its os-release
+    settings, or None (NixOS, SteamOS... use AppImage, Flatpak or an archive there)."""
+    distro = info.get("ID", "").lower()
+    if distro in NO_PACKAGE_DISTROS:
+        return None
+    ids = {distro} | set(info.get("ID_LIKE", "").lower().split())
+    return ("deb" if ids & DEB_DISTROS else "rpm" if ids & RPM_DISTROS
+            else "arch" if ids & ARCH_DISTROS else None)
 
 
 def linux_distro():
-    """(name, native package type or None) from /etc/os-release, e.g. ("Ubuntu", "deb").
-    Distros with no .deb / .rpm packages on release pages (Arch, NixOS...) give None."""
+    """(name, native package type or None) from /etc/os-release, e.g. ("Ubuntu", "deb")."""
     info = {}
     for path in ("/etc/os-release", "/usr/lib/os-release"):
         try:
-            for line in Path(path).read_text(encoding="utf-8").splitlines():
-                k, _, v = line.partition("=")
-                info[k.strip()] = v.strip().strip('"')
+            info = parse_os_release(Path(path).read_text(encoding="utf-8"))
             break
         except OSError:
             continue
-    ids = {info.get("ID", "").lower()} | set(info.get("ID_LIKE", "").lower().split())
-    native = "deb" if ids & DEB_DISTROS else "rpm" if ids & RPM_DISTROS else None
-    return info.get("NAME") or "Linux", native
+    return info.get("NAME") or "Linux", distro_package_type(info)
+
+
+def linux_order_for(native):
+    """Linux package types to recommend, best first, on a distro whose own type is `native`:
+    that type, then AppImage, Flatpak, archive - never another distro's packages (they
+    won't install)."""
+    return ([native] if native else []) + ["appimage", "flatpak", "archive"]
 
 
 def linux_order():
-    """Linux package types to recommend, best first: your distro's own packages, then
-    AppImage, Flatpak, archive - never another distro's packages (they won't install)."""
-    native = linux_distro()[1]
-    return ([native] if native else []) + ["appimage", "flatpak", "archive"]
+    """linux_order_for this computer's distro."""
+    return linux_order_for(linux_distro()[1])
 
 
 def host_platform():

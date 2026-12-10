@@ -537,6 +537,27 @@ with T.COLLECTION_LOCK.hold(sys.argv[2]):
 """
 
 
+class SavedLinuxTypes(TempFolder):
+    """selection.json from before Arch packages (1.10.0): "every type" gets them too."""
+    def saved(self, **sel):
+        (self.dir / T.SELECTION_FILE).write_text(json.dumps(sel))
+        return T.load_selection(self.dir)["linux_formats"]
+
+    def test_every_type_before_gets_arch_packages(self):
+        self.assertEqual(self.saved(linux_formats=["appimage", "deb", "rpm", "flatpak", "archive"]),
+                         T.LINUX_FORMATS)
+
+    def test_a_narrowed_choice_stays(self):
+        self.assertEqual(self.saved(linux_formats=["appimage", "flatpak"]), ["appimage", "flatpak"])
+
+    def test_left_out_on_purpose_stays_out(self):
+        sel = T.load_selection(self.dir) or {"linux_formats": ["appimage", "deb", "rpm", "flatpak", "archive"]}
+        T.save_selection(self.dir, sel)          # saved by this version: it knows Arch packages
+        self.assertEqual(json.loads((self.dir / T.SELECTION_FILE).read_text())["linux_formats_known"],
+                         T.LINUX_FORMATS)
+        self.assertNotIn("arch", T.load_selection(self.dir)["linux_formats"])
+
+
 class OtherProgram:
     def other_program(self, folder=None):
         p = subprocess.Popen([sys.executable, "-c", HOLDER, str(PROJECT / "src"), str(folder or self.dir)],

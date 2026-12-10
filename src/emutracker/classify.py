@@ -4,7 +4,25 @@
 import re
 
 
-LINUX_FORMATS = ["appimage", "deb", "rpm", "flatpak", "archive"]
+LINUX_FORMATS = ["appimage", "deb", "rpm", "arch", "flatpak", "archive"]
+FORMATS_BEFORE_1_10 = ["appimage", "deb", "rpm", "flatpak", "archive"]        # before Arch packages
+ARCH_PACKAGE_RE = re.compile(r"\.pkg\.tar(?:\.(?:zst|xz|gz|bz2))?$", re.I)     # pacman -U <file>
+
+
+def saved_formats(saved, known=None):
+    """A saved choice of Linux types (gui.json, selection.json, the web UI's settings) in
+    today's terms. known: the types there were when it was saved (saved beside it; missing =
+    saved before 1.10.0). Names this version doesn't know are dropped, and a type added since
+    is added when the choice had every type there was then ("every type" stays every type;
+    a choice narrowed down stays as it was)."""
+    if not isinstance(saved, list):
+        return []
+    known = known if isinstance(known, list) else FORMATS_BEFORE_1_10
+    out = {f for f in LINUX_FORMATS if f in saved}
+    if all(f in saved for f in known):
+        out |= {f for f in LINUX_FORMATS if f not in known}
+    return [f for f in LINUX_FORMATS if f in out]
+
 
 # Extra files: not the emulator itself, but worth keeping in an archive. Each category is
 # opt-in (asked in the picker, saved in selection.json). They are saved in
@@ -61,7 +79,8 @@ def detect_os(name, default=None):
     # (mac, macos, mac64, _mac.zip...) so names like "machine" don't count.
     if re.search(r"(?<![a-z])mac(?:os)?(?![a-z])|osx|darwin|cocoa|\.dmg$|\.pkg$", n):
         return "macOS"
-    if re.search(r"linux|appimage|\.flatpak(ref)?$|\.deb$|\.rpm$|ubuntu|debian|fedora", n):
+    if re.search(r"linux|appimage|\.flatpak(ref)?$|\.deb$|\.rpm$|ubuntu|debian|fedora", n) \
+            or ARCH_PACKAGE_RE.search(n):
         return "Linux"
     if re.search(r"win|\.exe$|\.msi$", n):
         return "Windows"
@@ -69,7 +88,8 @@ def detect_os(name, default=None):
 
 
 def linux_format(name):
-    """Classify a Linux asset: appimage / deb / rpm / flatpak / archive (tarballs etc.)."""
+    """Classify a Linux asset: appimage / deb / rpm / arch (Arch Linux packages) / flatpak /
+    archive (tarballs etc.)."""
     n = name.lower()
     if n.endswith(".appimage"):
         return "appimage"
@@ -77,6 +97,8 @@ def linux_format(name):
         return "deb"
     if n.endswith(".rpm"):
         return "rpm"
+    if ARCH_PACKAGE_RE.search(n):
+        return "arch"
     if n.endswith((".flatpak", ".flatpakref")):
         return "flatpak"
     return "archive"

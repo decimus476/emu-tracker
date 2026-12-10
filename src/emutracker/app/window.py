@@ -538,7 +538,8 @@ class MainWindow(QMainWindow):
     # -- export / import --
     EXPORT_KEYS = {"keep_archived": int, "old_versions": str, "show_oses": list, "show_extras": bool,
                    "jobs": int, "channels": dict, "unpack": (bool, type(None)),
-                   "followed": list, "formats": list, "cpu": list, "collection": str, "theme": str}
+                   "followed": list, "formats": list, "formats_known": list, "cpu": list, "collection": str,
+                   "theme": str}
 
     def change_data_location(self, folder, token, cache):
         """Settings > App data > Apply and restart: copy the app's data to the chosen place
@@ -685,6 +686,8 @@ class MainWindow(QMainWindow):
             v = data["settings"].get(k)
             if k in data["settings"] and isinstance(v, typ) and not (typ is int and isinstance(v, bool)):
                 self.cfg[k] = v
+        if isinstance(data["settings"].get("formats"), list):   # in this version's Linux types
+            self.cfg.take_formats(data["settings"]["formats"], data["settings"].get("formats_known"))
         if "followed" not in data["settings"] and isinstance(data["settings"].get("hidden"), list):
             hidden = set(data["settings"]["hidden"])     # a backup from before the Follow tab
             self.cfg["followed"] = sorted(c.entry.id for c in self.all_cards() if c.entry.id not in hidden)

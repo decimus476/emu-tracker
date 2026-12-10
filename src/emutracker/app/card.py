@@ -404,7 +404,7 @@ class Card(QFrame):
                            if _config.HOST_OS == "Linux" else set())
             if other:
                 lab = QLabel(f"No package for {where} in this release - only "
-                             + ", ".join(f".{t}" if t in ("deb", "rpm") else t for t in other)
+                             + ", ".join(_followpage.FORMAT_LABELS.get(t, t) for t in other)
                              + " (listed below if you want one anyway).")
             else:
                 lab = QLabel(f"No build for this computer ({where}) in this release.")
@@ -503,4 +503,4 @@ def _esc(text):
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-from . import config as _config, dialogs as _dialogs, filesdialog as _filesdialog, notes as _notes, ondisk as _ondisk, theme as _theme  # noqa: E402,F401  (used inside functions; imported last)
+from . import config as _config, dialogs as _dialogs, filesdialog as _filesdialog, followpage as _followpage, notes as _notes, ondisk as _ondisk, theme as _theme  # noqa: E402,F401  (used inside functions; imported last)

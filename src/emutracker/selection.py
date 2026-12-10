@@ -16,6 +16,7 @@ OS_HELP = {"Windows": "", "Linux": "", "macOS": "", "Android": "(.apk)", "iOS": 
 FORMAT_HELP = {"appimage": "AppImage - single portable file, runs on most distros",
                "deb": ".deb package - Debian, Ubuntu, Mint...",
                "rpm": ".rpm package - Fedora, openSUSE...",
+               "arch": "Arch package (.pkg.tar.zst) - Arch, CachyOS, EndeavourOS, Manjaro...",
                "flatpak": "Flathub installer (.flatpakref) - flatpak install --from <file>",
                "archive": "tar / zip archives and plain programs (portable builds)"}
 
@@ -36,7 +37,8 @@ def load_selection(root):
     keep = sel.get("keep_archived", 0)
     return {"emulators": [k for k in sel.get("emulators", []) if k in _lists.EMULATORS],
             "oses": [o for o in sel.get("oses", []) if o in _common.ALL_OSES] or list(_common.ALL_OSES),
-            "linux_formats": [f for f in sel.get("linux_formats", []) if f in _classify.LINUX_FORMATS]
+            # in this version's types: a choice of every type gets types added since it was saved
+            "linux_formats": _classify.saved_formats(sel.get("linux_formats"), sel.get("linux_formats_known"))
                              or list(_classify.LINUX_FORMATS),
             "cpu": [c for c in sel.get("cpu", []) if c in _classify.CPU_TYPES] or list(_classify.CPU_TYPES),
             "keep_archived": keep if isinstance(keep, int) and keep > 0 else 0,
@@ -62,6 +64,7 @@ def save_selection(root, sel):
     """Write selection.json (keys starting with _ are not saved)."""
     root.mkdir(parents=True, exist_ok=True)
     clean = {k: v for k, v in sel.items() if not k.startswith("_")}
+    clean["linux_formats_known"] = list(_classify.LINUX_FORMATS)   # the types there were (saved_formats)
     _common.write_safely(root / SELECTION_FILE, json.dumps(clean, indent=2))
 
 
