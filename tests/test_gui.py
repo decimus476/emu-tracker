@@ -149,6 +149,39 @@ class Gui(unittest.TestCase):
         self.assertTrue(T.token_create_url().startswith("https://github.com/settings/personal-access-tokens/new?"))
 
     # ------------------------------------------------------------------ App data
+
+    def test_new_version_notice(self):
+        """The daily check finds a newer Emu Tracker: "New version" at the far left of the bottom
+        bar (messages don't hide it), its notes on a click, still there after a restart, gone
+        once you have that version."""
+        mine = T.app_version()
+        releases = [{"version": "99.0.0", "url": "https://example.invalid/v99.0.0", "date": "2099-01-01",
+                     "notes": "- Something new"},
+                    {"version": mine, "url": "", "date": "", "notes": "- What this one brought"}]
+        notes = sys.modules["emutracker.app.notes"].AppNotesDialog
+        shown = []
+        w = self.window()
+        bar, btn = w.statusBar(), w.app_update_btn
+        self.assertFalse(btn.isVisibleTo(w))
+        w.on_app_update(releases, "")
+        self.assertTrue(btn.isVisibleTo(w))
+        self.assertIn("New version 99.0.0", btn.text())
+        self.assertEqual(bar.row.indexOf(btn), 0)                 # far left
+        bar.showMessage("Deleted 1 file", 5000)
+        self.pump(0.05)
+        self.assertTrue(btn.isVisibleTo(w))
+        self.assertEqual(bar.currentMessage(), "Deleted 1 file")
+        with mock.patch.object(notes, "exec", lambda d: shown.append(d.view.toPlainText())):
+            btn.click()
+            self.assertIn("Something new", shown[-1])
+            self.assertNotIn("What this one brought", shown[-1])
+            w.show_app_notes()                                    # Settings > About > Release notes
+            self.assertIn("What this one brought", shown[-1])
+        w = self.restart()                                        # remembered: checks run once a day
+        self.assertTrue(w.app_update_btn.isVisibleTo(w))
+        w.on_app_update([releases[1]], "")                        # updated: nothing newer
+        self.assertFalse(w.app_update_btn.isVisibleTo(w))
+        self.assertEqual(w.cfg["app_update"], [])
     def test_buttons_look_the_same_in_every_theme(self):
         from emutracker.app import theme as TH
         faces = {k: v for k, v in TH.build_theme(TH.SNES).items() if k.startswith("face_")}

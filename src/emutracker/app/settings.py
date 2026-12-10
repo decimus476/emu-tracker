@@ -265,9 +265,15 @@ class SettingsPage(QWidget):
         if not _config.app_repo():
             self.update_check.setEnabled(False)
             self.update_msg.setText("Update checks and emulator-list updates start once the project is "
-                                    "published on GitHub (APP_REPO in src/emutracker/tracker.py).")
+                                    "published on GitHub (APP_REPO in src/emutracker/thispc.py).")
             self.update_msg.setObjectName("muted")
+        self.notes_btn = _theme.flat(QPushButton("Release notes"))
+        self.notes_btn.setToolTip(f"What's new in Emu Tracker {__version__}")
+        self.notes_btn.clicked.connect(self.app.show_app_notes)
+        if not _config.app_repo():
+            self.notes_btn.setEnabled(False)
         row.addWidget(self.update_check)
+        row.addWidget(self.notes_btn)
         row.addWidget(self.update_msg, 1)
         v.addLayout(row)
         lay.addStretch()

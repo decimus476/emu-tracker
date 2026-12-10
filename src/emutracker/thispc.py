@@ -33,6 +33,32 @@ def version_tuple(v):
     return tuple(int(x) for x in re.findall(r"\d+", v or "")[:4])
 
 
+def app_releases(data, newer_than=None):
+    """The app's published releases from GitHub's list of them (/repos/<repo>/releases), newest
+    first: [{"version", "url", "date", "notes"}]. Drafts and pre-releases are left out, and with
+    newer_than only versions above it are kept. Used for the "new version" notice and the app's
+    own release notes (desktop app and web UI)."""
+    out = []
+    for r in data if isinstance(data, list) else []:
+        if not isinstance(r, dict) or r.get("draft") or r.get("prerelease"):
+            continue
+        version = str(r.get("tag_name") or "").lstrip("v")
+        if not version_tuple(version) or (newer_than and version_tuple(version) <= version_tuple(newer_than)):
+            continue
+        out.append({"version": version, "url": str(r.get("html_url") or ""),
+                    "date": str(r.get("published_at") or "")[:10], "notes": str(r.get("body") or "")})
+    return sorted(out, key=lambda r: version_tuple(r["version"]), reverse=True)
+
+
+def app_releases_markdown(releases):
+    """Release notes of one or more app releases as one Markdown document, newest first."""
+    parts = []
+    for r in releases:
+        head = f"## {r['version']}" + (f" ({r['date']})" if r.get("date") else "")
+        parts.append(head + "\n\n" + (r.get("notes") or "").strip())
+    return "\n\n".join(parts)
+
+
 def prefer_ipv4():
     """Try IPv4 addresses before IPv6. Python (unlike browsers / curl) waits for each IPv6
     connection to time out before trying IPv4, so on networks that hand out an IPv6 route

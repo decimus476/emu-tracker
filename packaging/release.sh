@@ -6,8 +6,10 @@
 #
 # 1. checks: on main, nothing uncommitted, the version is X.Y.Z and higher than now, no such tag
 # 2. sets __version__ and stamps the emulator list with it (scripts/format_list.py --stamp)
-# 3. runs the unit tests (stops if any fail)
-# 4. commits "Version X.Y.Z" and tags vX.Y.Z
+# 3. CHANGELOG.md: "## Unreleased" becomes "## X.Y.Z (date)" (stops if nothing is written
+#    there: the release's notes on GitHub and in the app come from it)
+# 4. runs the unit tests (stops if any fail)
+# 5. commits "Version X.Y.Z" and tags vX.Y.Z
 # Then it prints the push command: pushing the tag makes GitHub build and publish the release.
 # Undo before pushing:  git tag -d vX.Y.Z && git reset --hard HEAD~1
 set -eu
@@ -42,14 +44,18 @@ with open(path, "w", encoding="utf-8") as f:
 PY
 [ "$(packaging/version.sh)" = "$new" ] || die "couldn't set the version in $VERSION_FILE"
 python3 scripts/format_list.py --stamp "$new"
+if ! python3 packaging/changelog.py release "$new"; then
+    git checkout -- "$VERSION_FILE" definitions/emulators.json
+    die "write what's new under \"## Unreleased\" in CHANGELOG.md first (nothing was changed)"
+fi
 
 echo "== Tests"
 if ! python3 -m unittest discover -s tests; then
-    git checkout -- "$VERSION_FILE" definitions/emulators.json
+    git checkout -- "$VERSION_FILE" definitions/emulators.json CHANGELOG.md
     die "tests failed - nothing was committed (the version change was undone)"
 fi
 
-git add "$VERSION_FILE" definitions/emulators.json
+git add "$VERSION_FILE" definitions/emulators.json CHANGELOG.md
 git commit -q -m "Version $new"
 git tag "v$new"
 echo

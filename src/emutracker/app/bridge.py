@@ -31,7 +31,7 @@ class Bridge(QObject):
     entry_changed = Signal(str)
     verify_done = Signal(str, bool, str)              # kind, all OK?, why it couldn't run ("" = it ran)
     token_checked = Signal(object, str)
-    app_update = Signal(str, str, str)                # latest version, page url, error
+    app_update = Signal(object, str)                  # the app's releases (T.app_releases), error
     definitions = Signal(object, str)                 # data, error
     usage_ready = Signal(object)                      # {entry id: (current bytes, archived bytes)}
     trim_done = Signal(int, object)                   # versions removed, bytes freed

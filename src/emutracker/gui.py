@@ -23,12 +23,12 @@ sets it there. tracker (the backend, as T) does all the real work.
     app/ondisk       what's on disk compared with the latest release
     app/bridge       Bridge (signals from worker threads), the Activity log stream, progress
     app/worker       Worker: release checks, downloads, icons, disk use, in the background
-    app/theme        colours and themes, the stylesheet, icons, small widget helpers, Banner
+    app/theme        colours and themes, the stylesheet, icons, small widget helpers, Banner, StatusBar
     app/card         Card: one entry on its page
     app/listpage     ListPage: the Emulators / Launchers / Tools tabs
     app/settings     SettingsPage
     app/panel        BottomPanel: the download queue and Activity log
-    app/notes        NotesDialog: release notes
+    app/notes        NotesDialog: release notes; AppNotesDialog: Emu Tracker's own
     app/filesdialog  FilesDialog: an entry's files (Files), deleting them
     app/customdialog CustomDialog: + Custom
     app/window       MainWindow, check_data_folder, main()
@@ -81,6 +81,7 @@ _OWNER = {
     'APP_NAME': 'base',
     'APP_REPO': 'base',
     'AUTO_CHECK_AFTER': 'config',
+    'AppNotesDialog': 'notes',
     'Banner': 'theme',
     'BottomPanel': 'panel',
     'Bridge': 'bridge',
@@ -129,6 +130,7 @@ _OWNER = {
     'ReleaseStore': 'store',
     'SNES': 'theme',
     'SettingsPage': 'settings',
+    'StatusBar': 'theme',
     'THEMES': 'theme',
     'TITLE_FONT': 'theme',
     'TRIVIA_EVERY': 'theme',

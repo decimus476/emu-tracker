@@ -308,10 +308,10 @@ class Worker:
         def run():
             try:
                 with contextlib_quiet():
-                    info = T.get_json(f"https://api.github.com/repos/{repo}/releases/latest")
-                self.bridge.app_update.emit(str(info.get("tag_name", "")), str(info.get("html_url", "")), "")
+                    data = T.get_json(f"https://api.github.com/repos/{repo}/releases?per_page=30")
+                self.bridge.app_update.emit(T.app_releases(data), "")
             except Exception as e:
-                self.bridge.app_update.emit("", "", str(e))
+                self.bridge.app_update.emit([], str(e))
         self.fetch_pool.submit(run)
 
     def fetch_definitions(self, repo):

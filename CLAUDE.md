@@ -22,6 +22,7 @@ starting work, and tick items off there as they land.
 | `src/emutracker/<module>.py` | The backend, one area each: `lists` (the emulator list), `folders`, `classify`, `model`, `net`, `appdata`, `thispc`, `tokens`, `logs`, `common` (`write_safely`, shared constants), `sources` (fetchers), `custom`, `files`, `download`, `unpack`, `manifest`, `process`, `verify`, `health`, `selection`, `reference`, `lock`, `delete` (an entry's files, deleting them by hand), `cli`. They refer to each other as `_module.name` (imported under underscored names, so a local variable can't hide a module); modules needed while loading are imported at the top, the rest at the end (no half-loaded modules in import cycles). A module that patches a whole stdlib module for a test must target the owner (e.g. `sys.modules["emutracker.unpack"].tarfile`). |
 | `src/emutracker/gui.py` | **The index** of the app (same as `tracker.py`: `G.<name>` is live, and setting it sets it in the owning module). Its docstring lists the modules. |
 | `src/emutracker/app/<module>.py` | The app, one part each: `base`, `dialogs`, `config` (`Config`, `set_data_dirs`, `CONFIG_DIR`...), `entry`, `store` (`ReleaseStore`), `ondisk`, `bridge` (Qt signals from threads), `worker` (`Worker`: fetches, downloads, icons), `theme` (colours, stylesheet, icons, widget helpers), `card` (`Card`), `listpage`, `settings` (`SettingsPage`), `panel` (`BottomPanel`), `notes`, `followpage` (`FollowPage`: the Follow tab), `filesdialog` (`FilesDialog`: the card's Files), `customdialog`, `window` (`MainWindow`, `main`). Each imports `tracker as T`. |
+| `CHANGELOG.md` | What's new in each version (new work under "Unreleased"). `packaging/changelog.py` makes the release's notes from it; the app shows them. |
 | `definitions/emulators.json` | **The emulator list: the one place entries are written** (loaded by `T.load_builtin_definitions`; system codes in its `"systems"` table; `"why"` = maintainer notes). Edit by hand, then `python3 scripts/format_list.py`. The app downloads it daily from the GitHub repo (`APP_REPO`) and validates it entry by entry (`T.validate_definition`: known keys and sources, https links, and names that work as folder names, as custom entries' do). |
 | `assets/` | App icon (made by `packaging/make_icons.py` from `logo-source.jpeg`), hicolor sizes, Russo One font (OFL), `trivia.txt` (banner facts). |
 | `packaging/` | `linux/install.sh` (shared layout), `nix/package.nix`, `deb/build.sh`, `arch/PKGBUILD` + `build.sh`, `rpm/` (spec + `build.sh`, Fedora container), `appimage/` (PyInstaller in an Ubuntu 22.04 container), `pyinstaller/` (spec + pinned requirements), `windows/build.ps1`, `macos/build.sh`. See `packaging/README.md`. |
@@ -52,6 +53,7 @@ starting work, and tick items off there as they land.
     the missing-folder fallback) and the Create token link.
   - `test_download.py`: `download_part` against a local web server: resume, bad `Content-Range`,
     dropped connections, checksums.
+  - `test_releases.py`: the app's own releases (`T.app_releases`) and `packaging/changelog.py`.
   Also run them on Python 3.10 (see the syntax check below):
   `podman run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/src:ro,Z" -w /src docker.io/library/python:3.10-slim python -m unittest discover -s tests`
 - GUI tests: `tests/test_gui.py` (offscreen Qt, no network; skipped without PySide6; on NixOS run the
@@ -116,7 +118,10 @@ starting work, and tick items off there as they land.
 - Commits must use the maintainer's GitHub noreply address. In a fresh clone, set it for this repo
   before the first commit, and don't use any other email:
   `git config user.name decimus476 && git config user.email "181378099+decimus476@users.noreply.github.com"`
-- Releases: `packaging/release.sh X.Y.Z` (sets `__version__`, stamps the list, runs the tests,
+- Release notes: add a line under "## Unreleased" in `CHANGELOG.md` with each change users
+  would notice (plain words, for users, not commit-speak).
+- Releases: `packaging/release.sh X.Y.Z` (sets `__version__`, stamps the list, turns
+  "Unreleased" in `CHANGELOG.md` into the version (stops if it's empty), runs the tests,
   commits "Version X.Y.Z" and tags vX.Y.Z), then the maintainer runs the push command it prints.
   Version numbers: patch = fixes; minor = features, list-format or folder changes; major = breaks
   existing setups (docs/roadmap.md). Don't use GitHub's "Create a new release" button: the
@@ -195,6 +200,14 @@ starting work, and tick items off there as they land.
   and GitLab APIs once each (`CHECK_TIMEOUT`), then a HEAD request; 1.8.0+),
   the online list (`check_online`, daily, cached in the app's cache folder; `--offline` skips).
   `--only` keys are checked after custom emulators load (`--list-keys` lists them).
+- **New versions of the app**: `MainWindow.check_remote` (once a day, `last_remote_check`) asks
+  GitHub for the app's releases (`Worker.check_app_update`: `/releases`, then `T.app_releases`);
+  the newer ones are kept in `cfg["app_update"]`, so the **New version** notice comes back at
+  every start until you update. The notice sits at the far left of the bottom bar
+  (`theme.StatusBar.add_notice`: that bar shows messages in a label of its own, so a message
+  doesn't hide it). Its notes and Settings > About > **Release notes** are `AppNotesDialog`;
+  the text is each GitHub release's body, which the workflow takes from `CHANGELOG.md`
+  (`packaging/changelog.py notes X.Y.Z`, wrapped lines joined: GitHub keeps single line breaks).
 - **Release notes**: GitHub / Forgejo / GitLab fetchers fill `Release.notes` (cut at
   `NOTES_LIMIT`), `.date` and `.url`; other sources leave them empty. `NotesDialog` shows them
   (`notes_markdown` keeps GitHub-style single line breaks and turns HTML into Markdown; Qt's
@@ -275,6 +288,8 @@ directly, but it started from **copies** of these parts of the desktop app:
   profile pictures, the letter tile, the cache tag).
 - `app/notes.py`: `notes_markdown` and `_html_to_markdown` (release notes: single line breaks
   kept, HTML turned into Markdown).
+- `packaging/changelog.py` (as `scripts/changelog.py`, for its own CHANGELOG.md). Its release
+  notes page uses `T.app_releases` (1.11.0+).
 
 When one of these changes here, make the same change in emutracker-web or open an issue there.
 Renaming or changing the backend functions it calls breaks it too: it pins a released image, so it

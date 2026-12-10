@@ -473,6 +473,14 @@ time 1.9.0 starts, you follow everything you hadn't hidden, so the tabs look as 
   you choose otherwise (the app warns first about the token: shared drives often can't keep a file
   private). **Apply and restart** copies everything over. If the folder isn't there when the app
   starts (drive not connected), it asks whether to try again or use this computer's settings for now.
+- **About:** the version you have, **Check for app updates** and **Release notes** (what's new in
+  your version).
+
+**New versions of Emu Tracker.** The app checks once a day. When a newer version is out,
+**New version** appears at the far left of the bottom bar, and stays there until you update. Click
+it for what's new in every version since yours, and the download page. The notes are the same as
+on each [release on GitHub](https://github.com/decimus476/emutracker/releases) and in
+[CHANGELOG.md](CHANGELOG.md).
 
 **Your own icons.** If an entry has no icon, or you'd like a different one, right-click it and
 choose **Use my own icon...**. A square image works best: **256 × 256 pixels** is ideal, and at least

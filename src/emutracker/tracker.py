@@ -220,6 +220,8 @@ _OWNER = {
     'app_dirs': 'appdata',
     'app_download_folder': 'appdata',
     'app_folder_setting': 'appdata',
+    'app_releases': 'thispc',
+    'app_releases_markdown': 'thispc',
     'app_repo': 'thispc',
     'app_version': 'thispc',
     'apply_definitions': 'lists',

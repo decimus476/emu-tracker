@@ -9,7 +9,7 @@ from pathlib import Path
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, QVariantAnimation
 from PySide6.QtGui import (QColor, QFont, QFontDatabase, QImage, QImageReader, QPainter, QPen,
                            QPixmap)
-from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QStatusBar, QWidget
 
 HERE = Path(__file__).resolve().parent.parent  # src/emutracker
 PROJECT = HERE.parent.parent                    # the folder with emutracker_gui.py and assets/
@@ -587,6 +587,44 @@ class Banner(QWidget):
             p.drawText(QRectF(left, 27, right - left, h - 35), Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap,
                        self.facts[self.index])
         p.end()
+
+
+class StatusBar(QStatusBar):
+    """The bottom bar: notices first, far left (e.g. "New version"; add_notice), then the
+    passing messages, then the permanent part (token, folder) on the right. Qt's own bar shows
+    a message over anything on its left, so messages here go into a label of their own
+    (showMessage / currentMessage / clearMessage work as before) and a notice stays in view."""
+
+    def __init__(self):
+        super().__init__()
+        box = QWidget()
+        self.row = QHBoxLayout(box)
+        self.row.setContentsMargins(0, 0, 0, 0)
+        self.row.setSpacing(8)
+        self.message = QLabel()
+        self.message.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)   # a long one is cut, not widening the window
+        self.row.addWidget(self.message, 1)
+        self.addPermanentWidget(box, 1)
+        self._clear = QTimer(self)
+        self._clear.setSingleShot(True)
+        self._clear.timeout.connect(self.clearMessage)
+
+    def add_notice(self, widget):
+        self.row.insertWidget(self.row.indexOf(self.message), widget)
+
+    def showMessage(self, text, timeout=0):
+        self.message.setText(text)
+        self.message.setToolTip(text)
+        self._clear.stop()
+        if timeout:
+            self._clear.start(timeout)
+
+    def currentMessage(self):
+        return self.message.text()
+
+    def clearMessage(self):
+        self.message.setText("")
+        self.message.setToolTip("")
 
 
 def clear_layout(lay):

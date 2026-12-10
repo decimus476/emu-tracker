@@ -253,5 +253,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la dist
+          # the notes: this version's section of CHANGELOG.md (the app shows them too)
+          python3 packaging/changelog.py notes "${GITHUB_REF_NAME#v}" > release-notes.md
           gh release create "${GITHUB_REF_NAME}" dist/* \
-            --title "Emu Tracker ${GITHUB_REF_NAME#v}" --generate-notes
+            --title "Emu Tracker ${GITHUB_REF_NAME#v}" --notes-file release-notes.md

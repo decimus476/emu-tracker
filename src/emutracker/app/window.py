@@ -111,12 +111,16 @@ class MainWindow(QMainWindow):
         b.app_update.connect(self.on_app_update)
         b.definitions.connect(self.on_definitions)
 
+        self.setStatusBar(_theme.StatusBar())
         self.app_update_btn = _theme.face(QPushButton(""), "purple")
+        self.app_update_btn.setToolTip("What's new, and the download page")
         self.app_update_btn.hide()
-        self.statusBar().addPermanentWidget(self.app_update_btn)   # not hidden by status messages
+        self.statusBar().add_notice(self.app_update_btn)          # far left; messages don't hide it
         self._manual_check = False
-        self._app_update_url = ""
-        self.app_update_btn.clicked.connect(lambda: _dialogs.open_url(QUrl(self._app_update_url)))
+        self._want_notes = False            # the Settings button asked for this version's notes
+        self._app_releases = None           # the app's releases, once fetched this session
+        self.app_update_btn.clicked.connect(self.show_new_versions)
+        self.show_app_update()              # found by an earlier check (the check runs once a day)
 
         self.reload_custom()
         self.start_following()
@@ -756,21 +760,69 @@ class MainWindow(QMainWindow):
         self.worker.check_app_update(repo)
         self.worker.fetch_definitions(repo)
 
-    def on_app_update(self, tag, url, err):
-        """Result of the app-update check: show the "new version available" button if there's one."""
-        msg_label = self.settings_page.update_msg
-        if err:
-            if self._manual_check:
-                msg_label.setText(f"Couldn't check: {_card._esc(err)}")
+    def newer_releases(self):
+        """The app's releases newer than this version, newest first (as last checked)."""
+        saved = self.cfg.get("app_update")
+        return [r for r in saved if isinstance(r, dict) and isinstance(r.get("version"), str)
+                and _config.version_tuple(r["version"]) > _config.version_tuple(__version__)] \
+            if isinstance(saved, list) else []
+
+    def show_app_update(self):
+        """The "New version" notice at the far left of the bottom bar, if there is one."""
+        newer = self.newer_releases()
+        if newer:
+            self.app_update_btn.setText(f"⬆ New version {newer[0]['version']}")
+        self.app_update_btn.setVisible(bool(newer))
+
+    def show_new_versions(self):
+        """The notice was clicked: the notes of every version newer than this one."""
+        newer = self.newer_releases()
+        if not newer:
             return
-        if tag and _config.version_tuple(tag) > _config.version_tuple(__version__):
-            self._app_update_url = url or f"https://github.com/{_config.app_repo()}/releases/latest"
-            self.app_update_btn.setText(f"⬆ Emu Tracker {tag.lstrip('v')} is available")
-            self.app_update_btn.show()
-            msg_label.setText(f"Version {_card._esc(tag.lstrip('v'))} is available - "
-                              f"<a href='{_card._esc(self._app_update_url)}'>download page</a>")
-        elif self._manual_check:
-            msg_label.setText(f"You have the latest version ({__version__}).")
+        page = newer[0].get("url") or f"https://github.com/{_config.app_repo()}/releases/latest"
+        _notes.AppNotesDialog(self, f"Emu Tracker {newer[0]['version']} is available",
+                              f"You have {__version__}. What's new:", newer, page).exec()
+
+    def show_app_notes(self):
+        """Settings > About > Release notes: the notes of this version (fetched if needed)."""
+        if self._app_releases is None:
+            if not _config.app_repo():
+                return
+            self._want_notes = True
+            self.settings_page.update_msg.setText("Getting the release notes...")
+            self.worker.check_app_update(_config.app_repo())
+            return
+        mine = [r for r in self._app_releases if _config.version_tuple(r["version"]) == _config.version_tuple(__version__)]
+        page = f"https://github.com/{_config.app_repo()}/releases/tag/v{__version__}"
+        if not mine:                       # a development build, or the notes couldn't be read
+            _dialogs.open_url(QUrl(page))
+            return
+        _notes.AppNotesDialog(self, f"Emu Tracker {__version__}: release notes", "", mine, page).exec()
+
+    def on_app_update(self, releases, err):
+        """The app's releases arrived: remember the newer ones (shown at every start until you
+        update), show the notice, and answer the Settings buttons."""
+        msg_label = self.settings_page.update_msg
+        want_notes, self._want_notes = self._want_notes, False
+        if err:
+            if self._manual_check or want_notes:
+                msg_label.setText(f"Couldn't check: {_card._esc(err)}")
+            if want_notes:
+                _dialogs.open_url(QUrl(f"https://github.com/{_config.app_repo()}/releases/tag/v{__version__}"))
+            return
+        self._app_releases = releases
+        newer = [r for r in releases if _config.version_tuple(r["version"]) > _config.version_tuple(__version__)]
+        self.cfg["app_update"] = newer
+        self.cfg.save()
+        self.show_app_update()
+        if self._manual_check:
+            msg_label.setText(f"Version {_card._esc(newer[0]['version'])} is available: see "
+                              f"<b>New version</b> at the bottom left." if newer
+                              else f"You have the latest version ({__version__}).")
+        elif want_notes:
+            msg_label.setText("")
+        if want_notes:
+            self.show_app_notes()
 
     def on_definitions(self, data, err):
         """An updated emulator list arrived: apply it, and save it for the next start."""
@@ -1238,4 +1290,4 @@ def main():
     sys.exit(app.exec())
 
 
-from . import bridge as _bridge, card as _card, config as _config, customdialog as _customdialog, dialogs as _dialogs, entry as _entry, followpage as _followpage, listpage as _listpage, ondisk as _ondisk, panel as _panel, settings as _settings, store as _store, theme as _theme, worker as _worker  # noqa: E402,F401  (used inside functions; imported last)
+from . import bridge as _bridge, card as _card, config as _config, customdialog as _customdialog, dialogs as _dialogs, entry as _entry, followpage as _followpage, listpage as _listpage, notes as _notes, ondisk as _ondisk, panel as _panel, settings as _settings, store as _store, theme as _theme, worker as _worker  # noqa: E402,F401  (used inside functions; imported last)

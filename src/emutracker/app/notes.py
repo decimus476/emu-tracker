@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The Emu Tracker authors
-"""NotesDialog: a release's notes (the Notes button)."""
+"""NotesDialog: a release's notes (the Notes button); AppNotesDialog: Emu Tracker's own."""
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, QUrl
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QTabWidget, QTextBrowser,
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QPushButton, QTabWidget, QTextBrowser,
                                QVBoxLayout, QWidget)
 
 HERE = Path(__file__).resolve().parent.parent  # src/emutracker
@@ -121,6 +121,34 @@ class NotesDialog(QDialog):
         lab.setTextInteractionFlags(Qt.TextBrowserInteraction)
         lab.setToolTip("Opens in your web browser")
         return lab
+
+
+class AppNotesDialog(QDialog):
+    """Emu Tracker's own release notes (from CHANGELOG.md, through its GitHub releases): the
+    versions newer than yours (the "New version" notice) or yours (Settings > About)."""
+
+    def __init__(self, parent, title, intro, releases, page):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.resize(700, 560)
+        lay = QVBoxLayout(self)
+        head = QLabel(title)
+        head.setObjectName("h2")
+        lay.addWidget(head)
+        if intro:
+            lay.addWidget(QLabel(intro))
+        self.view = QTextBrowser()
+        self.view.setOpenLinks(False)            # links open in the browser, not in this box
+        self.view.anchorClicked.connect(_dialogs.open_url)
+        self.view.setMarkdown(notes_markdown(T.app_releases_markdown(releases)))
+        lay.addWidget(self.view, 1)
+        bb = QDialogButtonBox(QDialogButtonBox.Close)
+        if page:
+            go = _theme.face(QPushButton("Download page" if intro else "Open on GitHub"), "purple")
+            go.clicked.connect(lambda: _dialogs.open_url(QUrl(page)))
+            bb.addButton(go, QDialogButtonBox.ActionRole)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
 
 
 from . import card as _card, dialogs as _dialogs, theme as _theme  # noqa: E402,F401  (used inside functions; imported last)
