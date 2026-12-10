@@ -24,7 +24,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 try:
-    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtCore import QEvent, QPoint, Qt
     from PySide6.QtGui import QColor, QFont, QImage
     from PySide6.QtWidgets import QApplication, QLabel, QMenu, QMessageBox, QPushButton
     from emutracker import gui as G
@@ -122,6 +122,11 @@ class Gui(unittest.TestCase):
                 getattr(w.worker, name).shutdown(wait=True, cancel_futures=True)
                 setattr(w.worker, name, Ignore())     # timers firing later find nothing to start
             sys.stdout = out
+            # Delete the window, or every later test's theme switch restyles all the windows
+            # before it too (thousands of widgets each: minutes). deleteLater() alone waits for
+            # an event loop, so the deletion is carried out here.
+            w.deleteLater()
+            QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         self.addCleanup(close)
         self.pump(0.1)
         return w

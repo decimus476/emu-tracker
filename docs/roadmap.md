@@ -142,3 +142,16 @@ over a network share).
         that way).
   - [ ] `packaging/release.sh 1.10.0`; emutracker-web moves to `emutracker:1.10.0` with its
         change ready (its own repository: `T.saved_formats`, the Arch packages box).
+
+## Maybe later
+
+Not planned for a version; worth doing if the need shows.
+
+- **Fewer widgets in the desktop app.** With 151 entries, one window holds about 6,900 widgets
+  (measured December 2026): the cards about 3,500 (some 23 each) and the Follow tab about 3,200,
+  most of them in the channel drop-down of every row (each carries a hidden pop-up list and
+  scroll bars). Restyling them all (a theme switch, start-up) takes about 3 seconds on a slow
+  machine, and the count grows with the list. Two changes would cut it without changing the look:
+  - Follow tab: draw each row's channel as text and make a drop-down only when it's clicked (an
+    item delegate, as large Qt tables do); about 2,000 widgets fewer.
+  - Cards: build a card's details only when it's first shown or expanded.
