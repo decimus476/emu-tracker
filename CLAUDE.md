@@ -9,8 +9,7 @@ what people use the emulators with (BIOS / firmware checks, ROM management, emul
 out of scope; a BIOS checker was removed after 1.4.0 for that reason.
 
 **Plan:** `docs/roadmap.md` holds the agreed direction, list rules, release rules and the work for
-1.7.0 (the rename to `emutracker`, Docker, the list as JSON, the module split). Read it before
-starting work, and tick items off there as they land.
+each version, done and planned. Read it before starting work, and tick items off there as they land.
 
 ## Layout
 
@@ -25,8 +24,10 @@ starting work, and tick items off there as they land.
 | `CHANGELOG.md` | What's new in each version (new work under "Unreleased"). `packaging/changelog.py` makes the release's notes from it; the app shows them. |
 | `definitions/emulators.json` | **The emulator list: the one place entries are written** (loaded by `T.load_builtin_definitions`; system codes in its `"systems"` table; `"why"` = maintainer notes). Edit by hand, then `python3 scripts/format_list.py`. The app downloads it daily from the GitHub repo (`APP_REPO`) and validates it entry by entry (`T.validate_definition`: known keys and sources, https links, and names that work as folder names, as custom entries' do). |
 | `assets/` | App icon (made by `packaging/make_icons.py` from `logo-source.jpeg`), hicolor sizes, Russo One font (OFL), `trivia.txt` (banner facts). |
-| `packaging/` | `linux/install.sh` (shared layout), `nix/package.nix`, `deb/build.sh`, `arch/PKGBUILD` + `build.sh`, `rpm/` (spec + `build.sh`, Fedora container), `appimage/` (PyInstaller in an Ubuntu 22.04 container), `pyinstaller/` (spec + pinned requirements), `windows/build.ps1`, `macos/build.sh`. See `packaging/README.md`. |
+| `packaging/` | `linux/install.sh` (shared layout), `nix/package.nix`, `deb/build.sh`, `arch/PKGBUILD` + `build.sh`, `rpm/` (spec + `build.sh`, Fedora container), `appimage/` (PyInstaller in an Ubuntu 22.04 container), `docker/` (the command-line image, its `compose.yaml` and Unraid template), `pyinstaller/` (spec + pinned requirements), `windows/build.ps1`, `macos/build.sh`. See `packaging/README.md`. |
 | `.github/workflows/build.yml` | Builds every package on push to `main`; a `v*` tag also publishes a GitHub Release. |
+| `.github/workflows/list-health.yml` | The weekly List health check (Mondays; runs `scripts/list_health.py`). |
+| `scripts/` | `format_list.py` (lays out the list), `list_health.py` (checks every entry), `lock_check.py` (does the collection lock work over a network share). |
 
 ## Running and testing
 
@@ -39,7 +40,9 @@ starting work, and tick items off there as they land.
   1.6.x. The tests get throwaway folders automatically (`tests/_isolate.py`, imported first by
   every test module; keep that in new test files).
 - Unit tests (standard library `unittest`, no extra packages): `python3 -m unittest discover -s tests`.
-  They run in a second or two, offline, in temporary folders. Run them before reporting a change,
+  They run offline, in temporary folders. The GUI tests take a minute or two, everything else a few
+  seconds; while working, run one file with `-p`, e.g.
+  `python3 -m unittest discover -s tests -p test_files.py`. Run them all before reporting a change,
   and add a test with a fix where one fits:
   - `test_classify.py`: OS / CPU / Linux type / extras from file names, `choose_files` (what a run
     downloads), `best_for_this_pc`, definition checks. A project whose new file names are sorted
@@ -54,6 +57,8 @@ starting work, and tick items off there as they land.
   - `test_download.py`: `download_part` against a local web server: resume, bad `Content-Range`,
     dropped connections, checksums.
   - `test_releases.py`: the app's own releases (`T.app_releases`) and `packaging/changelog.py`.
+  - `test_cli.py`: the command line run as a separate program (`--help`, the list, `--list`).
+  - `test_list_health.py`: the weekly List health check (`scripts/list_health.py`).
   Also run them on Python 3.10 (see the syntax check below):
   `podman run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/src:ro,Z" -w /src docker.io/library/python:3.10-slim python -m unittest discover -s tests`
 - GUI tests: `tests/test_gui.py` (offscreen Qt, no network; skipped without PySide6; on NixOS run the
@@ -69,10 +74,12 @@ starting work, and tick items off there as they land.
   - Packages are tested by installing them in clean containers (`podman`/`docker`:
     `debian:trixie`, `archlinux:latest`, `fedora:latest` and `opensuse/tumbleweed` for the `.rpm`,
     `debian:12` for the AppImage).
-- Syntax check: `python3 -c "import ast; ast.parse(open('src/emutracker/gui.py').read())"`.
+- Syntax check (every Python file, writes nothing):
+  `python3 -c "import ast, pathlib; [ast.parse(p.read_text('utf-8'), str(p)) for d in ('src', 'scripts', 'packaging', 'tests') for p in pathlib.Path(d).rglob('*.py')]"`.
   The AppImage is built with **Python 3.10** (Ubuntu 22.04), so newer syntax breaks only that build,
-  e.g. reusing the f-string's own quotes inside `{}` (`f"{C["x"]}"`, 3.12+). Check with:
-  `podman run --rm -v "$PWD:/src:ro,Z" docker.io/library/python:3.10-slim python -c "import ast; ast.parse(open('/src/src/emutracker/gui.py').read())"`
+  e.g. reusing the f-string's own quotes inside `{}` (`f"{C["x"]}"`, 3.12+). Check with the same
+  command on 3.10:
+  `podman run --rm -v "$PWD:/src:ro,Z" -w /src docker.io/library/python:3.10-slim python -c "import ast, pathlib; [ast.parse(p.read_text('utf-8'), str(p)) for d in ('src', 'scripts', 'packaging', 'tests') for p in pathlib.Path(d).rglob('*.py')]"`
 - CI lint: `actionlint .github/workflows/build.yml`.
 
 ## Conventions
@@ -82,7 +89,8 @@ starting work, and tick items off there as they land.
   the source is gone, archived or taken down. Quiet and archived entries are reviewed quarterly.
   `scripts/list_health.py` checks every entry (weekly in CI, into the "List health" issue; run it
   locally with `GITHUB_TOKEN=... python3 scripts/list_health.py [--only key ...]`).
-- `tracker.py` stays standard-library only; anything Qt lives in `gui.py`.
+- The backend (`src/emutracker/*.py` except `gui.py`) stays standard-library only; anything Qt lives
+  in `src/emutracker/app/`.
 - Save files in the download folders with `write_safely` (temporary file, then swapped in), never
   a plain `write_text`: a crash mid-write must not leave a damaged manifest or list.
 - Work that changes the download folders (downloads, trimming) runs inside
@@ -109,12 +117,14 @@ starting work, and tick items off there as they land.
   "Emu Tracker".
 - Source files carry `SPDX-License-Identifier: GPL-3.0-or-later`; licence is GPL-3.0-or-later.
 - Text style in the app and docs: plain, friendly English, British spelling ("colour", "licence"),
-  except "License" in the README (as GitHub spells it).
+  except "License" in the README (as GitHub spells it). No em dashes, or spaced en dashes used the
+  same way, in docs, app text or commit messages: use a colon, a comma, brackets or a new sentence.
 
 ## Working with the maintainer
 
 - **Ask before committing or pushing.** Make the change, test it, report, then ask.
 - Commit messages: a short summary line, a blank line, then bullet points of what changed and why.
+  Nothing after them: no `Co-Authored-By` or other AI attribution lines.
 - Commits must use the maintainer's GitHub noreply address. In a fresh clone, set it for this repo
   before the first commit, and don't use any other email:
   `git config user.name decimus476 && git config user.email "181378099+decimus476@users.noreply.github.com"`
@@ -192,7 +202,7 @@ starting work, and tick items off there as they land.
   folder: last save wins. Tests: `tests/test_data_location.py`.
 - **Networking**: `T.prefer_ipv4()` (app at import, CLI in `main()`) sorts IPv4 addresses first:
   Python otherwise stalls on networks with a broken IPv6 route.
-- **Shared by app and CLI** (in `tracker.py`): `best_for_this_pc` / `linux_distro` /
+- **Shared by app and CLI** (in `thispc.py`, `custom.py` and `lists.py`, reached as `T.<name>`): `best_for_this_pc` / `linux_distro` /
   `HOST_OS` (`--this-pc`), `add_custom_emulator` / `github_repo` (`--add-github`, `--add-link`),
   `identify_link` / `project_link` / `source_problem` (`--add-project`: custom entries from GitHub,
   GitLab, Forgejo / Gitea, SourceForge or a direct link; a download on a project site, e.g.
@@ -261,16 +271,6 @@ starting work, and tick items off there as they land.
 - **Colours**: the stylesheet only styles the app's own widgets, so `main()` also sets
   `light_palette()`. Without it, dialogs that run inside the app (KDE's or Qt's file dialog,
   message boxes) take backgrounds from a dark system scheme and show dark text on black.
-
-## Open issues
-
-1. **AppImage: .7z downloads marked failed**: fixed in v1.1.1 (see *Other programs* above).
-   Cause: PyInstaller sets `LD_LIBRARY_PATH` to the bundle, so the system's 7-Zip (newer than the
-   bundle's Ubuntu 22.04 `libstdc++`) didn't start: `CXXABI_1.3.15 not found`. The downloads were
-   fine; only the check failed. Without 7-Zip, py7zr checks them (some methods only get a note).
-2. **File picker isn't the desktop's own on Arch**: fixed in v1.1.0 (see *File dialogs* above).
-   Cause found on the maintainer's KDE/Wayland PC: `~/.profile` sets `QT_QPA_PLATFORMTHEME=qt5ct`;
-   the old code kept it, Qt 6 can't load it, and the AppImage has no `kde` plugin to fall back on.
 
 ## Copied into emutracker-web
 

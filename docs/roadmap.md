@@ -145,16 +145,16 @@ over a network share).
         that way).
   - [x] `packaging/release.sh 1.10.0`; emutracker-web moves to `emutracker:1.10.0` with its
         change ready (its own repository: `T.saved_formats`, the Arch packages box; web 0.2.0).
-- [ ] **1.11.0**: telling you about new versions, and release notes in the app.
+- [x] **1.11.0**: telling you about new versions, and release notes in the app. Released as v1.11.0.
   - [x] `CHANGELOG.md` (1.9.0 onwards), `packaging/changelog.py`: `release.sh` needs notes
         under "Unreleased"; the release workflow publishes that section as the release's text.
   - [x] Desktop app: **New version** at the far left of the bottom bar after the daily check,
         remembered until you update (`cfg["app_update"]`); a click shows every newer version's
         notes and the download page. Settings > About > **Release notes** for your version.
         Core: `T.app_releases`, `T.app_releases_markdown`. Tests in `test_releases.py`, `test_gui.py`.
-  - [ ] emutracker-web: the same for its own releases (its repository; its tags get GitHub
-        releases with notes from its own `CHANGELOG.md`).
-  - [ ] `packaging/release.sh 1.11.0`.
+  - [x] emutracker-web: the same for its own releases (its repository; its tags get GitHub
+        releases with notes from its own `CHANGELOG.md`; web 0.3.0).
+  - [x] `packaging/release.sh 1.11.0`.
 
 ## Maybe later
 
