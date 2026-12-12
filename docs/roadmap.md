@@ -168,3 +168,15 @@ Not planned for a version; worth doing if the need shows.
   - Follow tab: draw each row's channel as text and make a drop-down only when it's clicked (an
     item delegate, as large Qt tables do); about 2,000 widgets fewer.
   - Cards: build a card's details only when it's first shown or expanded.
+- **"Update now" in the desktop app.** The app already finds its own new versions (1.11.0); this
+  would also install them when you choose to, never by itself. What's possible depends on how the
+  app was installed:
+  - AppImage: replace the file and restart, when its folder is writable. The easiest; do it first.
+  - Windows `.zip`: a small helper swaps the files after the app closes (Windows locks running
+    programs), then starts it again. Needs a try on a real PC.
+  - macOS `.dmg`: probably the same way, but the security checks on unsigned apps may get in the
+    way. Keeps the notice until tried on a real Mac.
+  - `.deb`, `.rpm`, Arch and Nix packages: no self-update. The notice stays, with the download
+    or the right update command for that system.
+  - Each download is checked against a checksum before it replaces anything, and the old version
+    stays in place if any step fails.
